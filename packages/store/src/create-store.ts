@@ -2,7 +2,13 @@ import { enableMapSet, produce } from "immer";
 
 import { disposable } from "./disposable";
 import { StoreDisposedError } from "./store-disposed-error";
-import type { ReadonlyStore, StoreListener, StoreOptions, WritableStore } from "./store-types";
+import type {
+  ReadonlyStore,
+  SelectorSubscriptionOptions,
+  StoreListener,
+  StoreOptions,
+  WritableStore,
+} from "./store-types";
 
 enableMapSet();
 
@@ -12,6 +18,7 @@ export const createStore = <TState>(
 ): WritableStore<TState> => {
   const equality = options.equality ?? Object.is;
   const listeners = new Set<StoreListener<TState>>();
+  const selectorListeners = new Set<() => void>();
   const notifyListeners = new Set<() => void>();
 
   let state = initialState;
@@ -48,6 +55,17 @@ export const createStore = <TState>(
 
           try {
             listener(next, previous);
+          } catch (error) {
+            firstError ??= error;
+          }
+        }
+
+        for (const listener of Array.from(selectorListeners)) {
+          if (disposed) break;
+          if (!selectorListeners.has(listener)) continue;
+
+          try {
+            listener();
           } catch (error) {
             firstError ??= error;
           }
@@ -106,6 +124,39 @@ export const createStore = <TState>(
     return disposable(() => listeners.delete(listener));
   };
 
+  const subscribeSelector = <TSelected>(
+    selector: (value: TState) => TSelected,
+    listener: (next: TSelected, previous: TSelected) => void,
+    selectorOptions: SelectorSubscriptionOptions<TSelected> = {},
+  ) => {
+    assertActive();
+
+    const selectedEquality = selectorOptions.equality ?? Object.is;
+    let selected = selector(state);
+
+    const notify = () => {
+      const nextSelected = selector(state);
+      if (selectedEquality(selected, nextSelected)) return;
+
+      const previousSelected = selected;
+      selected = nextSelected;
+      listener(nextSelected, previousSelected);
+    };
+
+    selectorListeners.add(notify);
+
+    if (selectorOptions.fireImmediately) {
+      try {
+        listener(selected, selected);
+      } catch (error) {
+        selectorListeners.delete(notify);
+        throw error;
+      }
+    }
+
+    return disposable(() => selectorListeners.delete(notify));
+  };
+
   const subscribeNotify = (listener: () => void) => {
     assertActive();
     notifyListeners.add(listener);
@@ -116,6 +167,7 @@ export const createStore = <TState>(
     get,
     select,
     subscribe,
+    subscribeSelector,
     subscribeNotify,
   };
 
@@ -126,6 +178,7 @@ export const createStore = <TState>(
     disposed = true;
     hasPendingNotification = false;
     listeners.clear();
+    selectorListeners.clear();
     notifyListeners.clear();
   };
 
@@ -135,6 +188,7 @@ export const createStore = <TState>(
     update,
     select,
     subscribe,
+    subscribeSelector,
     subscribeNotify,
     readonly,
     dispose,

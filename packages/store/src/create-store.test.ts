@@ -76,6 +76,83 @@ describe("createStore", () => {
     expect(notifications).toBe(1);
   });
 
+  test("subscribes to selected values only when they change", () => {
+    const store = createStore({ count: 0, label: "A" });
+    const changes: Array<[number, number]> = [];
+
+    store.subscribeSelector(
+      (state) => state.count,
+      (next, previous) => changes.push([previous, next]),
+    );
+
+    store.update((state) => {
+      state.label = "B";
+    });
+    store.update((state) => {
+      state.count += 1;
+    });
+
+    expect(changes).toEqual([[0, 1]]);
+  });
+
+  test("supports immediate selector subscriptions and custom equality", () => {
+    const store = createStore({ items: [{ id: "one" }] });
+    const changes: Array<[string[], string[]]> = [];
+
+    store.subscribeSelector(
+      (state) => state.items.map((item) => item.id),
+      (next, previous) => changes.push([previous, next]),
+      {
+        equality: (left, right) =>
+          left.length === right.length && left.every((value, index) => value === right[index]),
+        fireImmediately: true,
+      },
+    );
+
+    store.set({ items: [{ id: "one" }] });
+    store.set({ items: [{ id: "one" }, { id: "two" }] });
+
+    expect(changes).toEqual([
+      [["one"], ["one"]],
+      [["one"], ["one", "two"]],
+    ]);
+  });
+
+  test("supports undefined selections", () => {
+    const store = createStore<{ value?: number }>({});
+    const changes: Array<[number | undefined, number | undefined]> = [];
+
+    store.subscribeSelector(
+      (state) => state.value,
+      (next, previous) => changes.push([previous, next]),
+    );
+
+    store.set({ value: 1 });
+    store.set({});
+
+    expect(changes).toEqual([
+      [undefined, 1],
+      [1, undefined],
+    ]);
+  });
+
+  test("recovers when a selector throws", () => {
+    const store = createStore({ count: 0 });
+    const changes: Array<[number, number]> = [];
+
+    store.subscribeSelector(
+      (state) => {
+        if (state.count === 1) throw new Error("selector failed");
+        return state.count;
+      },
+      (next, previous) => changes.push([previous, next]),
+    );
+
+    expect(() => store.set({ count: 1 })).toThrow("selector failed");
+    expect(() => store.set({ count: 2 })).not.toThrow();
+    expect(changes).toEqual([[0, 2]]);
+  });
+
   test("queues reentrant writes for a later notification", () => {
     const store = createStore({ count: 0 });
     const changes: Array<[number, number]> = [];
