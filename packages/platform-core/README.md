@@ -66,6 +66,48 @@ the same plugin definition be activated independently in multiple platforms.
 Stores are used internally to expose observable read-only status and resolved
 models. Service mutation remains behind capability methods.
 
+## Extension points
+
+Extension points are immutable typed tokens exposed by the plugin that owns the
+contract. Dependent plugins contribute through their setup-scoped extension
+service, so cleanup is automatic.
+
+```ts
+const exporters = createExtensionPoint<Exporter>({
+  id: "subtitle.exporters",
+  key: (exporter) => exporter.id,
+  duplicates: "error",
+  order: (exporter) => exporter.priority,
+});
+
+const subtitlePlugin = createPlugin({
+  id: "subtitle",
+  setup() {
+    return { expose: { extensionPoints: { exporters } } };
+  },
+});
+
+const srtPlugin = createPlugin({
+  id: "subtitle.srt",
+  dependencies: [subtitlePlugin] as const,
+  setup({ dependencies, extensions }) {
+    const subtitle = dependencies.get(subtitlePlugin);
+    extensions.contribute(subtitle.extensionPoints.exporters, {
+      id: "srt",
+      title: "SubRip",
+      priority: 10,
+    });
+    return { expose: {} };
+  },
+});
+```
+
+Consumers can read a frozen snapshot with `platform.extensions.getAll(point)`
+or subscribe to the stable read-only store returned by
+`platform.extensions.select(point)`. Duplicate policies support rejecting,
+allowing, or temporarily replacing keyed values; removing a replacement
+reveals the previous contribution again.
+
 ## Non-goals
 
 - UI framework integration

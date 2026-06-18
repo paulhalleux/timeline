@@ -66,6 +66,8 @@ describe("createPlatform", () => {
     const publicApi = await import("../index");
 
     expect(Object.keys(publicApi).sort()).toEqual([
+      "DuplicateExtensionContributionError",
+      "DuplicateExtensionPointIdError",
       "DuplicatePluginIdError",
       "MissingPluginDependencyError",
       "OwnerDisposedError",
@@ -74,6 +76,8 @@ describe("createPlatform", () => {
       "PluginDependencyCycleError",
       "PluginNotActiveError",
       "PluginSetupError",
+      "UnknownExtensionPointError",
+      "createExtensionPoint",
       "createPlatform",
       "createPlugin",
     ]);

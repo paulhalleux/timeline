@@ -1,5 +1,22 @@
 export { createPlatform } from "./platform/create-platform";
 export { PlatformDisposedError } from "./platform/platform-errors";
+export { createExtensionPoint } from "./extensions/extension-point";
+export {
+  DuplicateExtensionContributionError,
+  DuplicateExtensionPointIdError,
+  UnknownExtensionPointError,
+} from "./extensions/extension-errors";
+export type {
+  ExtensionDuplicatePolicy,
+  ExtensionPoint,
+  ExtensionPointOptions,
+  ExtensionValue,
+} from "./extensions/extension-point";
+export type {
+  ExtensionContribution,
+  ExtensionService,
+  OwnedExtensionService,
+} from "./extensions/extension-types";
 export { createPlugin } from "./plugins/create-plugin";
 export {
   DuplicatePluginIdError,
@@ -30,7 +47,6 @@ export type {
   ContextService,
   CreatePlatformOptions,
   DiagnosticsService,
-  ExtensionService,
   KeymapService,
   MenuService,
   Platform,

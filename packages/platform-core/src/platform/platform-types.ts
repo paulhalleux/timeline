@@ -1,4 +1,5 @@
 import type { ReadonlyStore } from "@ptl/store";
+import type { ExtensionService } from "../extensions/extension-types";
 import type {
   AnyPluginDefinition,
   PluginPublic,
@@ -36,11 +37,6 @@ export interface PluginService {
   /** Returns the current runtime status of an installed plugin. */
   getStatus<TPlugin extends AnyPluginDefinition>(plugin: TPlugin): PluginRuntimeStatus | undefined;
 }
-
-/**
- * Public typed extension-point capability service.
- */
-export interface ExtensionService {}
 
 /**
  * Public action definition and execution capability service.
@@ -116,6 +112,8 @@ export interface Platform {
    */
   dispose(): Promise<void>;
 }
+
+export type { ExtensionService };
 
 /**
  * Options for constructing an isolated platform instance.

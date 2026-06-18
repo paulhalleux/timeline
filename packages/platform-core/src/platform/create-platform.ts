@@ -1,5 +1,6 @@
 import { createStore } from "@ptl/store";
 
+import { createExtensionRuntime } from "../extensions/create-extension-runtime";
 import { createContributionOwner } from "../ownership/contribution-owner";
 import { buildPluginActivationOrder } from "../plugins/plugin-graph";
 import {
@@ -52,6 +53,7 @@ export const createPlatform = (options: CreatePlatformOptions = {}): Platform =>
   const statusStore = createStore<PlatformStatus>({ phase: "idle" });
   const records = new Map<AnyPluginDefinition, PluginRuntimeRecord>();
   const activationOrder: PluginRuntimeRecord[] = [];
+  const extensionRuntime = createExtensionRuntime();
 
   const plugins: PluginService = Object.freeze({
     get<TPlugin extends AnyPluginDefinition>(plugin: TPlugin): PluginPublic<TPlugin> {
@@ -78,7 +80,7 @@ export const createPlatform = (options: CreatePlatformOptions = {}): Platform =>
     },
   });
 
-  const extensions = createEmptyService<ExtensionService>();
+  const extensions: ExtensionService = extensionRuntime.service;
   const actions = createEmptyService<ActionService>();
   const context = createEmptyService<ContextService>();
   const menus = createEmptyService<MenuService>();
@@ -165,6 +167,7 @@ export const createPlatform = (options: CreatePlatformOptions = {}): Platform =>
 
         record.status = { phase: "activating" };
         record.owner = createContributionOwner(`plugin:${definition.id}`);
+        const ownedExtensions = extensionRuntime.createOwnedService(definition.id, record.owner);
 
         try {
           const result = await definition[pluginSetup]({
@@ -177,9 +180,11 @@ export const createPlatform = (options: CreatePlatformOptions = {}): Platform =>
                 return dependencyRecord.publicApi as never;
               },
             },
+            extensions: ownedExtensions,
             owner: record.owner,
             signal: startupAbortController.signal,
           });
+          extensionRuntime.registerExposedPoints(definition.id, record.owner, result.expose);
           record.publicApi = result.expose;
           record.dispose = result.dispose;
           record.status = { phase: "active" };
