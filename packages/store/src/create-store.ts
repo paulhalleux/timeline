@@ -9,6 +9,11 @@ import type {
   StoreOptions,
   WritableStore,
 } from "./store-types";
+import {
+  enqueueTransactionParticipant,
+  removeTransactionParticipant,
+  type TransactionParticipant,
+} from "./transaction-coordinator";
 
 enableMapSet();
 
@@ -28,6 +33,8 @@ export const createStore = <TState>(
   let pendingPreviousState = initialState;
   let transactionDepth = 0;
   let transactionStartState = initialState;
+  let hasCoordinatorNotification = false;
+  let coordinatorPreviousState = initialState;
 
   const assertActive = () => {
     if (disposed) {
@@ -98,8 +105,17 @@ export const createStore = <TState>(
     }
   };
 
-  const commit = (previousState: TState): void => {
+  const commit = (previousState: TState, allowCoordinator = true): void => {
     if (disposed || equality(previousState, state)) return;
+
+    if (allowCoordinator && options.coordinator?.active) {
+      if (!hasCoordinatorNotification) {
+        hasCoordinatorNotification = true;
+        coordinatorPreviousState = previousState;
+      }
+      enqueueTransactionParticipant(options.coordinator, participant);
+      return;
+    }
 
     if (notifying) {
       if (!hasPendingNotification) {
@@ -110,6 +126,16 @@ export const createStore = <TState>(
     }
 
     flush(previousState);
+  };
+
+  const participant: TransactionParticipant = {
+    flushPendingNotification() {
+      if (!hasCoordinatorNotification) return;
+
+      const previousState = coordinatorPreviousState;
+      hasCoordinatorNotification = false;
+      commit(previousState, false);
+    },
   };
 
   const set = (nextState: TState): void => {
@@ -226,9 +252,13 @@ export const createStore = <TState>(
     if (disposed) return;
     disposed = true;
     hasPendingNotification = false;
+    hasCoordinatorNotification = false;
     listeners.clear();
     selectorListeners.clear();
     notifyListeners.clear();
+    if (options.coordinator) {
+      removeTransactionParticipant(options.coordinator, participant);
+    }
   };
 
   return {

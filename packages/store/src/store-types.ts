@@ -1,6 +1,7 @@
 import type { WritableDraft } from "immer";
 
 import type { Disposable } from "./disposable";
+import type { TransactionCoordinator } from "./transaction-coordinator";
 
 export type StoreListener<TState> = (nextState: TState, previousState: TState) => void;
 
@@ -29,6 +30,7 @@ export interface WritableStore<TState> extends ReadonlyStore<TState>, Disposable
 }
 
 export interface StoreOptions<TState> {
+  coordinator?: TransactionCoordinator;
   equality?: (left: TState, right: TState) => boolean;
   name?: string;
 }
