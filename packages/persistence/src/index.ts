@@ -16,3 +16,15 @@ export {
   PersistenceValidationError,
   PersistenceVersionError,
 } from "./errors";
+export {
+  persistStore,
+  PersistenceControllerDisposedError,
+  PersistenceHydrationRaceError,
+  type HydrationPolicy,
+  type PersistenceCloseOptions,
+  type PersistenceController,
+  type PersistenceOperation,
+  type PersistenceStatus,
+  type PersistenceWritePolicy,
+  type PersistStoreOptions,
+} from "./persist-store";
