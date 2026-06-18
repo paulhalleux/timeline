@@ -13,25 +13,12 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@dnd-kit/core": "^6.3.1",
-    "@dnd-kit/sortable": "^10.0.0",
-    "@dnd-kit/utilities": "^3.2.2",
-    "@ptl/dock-core": "workspace:*",
-    "@ptl/dock-react": "workspace:*",
-    "@ptl/platform-core": "^0.0.0",
-    "@ptl/platform-react": "^0.0.0",
     "@ptl/store": "workspace:*",
-    "@ptl/subtitle-core": "^0.0.0",
-    "@ptl/timed-text-core": "^0.0.0",
-    "@ptl/timed-text-format-srt": "workspace:*",
-    "@ptl/timed-text-format-vtt": "workspace:*",
     "@ptl/ui": "^0.0.0",
-    "@tanstack/react-hotkeys": ">=0.2.0",
     "clsx": "^2.1.1",
     "lucide-react": "^1.17.0",
     "react": "^19.2.0",
-    "react-dom": "^19.2.0",
-    "react-resizable-panels": "^4.11.2"
+    "react-dom": "^19.2.0"
   },
   "devDependencies": {
     "@fontsource-variable/geist": "^5.2.9",
