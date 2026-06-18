@@ -5,23 +5,96 @@ import {
   PersistenceVersionError,
 } from "./errors";
 
+/**
+ * Transforms one historical persisted value into the next version's shape.
+ *
+ * Migration values are intentionally `unknown`; each migration is responsible
+ * for validating or narrowing the historical shape it accepts.
+ */
 export type PersistenceMigration = (value: unknown) => unknown | Promise<unknown>;
 
+/**
+ * Defines serialization, deserialization, validation, and migration policy for
+ * one persisted store value.
+ *
+ * The runtime state and persisted shape may differ, allowing transient or
+ * non-serializable runtime fields to be reconstructed during deserialization.
+ *
+ * Exactly one migration strategy may be supplied: {@link PersistenceDefinition.migrate}
+ * for a direct migration to the current version, or
+ * {@link PersistenceDefinition.migrations} for ordered one-version steps.
+ *
+ * @typeParam TState - Live runtime state type.
+ * @typeParam TPersisted - Data-only persisted representation.
+ */
 export interface PersistenceDefinition<TState, TPersisted = TState> {
+  /** Opaque adapter key for this persisted value. */
   readonly key: string;
+
+  /** Current non-negative schema version. */
   readonly version: number;
+
+  /**
+   * Ordered migration steps keyed by their source version.
+   *
+   * Entry `1` migrates version 1 to version 2, entry `2` migrates version 2 to
+   * version 3, and so on.
+   */
   readonly migrations?: Readonly<Record<number, PersistenceMigration>>;
 
+  /**
+   * Converts live state into its persisted representation.
+   *
+   * @param state - Current live state snapshot.
+   * @returns The data-only persisted value.
+   */
   serialize(state: TState): TPersisted;
+
+  /**
+   * Reconstructs live state from the validated current persisted shape.
+   *
+   * @param value - Current persisted value after migration and validation.
+   * @returns A live state snapshot.
+   */
   deserialize(value: TPersisted): TState;
+
+  /**
+   * Directly migrates any supported historical value to the current shape.
+   *
+   * Cannot be combined with {@link PersistenceDefinition.migrations}.
+   *
+   * @param value - Historical persisted value.
+   * @param fromVersion - Stored schema version.
+   * @param toVersion - Current definition version.
+   * @returns The current persisted shape.
+   */
   migrate?(
     value: unknown,
     fromVersion: number,
     toVersion: number,
   ): TPersisted | Promise<TPersisted>;
+
+  /**
+   * Validates and narrows a migrated value to the current persisted shape.
+   *
+   * Validation runs after all required migrations and before deserialization.
+   *
+   * @param value - Current-version migrated value.
+   * @returns The validated persisted value.
+   */
   validate?(value: unknown): TPersisted | Promise<TPersisted>;
 }
 
+/**
+ * Validates and freezes a persistence definition.
+ *
+ * @typeParam TState - Live runtime state type.
+ * @typeParam TPersisted - Persisted representation type.
+ * @param definition - Definition to validate.
+ * @returns An immutable definition with an immutable migration map.
+ * @throws {@link TypeError} For an empty key, invalid version, or conflicting
+ * migration strategies.
+ */
 export const createPersistenceDefinition = <TState, TPersisted = TState>(
   definition: PersistenceDefinition<TState, TPersisted>,
 ): PersistenceDefinition<TState, TPersisted> => {
@@ -72,6 +145,22 @@ const migrateValue = async <TState, TPersisted>(
   }
 };
 
+/**
+ * Migrates, validates, and deserializes a persisted record into live state.
+ *
+ * This helper implements the definition-side hydration pipeline. It does not
+ * read from an adapter or mutate a store.
+ *
+ * @typeParam TState - Live runtime state type.
+ * @typeParam TPersisted - Persisted representation type.
+ * @param definition - Persistence definition controlling the conversion.
+ * @param record - Versioned record read from an adapter.
+ * @returns The reconstructed live state.
+ * @throws {@link PersistenceVersionError} When the stored version is newer than supported.
+ * @throws {@link PersistenceMigrationError} When migration fails or a step is missing.
+ * @throws {@link PersistenceValidationError} When current-shape validation fails.
+ * @throws Any error raised by `deserialize`.
+ */
 export const deserializePersistedRecord = async <TState, TPersisted>(
   definition: PersistenceDefinition<TState, TPersisted>,
   record: PersistedRecord,

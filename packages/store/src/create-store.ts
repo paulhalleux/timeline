@@ -17,6 +17,34 @@ import {
 
 enableMapSet();
 
+/**
+ * Creates a mutable observable store around an initial state snapshot.
+ *
+ * The store uses reference equality by default, Immer for draft-based updates,
+ * explicit subscription APIs, synchronous transactions, and optional
+ * multi-store coordination. Public snapshots should be treated as immutable.
+ *
+ * After disposal, {@link ReadonlyStore.get} and {@link ReadonlyStore.select}
+ * continue to expose the final snapshot; writes and new subscriptions throw
+ * {@link StoreDisposedError}.
+ *
+ * @typeParam TState - State snapshot type inferred from `initialState`.
+ * @param initialState - Initial state snapshot. It is returned by identity until
+ * the first effective write.
+ * @param options - Equality, coordinator, and debug-name options.
+ * @returns A writable store with stable method identities.
+ *
+ * @example
+ * ```ts
+ * const counter = createStore({ count: 0 });
+ *
+ * counter.update((state) => {
+ *   state.count += 1;
+ * });
+ *
+ * counter.get().count; // 1
+ * ```
+ */
 export const createStore = <TState>(
   initialState: TState,
   options: StoreOptions<TState> = {},

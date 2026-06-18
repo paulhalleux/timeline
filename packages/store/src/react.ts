@@ -4,10 +4,15 @@ import React from "react";
 import type { ReadonlyStore } from "./index";
 
 /**
- * React hook to subscribe to a Store and get its current value.
+ * Subscribes a React component to a store and returns its current snapshot.
  *
- * @param store - The Store to subscribe to.
- * @returns The current value of the store.
+ * Uses React's external-store protocol and therefore works with writable,
+ * read-only, and derived stores. The component rerenders after every committed
+ * store notification.
+ *
+ * @typeParam T - Store state type.
+ * @param store - Store to observe.
+ * @returns The current state snapshot.
  */
 export const useStore = <T>(store: ReadonlyStore<T>): T => {
   return React.useSyncExternalStore(
@@ -21,11 +26,16 @@ export const useStore = <T>(store: ReadonlyStore<T>): T => {
 };
 
 /**
- * React hook to subscribe to a Store and derive a value from it.
+ * Subscribes a React component to a selected store value.
  *
- * @param store - The Store to subscribe to.
- * @param selector - A function that selects/derives a value from the store state.
- * @returns The derived value.
+ * The selected result is stabilized with deep equality so equivalent calculated
+ * objects preserve their reference across unrelated store changes.
+ *
+ * @typeParam T - Store state type.
+ * @typeParam R - Selected result type.
+ * @param store - Store to observe.
+ * @param selector - Function that derives the component value.
+ * @returns The current selected value.
  */
 export const useStoreSelector = <T, R>(store: ReadonlyStore<T>, selector: (state: T) => R): R => {
   const latestRef = React.useRef<R>(selector(store.get()));
@@ -57,11 +67,18 @@ type ExtractStoreTypes<T extends readonly ReadonlyStore<unknown>[]> = T extends 
   : [];
 
 /**
- * React hook to subscribe to multiple Stores and derive a value from all of them.
+ * Subscribes a React component to multiple stores and combines their snapshots.
  *
- * @param stores - An array of Stores to subscribe to.
- * @param selector - A function that receives the current values of all stores and returns a derived value.
- * @returns The derived value.
+ * The selector receives a tuple matching the input store tuple. The combined
+ * result is stabilized with deep equality. This hook observes each store
+ * independently; use a shared transaction coordinator when consumers must not
+ * observe intermediate multi-store states.
+ *
+ * @typeParam R - Combined result type.
+ * @typeParam S - Tuple of store types.
+ * @param stores - Stores to observe.
+ * @param selector - Function receiving the current store-value tuple.
+ * @returns The current combined value.
  */
 export const useStoreCombine = <R, S extends readonly ReadonlyStore<unknown>[]>(
   stores: S,

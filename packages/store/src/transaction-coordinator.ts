@@ -1,12 +1,44 @@
 const transactionCoordinatorBrand: unique symbol = Symbol("TransactionCoordinator");
 
+/**
+ * Coordinates synchronous notification batching across independent stores.
+ *
+ * Stores opt in through {@link StoreOptions.coordinator}. Writes update each
+ * store immediately, while notifications are deferred until the outermost
+ * {@link TransactionCoordinator.run} call completes.
+ */
 export interface TransactionCoordinator {
+  /**
+   * Whether a coordinated transaction or coordinator flush is currently active.
+   */
   readonly active: boolean;
+
+  /**
+   * Runs a synchronous coordinated transaction.
+   *
+   * Nested calls are supported. Dirty stores flush in first-dirty order when
+   * the outermost call unwinds. Applied writes are retained if the callback
+   * throws, then all dirty stores are flushed before the original error is
+   * rethrown.
+   *
+   * @typeParam TResult - Callback return type.
+   * @param callback - Synchronous callback containing writes to participating stores.
+   * @returns The callback result.
+   * @throws Re-throws callback or participant-notification errors.
+   */
   run<TResult>(callback: () => TResult): TResult;
+
+  /** @internal Nominal brand preventing arbitrary structural implementations. */
   readonly [transactionCoordinatorBrand]: true;
 }
 
+/**
+ * Internal notification hook implemented by stores that join a coordinator.
+ *
+ * @internal
+ */
 export interface TransactionParticipant {
+  /** Flushes the participant's pending committed notification, if any. */
   flushPendingNotification(): void;
 }
 
@@ -57,6 +89,15 @@ const flush = (state: CoordinatorState): void => {
   }
 };
 
+/**
+ * Creates an independent multi-store transaction coordinator.
+ *
+ * Coordinators are not global singletons; multiple unrelated coordinators may
+ * coexist. The coordinator owns no external resources and does not require
+ * disposal.
+ *
+ * @returns A transaction coordinator with deterministic first-dirty ordering.
+ */
 export const createTransactionCoordinator = (): TransactionCoordinator => {
   const state: CoordinatorState = {
     depth: 0,
@@ -110,6 +151,13 @@ export const createTransactionCoordinator = (): TransactionCoordinator => {
   return coordinator;
 };
 
+/**
+ * Adds a participant to the current coordinator flush in first-dirty order.
+ *
+ * A participant already pending in the current pass is not added twice.
+ *
+ * @internal
+ */
 export const enqueueTransactionParticipant = (
   coordinator: TransactionCoordinator,
   participant: TransactionParticipant,
@@ -121,6 +169,13 @@ export const enqueueTransactionParticipant = (
   state.queue.push(participant);
 };
 
+/**
+ * Removes a participant from pending coordinator work.
+ *
+ * Used when a store is disposed before a coordinated transaction flushes.
+ *
+ * @internal
+ */
 export const removeTransactionParticipant = (
   coordinator: TransactionCoordinator,
   participant: TransactionParticipant,
