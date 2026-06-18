@@ -151,6 +151,7 @@ export const createStore = <TState>(
   };
 
   const update: WritableStore<TState>["update"] = (updater) => {
+    assertActive();
     set(produce(state, updater));
   };
 

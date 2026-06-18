@@ -322,11 +322,61 @@ describe("createStore", () => {
 
   test("disposes subscriptions and rejects new writes", () => {
     const store = createStore({ count: 0 }, { name: "counter" });
+    const subscription = store.subscribe(() => {});
     store.dispose();
     store.dispose();
+    subscription.dispose();
+    subscription.dispose();
 
     expect(store.get()).toEqual({ count: 0 });
+    expect(store.select((state) => state.count)).toBe(0);
     expect(() => store.set({ count: 1 })).toThrow(StoreDisposedError);
+    expect(() => store.update(() => {})).toThrow(StoreDisposedError);
+    expect(() => store.transaction(() => {})).toThrow(StoreDisposedError);
     expect(() => store.subscribe(() => {})).toThrow('Store "counter" has been disposed');
+    expect(() => store.subscribeNotify(() => {})).toThrow(StoreDisposedError);
+    expect(() =>
+      store.subscribeSelector(
+        (state) => state.count,
+        () => {},
+      ),
+    ).toThrow(StoreDisposedError);
+  });
+
+  test("stops notifying when a listener disposes the store", () => {
+    const store = createStore({ count: 0 });
+    const calls: string[] = [];
+
+    store.subscribe(() => {
+      calls.push("first");
+      store.dispose();
+    });
+    store.subscribe(() => {
+      calls.push("second");
+    });
+    store.subscribeNotify(() => {
+      calls.push("notify");
+    });
+
+    store.set({ count: 1 });
+
+    expect(calls).toEqual(["first"]);
+    expect(store.get()).toEqual({ count: 1 });
+  });
+
+  test("cleans up a store disposed inside a transaction", () => {
+    const store = createStore({ count: 0 });
+    let notifications = 0;
+    store.subscribeNotify(() => {
+      notifications += 1;
+    });
+
+    store.transaction(() => {
+      store.set({ count: 1 });
+      store.dispose();
+    });
+
+    expect(store.get()).toEqual({ count: 1 });
+    expect(notifications).toBe(0);
   });
 });
