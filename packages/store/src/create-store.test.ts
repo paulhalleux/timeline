@@ -27,6 +27,36 @@ describe("createStore", () => {
     expect(store.get()).toBe(before);
   });
 
+  test("uses reference equality by default", () => {
+    const initial = { count: 0 };
+    const store = createStore(initial);
+    let notifications = 0;
+    store.subscribeNotify(() => {
+      notifications += 1;
+    });
+
+    store.set(initial);
+    store.set({ count: 0 });
+
+    expect(notifications).toBe(1);
+  });
+
+  test("supports custom root equality", () => {
+    const store = createStore(
+      { count: 0 },
+      { equality: (left, right) => left.count === right.count },
+    );
+    let notifications = 0;
+    store.subscribeNotify(() => {
+      notifications += 1;
+    });
+
+    store.set({ count: 0 });
+    store.set({ count: 1 });
+
+    expect(notifications).toBe(1);
+  });
+
   test("supports Map and Set updates", () => {
     const store = createStore({
       map: new Map([["one", 1]]),
