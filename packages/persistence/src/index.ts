@@ -5,4 +5,14 @@ export type {
   PersistenceReadOptions,
   PersistenceWriteOptions,
 } from "./contracts";
-export { PersistenceConflictError } from "./errors";
+export {
+  createPersistenceDefinition,
+  type PersistenceDefinition,
+  type PersistenceMigration,
+} from "./definition";
+export {
+  PersistenceConflictError,
+  PersistenceMigrationError,
+  PersistenceValidationError,
+  PersistenceVersionError,
+} from "./errors";
