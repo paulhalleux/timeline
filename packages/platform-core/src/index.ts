@@ -1,5 +1,23 @@
 export { createPlatform } from "./platform/create-platform";
 export { PlatformDisposedError } from "./platform/platform-errors";
+export { DuplicateContextKeyIdError } from "./context/context-errors";
+export {
+  and,
+  equals,
+  falsy,
+  not,
+  notEquals,
+  or,
+  truthy,
+  type ContextExpression,
+} from "./context/context-expression";
+export { createContextKey, type ContextKey } from "./context/context-key";
+export type {
+  ContextBinding,
+  ContextReader,
+  ContextService,
+  OwnedContextService,
+} from "./context/context-types";
 export { createExtensionPoint } from "./extensions/extension-point";
 export {
   DerivedContributionError,
@@ -50,7 +68,6 @@ export {
 } from "./ownership/contribution-owner";
 export type {
   ActionService,
-  ContextService,
   CreatePlatformOptions,
   DiagnosticsService,
   KeymapService,

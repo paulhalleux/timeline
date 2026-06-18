@@ -1,4 +1,5 @@
 import type { OwnedExtensionService } from "../extensions/extension-types";
+import type { OwnedContextService } from "../context/context-types";
 import type { ContributionOwner } from "../ownership/contribution-owner";
 
 /** @internal */
@@ -27,6 +28,8 @@ export interface PluginSetupContext<TDependencies extends readonly AnyPluginDefi
   readonly owner: ContributionOwner;
   /** Owned typed extension-point contribution capability. */
   readonly extensions: OwnedExtensionService;
+  /** Owned typed context writer and binding capability. */
+  readonly context: OwnedContextService;
   /** Signal aborted when disposal begins during activation. */
   readonly signal: AbortSignal;
 }

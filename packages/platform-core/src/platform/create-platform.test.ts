@@ -67,6 +67,7 @@ describe("createPlatform", () => {
 
     expect(Object.keys(publicApi).sort()).toEqual([
       "DerivedContributionError",
+      "DuplicateContextKeyIdError",
       "DuplicateDerivedContributionKeyError",
       "DuplicateExtensionContributionError",
       "DuplicateExtensionPointIdError",
@@ -79,9 +80,17 @@ describe("createPlatform", () => {
       "PluginNotActiveError",
       "PluginSetupError",
       "UnknownExtensionPointError",
+      "and",
+      "createContextKey",
       "createExtensionPoint",
       "createPlatform",
       "createPlugin",
+      "equals",
+      "falsy",
+      "not",
+      "notEquals",
+      "or",
+      "truthy",
     ]);
   });
 });

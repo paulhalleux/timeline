@@ -133,6 +133,37 @@ previous valid target set and are exposed through the returned handle’s
 read-only `error` store; the next source change retries automatically. Disposing
 the handle removes its subscription and current targets atomically.
 
+## Context
+
+Context keys are typed, flattened facts used by platform conditions. Domain
+state remains in domain stores and can be projected into context with an owned
+binding.
+
+```ts
+const editorFocused = createContextKey({
+  id: "editor.focused",
+  defaultValue: false,
+});
+
+const selectedCueId = createContextKey<string | undefined>({
+  id: "subtitle.selectedCueId",
+  defaultValue: undefined,
+});
+
+const canSplitCue = and(editorFocused, notEquals(selectedCueId, undefined));
+
+context.bind({
+  key: selectedCueId,
+  store: subtitleState,
+  select: (state) => state.selectedCueId,
+});
+```
+
+`platform.context.select(keyOrExpression)` returns a stable read-only store.
+`batch()` coalesces all dependent key and expression notifications to their
+final values. Expressions are immutable structural values rather than parsed
+strings or opaque predicates.
+
 ## Non-goals
 
 - UI framework integration

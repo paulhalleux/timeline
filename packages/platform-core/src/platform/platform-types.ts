@@ -1,4 +1,5 @@
 import type { ReadonlyStore } from "@ptl/store";
+import type { ContextService } from "../context/context-types";
 import type { ExtensionService } from "../extensions/extension-types";
 import type {
   AnyPluginDefinition,
@@ -42,11 +43,6 @@ export interface PluginService {
  * Public action definition and execution capability service.
  */
 export interface ActionService {}
-
-/**
- * Public context-key and expression capability service.
- */
-export interface ContextService {}
 
 /**
  * Public menu definition and resolved-model capability service.
@@ -113,7 +109,7 @@ export interface Platform {
   dispose(): Promise<void>;
 }
 
-export type { ExtensionService };
+export type { ContextService, ExtensionService };
 
 /**
  * Options for constructing an isolated platform instance.

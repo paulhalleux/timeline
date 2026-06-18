@@ -1,5 +1,6 @@
 import { createStore } from "@ptl/store";
 
+import { createContextRuntime } from "../context/create-context-runtime";
 import { createExtensionRuntime } from "../extensions/create-extension-runtime";
 import { createContributionOwner } from "../ownership/contribution-owner";
 import { buildPluginActivationOrder } from "../plugins/plugin-graph";
@@ -54,6 +55,7 @@ export const createPlatform = (options: CreatePlatformOptions = {}): Platform =>
   const records = new Map<AnyPluginDefinition, PluginRuntimeRecord>();
   const activationOrder: PluginRuntimeRecord[] = [];
   const extensionRuntime = createExtensionRuntime();
+  const contextRuntime = createContextRuntime();
 
   const plugins: PluginService = Object.freeze({
     get<TPlugin extends AnyPluginDefinition>(plugin: TPlugin): PluginPublic<TPlugin> {
@@ -82,7 +84,7 @@ export const createPlatform = (options: CreatePlatformOptions = {}): Platform =>
 
   const extensions: ExtensionService = extensionRuntime.service;
   const actions = createEmptyService<ActionService>();
-  const context = createEmptyService<ContextService>();
+  const context: ContextService = contextRuntime.service;
   const menus = createEmptyService<MenuService>();
   const keymap = createEmptyService<KeymapService>();
   const settings = createEmptyService<SettingsService>();
@@ -168,6 +170,7 @@ export const createPlatform = (options: CreatePlatformOptions = {}): Platform =>
         record.status = { phase: "activating" };
         record.owner = createContributionOwner(`plugin:${definition.id}`);
         const ownedExtensions = extensionRuntime.createOwnedService(definition.id, record.owner);
+        const ownedContext = contextRuntime.createOwnedService(record.owner);
 
         try {
           const result = await definition[pluginSetup]({
@@ -180,11 +183,13 @@ export const createPlatform = (options: CreatePlatformOptions = {}): Platform =>
                 return dependencyRecord.publicApi as never;
               },
             },
+            context: ownedContext,
             extensions: ownedExtensions,
             owner: record.owner,
             signal: startupAbortController.signal,
           });
           extensionRuntime.registerExposedPoints(definition.id, record.owner, result.expose);
+          contextRuntime.registerExposedKeys(definition.id, record.owner, result.expose);
           record.publicApi = result.expose;
           record.dispose = result.dispose;
           record.status = { phase: "active" };
