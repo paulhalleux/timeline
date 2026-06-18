@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { createPlatform, PlatformDisposedError } from "../index";
+import { createPlatform, PlatformDisposedError, PluginNotActiveError } from "../index";
 
 describe("createPlatform", () => {
   test("starts and disposes an empty platform", async () => {
@@ -37,6 +37,18 @@ describe("createPlatform", () => {
     await expect(platform.start()).rejects.toBeInstanceOf(PlatformDisposedError);
   });
 
+  test("requires activation before plugin runtime access", () => {
+    const plugin = {
+      id: "uninstalled",
+      dependencies: [],
+    } as never;
+    const platform = createPlatform();
+
+    expect(() => platform.plugins.get(plugin)).toThrow(PluginNotActiveError);
+    expect(platform.plugins.tryGet(plugin)).toBeUndefined();
+    expect(platform.plugins.getStatus(plugin)).toBeUndefined();
+  });
+
   test("isolates platform instances and services", async () => {
     const first = createPlatform();
     const second = createPlatform();
@@ -53,6 +65,17 @@ describe("createPlatform", () => {
   test("exposes only deliberate root exports", async () => {
     const publicApi = await import("../index");
 
-    expect(Object.keys(publicApi).sort()).toEqual(["PlatformDisposedError", "createPlatform"]);
+    expect(Object.keys(publicApi).sort()).toEqual([
+      "DuplicatePluginIdError",
+      "MissingPluginDependencyError",
+      "OwnerDisposedError",
+      "PlatformDisposedError",
+      "PlatformStartupError",
+      "PluginDependencyCycleError",
+      "PluginNotActiveError",
+      "PluginSetupError",
+      "createPlatform",
+      "createPlugin",
+    ]);
   });
 });

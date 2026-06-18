@@ -1,4 +1,9 @@
 import type { ReadonlyStore } from "@ptl/store";
+import type {
+  AnyPluginDefinition,
+  PluginPublic,
+  PluginRuntimeStatus,
+} from "../plugins/plugin-types";
 
 /**
  * Observable lifecycle state of a platform instance.
@@ -14,11 +19,23 @@ export type PlatformStatus =
 /**
  * Public plugin capability service.
  *
- * Typed plugin lookup methods are added by the plugin-runtime implementation.
- * The interface exists at the root boundary so applications depend on a
- * capability rather than a mutable registry implementation.
+ * Applications use immutable plugin definitions as typed tokens rather than
+ * string-based service-locator keys.
  */
-export interface PluginService {}
+export interface PluginService {
+  /**
+   * Returns an active plugin's exact public runtime API.
+   *
+   * @throws {@link PluginNotActiveError} When the plugin is not active.
+   */
+  get<TPlugin extends AnyPluginDefinition>(plugin: TPlugin): PluginPublic<TPlugin>;
+
+  /** Returns an active plugin API or `undefined`. */
+  tryGet<TPlugin extends AnyPluginDefinition>(plugin: TPlugin): PluginPublic<TPlugin> | undefined;
+
+  /** Returns the current runtime status of an installed plugin. */
+  getStatus<TPlugin extends AnyPluginDefinition>(plugin: TPlugin): PluginRuntimeStatus | undefined;
+}
 
 /**
  * Public typed extension-point capability service.
@@ -101,15 +118,6 @@ export interface Platform {
 }
 
 /**
- * Minimal static plugin input accepted while the typed plugin API is layered in.
- *
- * @internal
- */
-export interface PlatformPluginInput {
-  readonly id: string;
-}
-
-/**
  * Options for constructing an isolated platform instance.
  */
 export interface CreatePlatformOptions {
@@ -120,5 +128,5 @@ export interface CreatePlatformOptions {
    *
    * @defaultValue `[]`
    */
-  readonly plugins?: readonly PlatformPluginInput[];
+  readonly plugins?: readonly AnyPluginDefinition[];
 }

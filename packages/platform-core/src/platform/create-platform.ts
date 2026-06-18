@@ -1,5 +1,18 @@
 import { createStore } from "@ptl/store";
 
+import { createContributionOwner } from "../ownership/contribution-owner";
+import { buildPluginActivationOrder } from "../plugins/plugin-graph";
+import {
+  PlatformStartupError,
+  PluginNotActiveError,
+  PluginSetupError,
+} from "../plugins/plugin-errors";
+import {
+  pluginSetup,
+  type AnyPluginDefinition,
+  type PluginPublic,
+  type PluginRuntimeStatus,
+} from "../plugins/plugin-types";
 import { PlatformDisposedError } from "./platform-errors";
 import type {
   ActionService,
@@ -17,12 +30,19 @@ import type {
 
 const createEmptyService = <TService extends object>(): TService => Object.freeze({}) as TService;
 
+interface PluginRuntimeRecord {
+  readonly definition: AnyPluginDefinition;
+  status: PluginRuntimeStatus;
+  publicApi?: unknown;
+  owner?: ReturnType<typeof createContributionOwner>;
+  dispose?: () => void | Promise<void>;
+}
+
 /**
  * Creates an isolated platform runtime without starting plugin setup.
  *
- * Construction allocates only runtime services and lifecycle state. No plugin
- * setup, dependency validation, browser integration, or UI work occurs until
- * {@link Platform.start}.
+ * Construction allocates only runtime services and lifecycle state. Dependency
+ * validation and plugin activation occur in {@link Platform.start}.
  *
  * @param options - Static plugin definitions installed into this instance.
  * @returns A new independent platform runtime.
@@ -30,8 +50,34 @@ const createEmptyService = <TService extends object>(): TService => Object.freez
 export const createPlatform = (options: CreatePlatformOptions = {}): Platform => {
   const definitions = [...(options.plugins ?? [])];
   const statusStore = createStore<PlatformStatus>({ phase: "idle" });
+  const records = new Map<AnyPluginDefinition, PluginRuntimeRecord>();
+  const activationOrder: PluginRuntimeRecord[] = [];
 
-  const plugins = createEmptyService<PluginService>();
+  const plugins: PluginService = Object.freeze({
+    get<TPlugin extends AnyPluginDefinition>(plugin: TPlugin): PluginPublic<TPlugin> {
+      const record = records.get(plugin);
+      if (record?.status.phase !== "active") {
+        throw new PluginNotActiveError(plugin.id, record?.status);
+      }
+      return record.publicApi as PluginPublic<TPlugin>;
+    },
+
+    tryGet<TPlugin extends AnyPluginDefinition>(
+      plugin: TPlugin,
+    ): PluginPublic<TPlugin> | undefined {
+      const record = records.get(plugin);
+      return record?.status.phase === "active"
+        ? (record.publicApi as PluginPublic<TPlugin>)
+        : undefined;
+    },
+
+    getStatus<TPlugin extends AnyPluginDefinition>(
+      plugin: TPlugin,
+    ): PluginRuntimeStatus | undefined {
+      return records.get(plugin)?.status;
+    },
+  });
+
   const extensions = createEmptyService<ExtensionService>();
   const actions = createEmptyService<ActionService>();
   const context = createEmptyService<ContextService>();
@@ -42,27 +88,150 @@ export const createPlatform = (options: CreatePlatformOptions = {}): Platform =>
 
   let startPromise: Promise<void> | undefined;
   let disposePromise: Promise<void> | undefined;
+  let startupAbortController: AbortController | undefined;
+
+  const disposeRecord = async (record: PluginRuntimeRecord): Promise<void> => {
+    if (record.status.phase === "disposed" || record.status.phase === "installed") {
+      record.status = { phase: "disposed" };
+      record.publicApi = undefined;
+      return;
+    }
+
+    record.status = { phase: "deactivating" };
+    const errors: unknown[] = [];
+
+    try {
+      await record.dispose?.();
+    } catch (error) {
+      errors.push(error);
+    } finally {
+      try {
+        await record.owner?.dispose();
+      } catch (error) {
+        errors.push(error);
+      }
+      record.publicApi = undefined;
+      record.status = { phase: "disposed" };
+    }
+
+    if (errors.length === 1) throw errors[0];
+    if (errors.length > 1) {
+      throw new AggregateError(errors, `Failed to dispose plugin "${record.definition.id}"`);
+    }
+  };
 
   const start = (): Promise<void> => {
     const phase = statusStore.get().phase;
+    if (startPromise) return startPromise;
     if (phase === "disposed" || phase === "disposing") {
       return Promise.reject(new PlatformDisposedError());
     }
     if (phase === "ready") return Promise.resolve();
-    if (startPromise) return startPromise;
 
     statusStore.set({ phase: "starting" });
-    startPromise = Promise.resolve()
-      .then(() => {
-        // Plugin graph validation and activation are added by the plugin tasks.
-        void definitions;
-        statusStore.set({ phase: "ready" });
-      })
+    startupAbortController = new AbortController();
+
+    startPromise = (async () => {
+      const orderedDefinitions = buildPluginActivationOrder(definitions);
+      records.clear();
+      activationOrder.length = 0;
+
+      for (const definition of orderedDefinitions) {
+        records.set(definition, {
+          definition,
+          status: { phase: "installed" },
+        });
+      }
+
+      const failures = new Map<string, PluginRuntimeStatus>();
+
+      for (const definition of orderedDefinitions) {
+        const record = records.get(definition);
+        if (!record) continue;
+
+        const blockedDependency = definition.dependencies.find(
+          (dependency) => records.get(dependency)?.status.phase !== "active",
+        );
+        if (blockedDependency) {
+          const dependencyStatus = records.get(blockedDependency)?.status;
+          record.status = {
+            phase: "blocked",
+            dependencyId: blockedDependency.id,
+            cause: dependencyStatus,
+          };
+          failures.set(definition.id, record.status);
+          continue;
+        }
+
+        record.status = { phase: "activating" };
+        record.owner = createContributionOwner(`plugin:${definition.id}`);
+
+        try {
+          const result = await definition[pluginSetup]({
+            dependencies: {
+              get(dependency) {
+                const dependencyRecord = records.get(dependency);
+                if (dependencyRecord?.status.phase !== "active") {
+                  throw new PluginNotActiveError(dependency.id, dependencyRecord?.status);
+                }
+                return dependencyRecord.publicApi as never;
+              },
+            },
+            owner: record.owner,
+            signal: startupAbortController.signal,
+          });
+          record.publicApi = result.expose;
+          record.dispose = result.dispose;
+          record.status = { phase: "active" };
+          activationOrder.push(record);
+        } catch (error) {
+          const cleanupErrors: unknown[] = [];
+          try {
+            await record.owner.dispose();
+          } catch (cleanupError) {
+            if (cleanupError instanceof AggregateError) {
+              cleanupErrors.push(...cleanupError.errors);
+            } else {
+              cleanupErrors.push(cleanupError);
+            }
+          }
+          record.publicApi = undefined;
+          record.dispose = undefined;
+          const setupError = new PluginSetupError(definition.id, error, cleanupErrors);
+          record.status = { phase: "failed", error: setupError };
+          failures.set(definition.id, record.status);
+        }
+      }
+
+      if (failures.size > 0) {
+        const cleanupErrors: unknown[] = [];
+        for (const record of activationOrder.toReversed()) {
+          try {
+            await disposeRecord(record);
+          } catch (error) {
+            cleanupErrors.push(error);
+          }
+        }
+        activationOrder.length = 0;
+
+        const startupError = new PlatformStartupError(failures);
+        if (cleanupErrors.length > 0) {
+          throw new AggregateError(
+            [startupError, ...cleanupErrors],
+            "Platform startup and rollback failed",
+          );
+        }
+        throw startupError;
+      }
+
+      statusStore.set({ phase: "ready" });
+    })()
       .catch((error: unknown) => {
         statusStore.set({ phase: "failed", error });
         throw error;
       })
       .finally(() => {
+        startupAbortController = undefined;
         startPromise = undefined;
       });
 
@@ -74,6 +243,7 @@ export const createPlatform = (options: CreatePlatformOptions = {}): Platform =>
     if (statusStore.get().phase === "disposed") return Promise.resolve();
 
     disposePromise = (async () => {
+      startupAbortController?.abort();
       if (startPromise) {
         await startPromise.catch(() => {
           // Failed startup still proceeds through deterministic disposal.
@@ -83,10 +253,22 @@ export const createPlatform = (options: CreatePlatformOptions = {}): Platform =>
       if (statusStore.get().phase === "disposed") return;
       statusStore.set({ phase: "disposing" });
 
+      const errors: unknown[] = [];
       try {
-        // Reverse plugin deactivation is added by the plugin lifecycle task.
+        for (const record of activationOrder.toReversed()) {
+          try {
+            await disposeRecord(record);
+          } catch (error) {
+            errors.push(error);
+          }
+        }
+        activationOrder.length = 0;
       } finally {
         statusStore.set({ phase: "disposed" });
+      }
+
+      if (errors.length > 0) {
+        throw new AggregateError(errors, "Platform disposal failed");
       }
     })().finally(() => {
       disposePromise = undefined;
