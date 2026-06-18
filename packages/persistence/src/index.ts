@@ -17,6 +17,11 @@ export {
   PersistenceVersionError,
 } from "./errors";
 export {
+  createMemoryPersistenceAdapter,
+  type MemoryPersistenceAdapter,
+  type MemoryPersistenceAdapterOptions,
+} from "./memory-adapter";
+export {
   persistStore,
   PersistenceControllerDisposedError,
   PersistenceHydrationRaceError,
