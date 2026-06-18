@@ -1,0 +1,58 @@
+import { describe, expect, test } from "bun:test";
+
+import { createPlatform, PlatformDisposedError } from "../index";
+
+describe("createPlatform", () => {
+  test("starts and disposes an empty platform", async () => {
+    const platform = createPlatform();
+    const phases: string[] = [];
+    platform.status.subscribe((next) => phases.push(next.phase));
+
+    expect(platform.status.get()).toEqual({ phase: "idle" });
+    await platform.start();
+    expect(platform.status.get()).toEqual({ phase: "ready" });
+    await platform.dispose();
+    expect(platform.status.get()).toEqual({ phase: "disposed" });
+    expect(phases).toEqual(["starting", "ready", "disposing", "disposed"]);
+  });
+
+  test("shares concurrent lifecycle promises and is idempotent", async () => {
+    const platform = createPlatform();
+
+    const firstStart = platform.start();
+    expect(platform.start()).toBe(firstStart);
+    await firstStart;
+    await expect(platform.start()).resolves.toBeUndefined();
+
+    const firstDispose = platform.dispose();
+    expect(platform.dispose()).toBe(firstDispose);
+    await firstDispose;
+    await expect(platform.dispose()).resolves.toBeUndefined();
+  });
+
+  test("rejects start after disposal", async () => {
+    const platform = createPlatform();
+    await platform.dispose();
+
+    await expect(platform.start()).rejects.toBeInstanceOf(PlatformDisposedError);
+  });
+
+  test("isolates platform instances and services", async () => {
+    const first = createPlatform();
+    const second = createPlatform();
+
+    expect(first).not.toBe(second);
+    expect(first.plugins).not.toBe(second.plugins);
+    expect(first.status).not.toBe(second.status);
+
+    await first.start();
+    expect(first.status.get().phase).toBe("ready");
+    expect(second.status.get().phase).toBe("idle");
+  });
+
+  test("exposes only deliberate root exports", async () => {
+    const publicApi = await import("../index");
+
+    expect(Object.keys(publicApi).sort()).toEqual(["PlatformDisposedError", "createPlatform"]);
+  });
+});
