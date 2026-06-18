@@ -158,6 +158,9 @@ describe("persistence definitions", () => {
       value: {},
     }).catch((caught: unknown) => caught);
     expect(migrationError).toBeInstanceOf(PersistenceMigrationError);
+    if (!(migrationError instanceof PersistenceMigrationError)) {
+      throw new Error("Expected PersistenceMigrationError");
+    }
     expect(migrationError.cause).toBe(migrationFailure);
 
     const validationFailure = new Error("validation failed");
@@ -176,6 +179,9 @@ describe("persistence definitions", () => {
       value: {},
     }).catch((caught: unknown) => caught);
     expect(validationError).toBeInstanceOf(PersistenceValidationError);
+    if (!(validationError instanceof PersistenceValidationError)) {
+      throw new Error("Expected PersistenceValidationError");
+    }
     expect(validationError.cause).toBe(validationFailure);
   });
 

@@ -57,7 +57,10 @@ describe("memory persistence adapter", () => {
       expectedRevision: "stale",
       actualRevision: "1",
     });
-    error.current.value.count = 99;
+    if (!(error instanceof PersistenceConflictError) || !error.current) {
+      throw new Error("Expected conflict with current record");
+    }
+    (error.current.value as { count: number }).count = 99;
     expect((await adapter.read<{ count: number }>("key"))?.value.count).toBe(1);
   });
 

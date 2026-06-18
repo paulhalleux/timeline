@@ -17,6 +17,7 @@
   "scripts": {
     "build": "tsdown src/index.ts",
     "test": "bun test",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
     "lint": "oxlint .",

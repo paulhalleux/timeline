@@ -28,10 +28,10 @@ const createTestAdapter = (initial?: PersistedRecord) => {
   let writeError: unknown;
 
   const adapter: PersistenceAdapter = {
-    async read(_key, options) {
+    async read<TValue = unknown>(_key: string, options?: { signal?: AbortSignal }) {
       if (options?.signal?.aborted) throw options.signal.reason;
-      if (readGate) return readGate.promise;
-      return record;
+      const result = readGate ? await readGate.promise : record;
+      return result as PersistedRecord<TValue> | undefined;
     },
     async write(_key, next, options) {
       if (options?.signal?.aborted) throw options.signal.reason;
@@ -365,6 +365,6 @@ describe("persistStore", () => {
       definition: counterDefinition,
     });
 
-    await expect(persistence.hydrate({ signal: controller.signal })).rejects.toBe(reason);
+    expect(persistence.hydrate({ signal: controller.signal })).rejects.toBe(reason);
   });
 });

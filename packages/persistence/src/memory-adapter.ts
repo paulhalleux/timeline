@@ -1,4 +1,4 @@
-import { disposable } from "@ptl/store";
+import { disposable, type Disposable } from "@ptl/store";
 
 import type {
   PersistedRecord,
@@ -39,6 +39,16 @@ export interface MemoryPersistenceAdapterOptions {
  * the adapter instance is discarded.
  */
 export interface MemoryPersistenceAdapter extends PersistenceAdapter {
+  /**
+   * Observes changes to a key without firing immediately.
+   *
+   * The listener runs after successful writes and removals.
+   */
+  subscribe<TValue = unknown>(
+    key: string,
+    listener: (record: PersistedRecord<TValue> | undefined) => void,
+  ): Disposable;
+
   /**
    * Returns an isolated inspection snapshot of all records.
    *
