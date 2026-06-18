@@ -1,4 +1,5 @@
 import type { ReadonlyStore } from "@ptl/store";
+import type { ActionService } from "../actions/action-types";
 import type { ContextService } from "../context/context-types";
 import type { ExtensionService } from "../extensions/extension-types";
 import type {
@@ -38,11 +39,6 @@ export interface PluginService {
   /** Returns the current runtime status of an installed plugin. */
   getStatus<TPlugin extends AnyPluginDefinition>(plugin: TPlugin): PluginRuntimeStatus | undefined;
 }
-
-/**
- * Public action definition and execution capability service.
- */
-export interface ActionService {}
 
 /**
  * Public menu definition and resolved-model capability service.
@@ -109,7 +105,7 @@ export interface Platform {
   dispose(): Promise<void>;
 }
 
-export type { ContextService, ExtensionService };
+export type { ActionService, ContextService, ExtensionService };
 
 /**
  * Options for constructing an isolated platform instance.

@@ -1,5 +1,6 @@
 import { createStore } from "@ptl/store";
 
+import { createActionRuntime } from "../actions/create-action-runtime";
 import { createContextRuntime } from "../context/create-context-runtime";
 import { createExtensionRuntime } from "../extensions/create-extension-runtime";
 import { createContributionOwner } from "../ownership/contribution-owner";
@@ -56,6 +57,7 @@ export const createPlatform = (options: CreatePlatformOptions = {}): Platform =>
   const activationOrder: PluginRuntimeRecord[] = [];
   const extensionRuntime = createExtensionRuntime();
   const contextRuntime = createContextRuntime();
+  const actionRuntime = createActionRuntime(contextRuntime.reader);
 
   const plugins: PluginService = Object.freeze({
     get<TPlugin extends AnyPluginDefinition>(plugin: TPlugin): PluginPublic<TPlugin> {
@@ -83,7 +85,7 @@ export const createPlatform = (options: CreatePlatformOptions = {}): Platform =>
   });
 
   const extensions: ExtensionService = extensionRuntime.service;
-  const actions = createEmptyService<ActionService>();
+  const actions: ActionService = actionRuntime.service;
   const context: ContextService = contextRuntime.service;
   const menus = createEmptyService<MenuService>();
   const keymap = createEmptyService<KeymapService>();
@@ -171,19 +173,30 @@ export const createPlatform = (options: CreatePlatformOptions = {}): Platform =>
         record.owner = createContributionOwner(`plugin:${definition.id}`);
         const ownedExtensions = extensionRuntime.createOwnedService(definition.id, record.owner);
         const ownedContext = contextRuntime.createOwnedService(record.owner);
+        const declaredDependencies = new Set(definition.dependencies);
+        const dependencies = {
+          get(dependency: AnyPluginDefinition) {
+            if (!declaredDependencies.has(dependency)) {
+              throw new PluginNotActiveError(dependency.id);
+            }
+            const dependencyRecord = records.get(dependency);
+            if (dependencyRecord?.status.phase !== "active") {
+              throw new PluginNotActiveError(dependency.id, dependencyRecord?.status);
+            }
+            return dependencyRecord.publicApi as never;
+          },
+        };
+        const ownedActions = actionRuntime.createOwnedService(
+          definition.id,
+          record.owner,
+          dependencies,
+        );
 
         try {
           const result = await definition[pluginSetup]({
-            dependencies: {
-              get(dependency) {
-                const dependencyRecord = records.get(dependency);
-                if (dependencyRecord?.status.phase !== "active") {
-                  throw new PluginNotActiveError(dependency.id, dependencyRecord?.status);
-                }
-                return dependencyRecord.publicApi as never;
-              },
-            },
+            actions: ownedActions,
             context: ownedContext,
+            dependencies,
             extensions: ownedExtensions,
             owner: record.owner,
             signal: startupAbortController.signal,

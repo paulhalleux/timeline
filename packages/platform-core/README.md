@@ -164,6 +164,44 @@ context.bind({
 final values. Expressions are immutable structural values rather than parsed
 strings or opaque predicates.
 
+## Actions
+
+Actions are typed executable tokens shared by direct APIs and future menus,
+keybindings, palettes, and toolbars. Registration binds the owning plugin’s
+declared dependencies and automatically removes the action on disposal.
+
+```ts
+const splitCue = createAction<
+  { cueId: string; time: number },
+  { leftCueId: string; rightCueId: string }
+>({
+  id: "subtitle.splitCue",
+  title: "Split cue",
+  enabled: canSplitCue,
+  handler({ input, dependencies, signal }) {
+    return dependencies.get(subtitlePlugin).splitCue({
+      ...input,
+      signal,
+    });
+  },
+});
+
+setup({ actions }) {
+  actions.register(splitCue);
+  return { expose: { actions: { splitCue } } };
+}
+
+const result = await platform.actions.execute(splitCue, {
+  cueId: "cue-42",
+  time: 12_500,
+});
+```
+
+`getState(action)` exposes reactive visible, enabled, and optional checked
+state. Disabled actions reject before handler invocation. `start()` returns an
+abortable execution handle; disposing the owner aborts all remaining
+executions. Void-input actions can be executed without passing `undefined`.
+
 ## Non-goals
 
 - UI framework integration

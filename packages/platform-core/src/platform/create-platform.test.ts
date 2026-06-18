@@ -66,7 +66,9 @@ describe("createPlatform", () => {
     const publicApi = await import("../index");
 
     expect(Object.keys(publicApi).sort()).toEqual([
+      "ActionDisabledError",
       "DerivedContributionError",
+      "DuplicateActionError",
       "DuplicateContextKeyIdError",
       "DuplicateDerivedContributionKeyError",
       "DuplicateExtensionContributionError",
@@ -79,12 +81,15 @@ describe("createPlatform", () => {
       "PluginDependencyCycleError",
       "PluginNotActiveError",
       "PluginSetupError",
+      "UnknownActionError",
       "UnknownExtensionPointError",
       "and",
+      "createAction",
       "createContextKey",
       "createExtensionPoint",
       "createPlatform",
       "createPlugin",
+      "createToggleAction",
       "equals",
       "falsy",
       "not",

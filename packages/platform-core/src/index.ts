@@ -1,5 +1,30 @@
 export { createPlatform } from "./platform/create-platform";
 export { PlatformDisposedError } from "./platform/platform-errors";
+export {
+  createAction,
+  createToggleAction,
+  type ActionDefinition,
+  type ActionDefinitionOptions,
+  type ActionHandler,
+  type ActionHandlerContext,
+  type ActionInput,
+  type ActionInvocationSource,
+  type ActionResult,
+  type LocalizedText,
+  type ToggleActionDefinitionOptions,
+} from "./actions/action-definition";
+export {
+  ActionDisabledError,
+  DuplicateActionError,
+  UnknownActionError,
+} from "./actions/action-errors";
+export type {
+  ActionExecution,
+  ActionExecutionOptions,
+  ActionService,
+  ActionState,
+  OwnedActionService,
+} from "./actions/action-types";
 export { DuplicateContextKeyIdError } from "./context/context-errors";
 export {
   and,
@@ -67,7 +92,6 @@ export {
   type OwnedResource,
 } from "./ownership/contribution-owner";
 export type {
-  ActionService,
   CreatePlatformOptions,
   DiagnosticsService,
   KeymapService,

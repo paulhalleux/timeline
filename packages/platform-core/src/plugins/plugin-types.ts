@@ -1,3 +1,4 @@
+import type { OwnedActionService } from "../actions/action-types";
 import type { OwnedExtensionService } from "../extensions/extension-types";
 import type { OwnedContextService } from "../context/context-types";
 import type { ContributionOwner } from "../ownership/contribution-owner";
@@ -24,6 +25,8 @@ export interface DependencyAccessor<TDependencies extends readonly AnyPluginDefi
 export interface PluginSetupContext<TDependencies extends readonly AnyPluginDefinition[]> {
   /** Typed direct-dependency access. */
   readonly dependencies: DependencyAccessor<TDependencies>;
+  /** Owned typed action registration capability. */
+  readonly actions: OwnedActionService;
   /** Ownership scope for stores, subscriptions, and other disposables. */
   readonly owner: ContributionOwner;
   /** Owned typed extension-point contribution capability. */
