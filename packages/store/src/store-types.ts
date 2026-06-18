@@ -24,6 +24,7 @@ export interface ReadonlyStore<TState> {
 export interface WritableStore<TState> extends ReadonlyStore<TState>, Disposable {
   set(nextState: TState): void;
   update(updater: (draft: WritableDraft<TState>) => void): void;
+  transaction<TResult>(callback: () => TResult): TResult;
   readonly(): ReadonlyStore<TState>;
 }
 

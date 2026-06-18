@@ -183,6 +183,110 @@ describe("createStore", () => {
     expect(changes).toEqual([[0, 2]]);
   });
 
+  test("batches writes in a transaction", () => {
+    const store = createStore({ count: 0, label: "idle" });
+    const changes: Array<[{ count: number; label: string }, { count: number; label: string }]> = [];
+    store.subscribe((next, previous) => changes.push([previous, next]));
+
+    const result = store.transaction(() => {
+      store.update((state) => {
+        state.count += 1;
+      });
+      expect(store.get().count).toBe(1);
+
+      store.update((state) => {
+        state.label = "ready";
+      });
+
+      return "committed";
+    });
+
+    expect(result).toBe("committed");
+    expect(changes).toEqual([
+      [
+        { count: 0, label: "idle" },
+        { count: 1, label: "ready" },
+      ],
+    ]);
+  });
+
+  test("supports nested transactions with one selector notification", () => {
+    const store = createStore({ count: 0, label: "idle" });
+    const selectedChanges: Array<[number, number]> = [];
+    store.subscribeSelector(
+      (state) => state.count,
+      (next, previous) => selectedChanges.push([previous, next]),
+    );
+
+    store.transaction(() => {
+      store.set({ count: 1, label: "working" });
+      store.transaction(() => {
+        store.set({ count: 2, label: "ready" });
+      });
+    });
+
+    expect(selectedChanges).toEqual([[0, 2]]);
+  });
+
+  test("does not notify when a transaction ends at an equal state", () => {
+    const initial = { count: 0 };
+    const store = createStore(initial);
+    let notifications = 0;
+    store.subscribeNotify(() => {
+      notifications += 1;
+    });
+
+    store.transaction(() => {
+      store.set({ count: 1 });
+      store.set(initial);
+    });
+
+    expect(notifications).toBe(0);
+  });
+
+  test("keeps writes and notifies once when a transaction throws", () => {
+    const store = createStore({ count: 0 });
+    const changes: Array<[number, number]> = [];
+    store.subscribe((next, previous) => changes.push([previous.count, next.count]));
+
+    expect(() =>
+      store.transaction(() => {
+        store.set({ count: 1 });
+        throw new Error("transaction failed");
+      }),
+    ).toThrow("transaction failed");
+
+    expect(store.get().count).toBe(1);
+    expect(changes).toEqual([[0, 1]]);
+
+    store.transaction(() => {
+      store.set({ count: 2 });
+    });
+    expect(changes.at(-1)).toEqual([1, 2]);
+  });
+
+  test("queues a reentrant transaction for a later notification", () => {
+    const store = createStore({ count: 0 });
+    const changes: Array<[number, number]> = [];
+
+    store.subscribe((next, previous) => {
+      changes.push([previous.count, next.count]);
+      if (next.count === 1) {
+        store.transaction(() => {
+          store.set({ count: 2 });
+          store.set({ count: 3 });
+        });
+      }
+    });
+
+    store.set({ count: 1 });
+
+    expect(changes).toEqual([
+      [0, 1],
+      [1, 3],
+    ]);
+  });
+
   test("queues reentrant writes for a later notification", () => {
     const store = createStore({ count: 0 });
     const changes: Array<[number, number]> = [];

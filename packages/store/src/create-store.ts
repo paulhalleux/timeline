@@ -26,6 +26,8 @@ export const createStore = <TState>(
   let notifying = false;
   let hasPendingNotification = false;
   let pendingPreviousState = initialState;
+  let transactionDepth = 0;
+  let transactionStartState = initialState;
 
   const assertActive = () => {
     if (disposed) {
@@ -96,12 +98,8 @@ export const createStore = <TState>(
     }
   };
 
-  const set = (nextState: TState): void => {
-    assertActive();
-    if (equality(state, nextState)) return;
-
-    const previousState = state;
-    state = nextState;
+  const commit = (previousState: TState): void => {
+    if (disposed || equality(previousState, state)) return;
 
     if (notifying) {
       if (!hasPendingNotification) {
@@ -114,8 +112,59 @@ export const createStore = <TState>(
     flush(previousState);
   };
 
+  const set = (nextState: TState): void => {
+    assertActive();
+    if (equality(state, nextState)) return;
+
+    const previousState = state;
+    state = nextState;
+
+    if (transactionDepth > 0) return;
+
+    commit(previousState);
+  };
+
   const update: WritableStore<TState>["update"] = (updater) => {
     set(produce(state, updater));
+  };
+
+  const transaction = <TResult>(callback: () => TResult): TResult => {
+    assertActive();
+    const isRootTransaction = transactionDepth === 0;
+    if (isRootTransaction) {
+      transactionStartState = state;
+    }
+
+    transactionDepth += 1;
+
+    let result!: TResult;
+    let callbackFailed = false;
+    let callbackError: unknown;
+
+    try {
+      result = callback();
+    } catch (error) {
+      callbackFailed = true;
+      callbackError = error;
+    }
+
+    transactionDepth -= 1;
+
+    let notificationFailed = false;
+    let notificationError: unknown;
+
+    if (isRootTransaction) {
+      try {
+        commit(transactionStartState);
+      } catch (error) {
+        notificationFailed = true;
+        notificationError = error;
+      }
+    }
+
+    if (callbackFailed) throw callbackError;
+    if (notificationFailed) throw notificationError;
+    return result;
   };
 
   const subscribe = (listener: StoreListener<TState>) => {
@@ -186,6 +235,7 @@ export const createStore = <TState>(
     get,
     set,
     update,
+    transaction,
     select,
     subscribe,
     subscribeSelector,
