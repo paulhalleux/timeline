@@ -108,6 +108,31 @@ or subscribe to the stable read-only store returned by
 allowing, or temporarily replacing keyed values; removing a replacement
 reveals the previous contribution again.
 
+### Derived contributions
+
+Setup-scoped extension services can project one extension point or store into
+another point:
+
+```ts
+extensions.derive({
+  id: "subtitle.exporter-menu-items",
+  source: exporters,
+  target: menuItems,
+  key: (item) => item.id,
+  derive: (values) =>
+    values.map((exporter) => ({
+      id: `subtitle.export.${exporter.id}`,
+      title: `Export as ${exporter.title}`,
+    })),
+});
+```
+
+Keyed reconciliation preserves unchanged target contribution identity and
+updates the resolved target in one transaction. Derivation failures retain the
+previous valid target set and are exposed through the returned handle’s
+read-only `error` store; the next source change retries automatically. Disposing
+the handle removes its subscription and current targets atomically.
+
 ## Non-goals
 
 - UI framework integration

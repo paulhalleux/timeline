@@ -66,6 +66,8 @@ describe("createPlatform", () => {
     const publicApi = await import("../index");
 
     expect(Object.keys(publicApi).sort()).toEqual([
+      "DerivedContributionError",
+      "DuplicateDerivedContributionKeyError",
       "DuplicateExtensionContributionError",
       "DuplicateExtensionPointIdError",
       "DuplicatePluginIdError",

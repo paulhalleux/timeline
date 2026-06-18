@@ -51,3 +51,38 @@ export class DuplicateExtensionContributionError extends Error {
     this.newOwnerId = newOwnerId;
   }
 }
+
+/** Indicates that one derived result contains the same reconciliation key twice. */
+export class DuplicateDerivedContributionKeyError extends Error {
+  /** Identifier of the derived contribution. */
+  readonly derivedId: string;
+  /** Duplicated reconciliation key. */
+  readonly key: string;
+
+  /** Creates a duplicate derived-key diagnostic. */
+  constructor(derivedId: string, key: string) {
+    super(`Derived contribution "${derivedId}" produced duplicate key "${key}"`);
+    this.name = "DuplicateDerivedContributionKeyError";
+    this.derivedId = derivedId;
+    this.key = key;
+  }
+}
+
+/** Wraps a failed derivation with stable source and projection identifiers. */
+export class DerivedContributionError extends Error {
+  /** Identifier of the derived contribution. */
+  readonly derivedId: string;
+  /** Identifier of the source point, or a store source label. */
+  readonly sourceId: string;
+  /** Original derivation or reconciliation failure. */
+  override readonly cause: unknown;
+
+  /** Creates a derived-contribution failure diagnostic. */
+  constructor(derivedId: string, sourceId: string, cause: unknown) {
+    super(`Derived contribution "${derivedId}" failed from source "${sourceId}"`, { cause });
+    this.name = "DerivedContributionError";
+    this.derivedId = derivedId;
+    this.sourceId = sourceId;
+    this.cause = cause;
+  }
+}

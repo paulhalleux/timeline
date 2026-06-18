@@ -2,6 +2,8 @@ export { createPlatform } from "./platform/create-platform";
 export { PlatformDisposedError } from "./platform/platform-errors";
 export { createExtensionPoint } from "./extensions/extension-point";
 export {
+  DerivedContributionError,
+  DuplicateDerivedContributionKeyError,
   DuplicateExtensionContributionError,
   DuplicateExtensionPointIdError,
   UnknownExtensionPointError,
@@ -13,8 +15,12 @@ export type {
   ExtensionValue,
 } from "./extensions/extension-point";
 export type {
+  DerivedContribution,
+  DerivedContributionOptions,
+  DerivedContributionSource,
   ExtensionContribution,
   ExtensionService,
+  ExtensionStoreSource,
   OwnedExtensionService,
 } from "./extensions/extension-types";
 export { createPlugin } from "./plugins/create-plugin";

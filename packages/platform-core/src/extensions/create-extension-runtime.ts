@@ -1,24 +1,38 @@
-import { createStore, type ReadonlyStore, type WritableStore } from "@ptl/store";
+import { createStore, type Disposable, type ReadonlyStore, type WritableStore } from "@ptl/store";
 
 import type { ContributionOwner } from "../ownership/contribution-owner";
 import {
+  DerivedContributionError,
+  DuplicateDerivedContributionKeyError,
   DuplicateExtensionContributionError,
   DuplicateExtensionPointIdError,
   UnknownExtensionPointError,
 } from "./extension-errors";
 import { extensionPointMetadata, isExtensionPoint, type ExtensionPoint } from "./extension-point";
 import type {
+  DerivedContribution,
+  DerivedContributionOptions,
   ExtensionContribution,
   ExtensionService,
+  ExtensionStoreSource,
   OwnedExtensionService,
 } from "./extension-types";
 
 interface ContributionRecord<TValue> {
   readonly ownerId: string;
   readonly insertionOrder: number;
+  key?: string;
+  value: TValue;
+  disposed: boolean;
+}
+
+interface PreparedContribution<TValue> {
   readonly key?: string;
   readonly value: TValue;
-  disposed: boolean;
+}
+
+interface InternalContribution<TValue> {
+  readonly contribution: ContributionRecord<TValue>;
 }
 
 interface ExtensionPointRecord<TValue> {
@@ -56,6 +70,7 @@ export const createExtensionRuntime = (): ExtensionRuntime => {
   const dirtyRecords = new Set<ExtensionPointRecord<unknown>>();
   let insertionOrder = 0;
   let transactionDepth = 0;
+  const internalContributions = new WeakMap<object, unknown>();
 
   const requireRecord = <TValue>(point: ExtensionPoint<TValue>): ExtensionPointRecord<TValue> => {
     const record = records.get(point);
@@ -127,42 +142,99 @@ export const createExtensionRuntime = (): ExtensionRuntime => {
     markDirty(record as ExtensionPointRecord<unknown>);
   };
 
+  const prepareContribution = <TValue>(
+    point: ExtensionPoint<TValue>,
+    input: TValue,
+  ): PreparedContribution<TValue> => {
+    const metadata = point[extensionPointMetadata];
+    const value = metadata.validate ? metadata.validate(input) : input;
+    return {
+      key: metadata.key?.(value),
+      value,
+    };
+  };
+
+  const assertNoDuplicateContributions = <TValue>(
+    ownerId: string,
+    record: ExtensionPointRecord<TValue>,
+    removals: ReadonlySet<ContributionRecord<TValue>>,
+    updates: ReadonlyMap<ContributionRecord<TValue>, PreparedContribution<TValue>>,
+    additions: readonly PreparedContribution<TValue>[],
+  ): void => {
+    const metadata = record.point[extensionPointMetadata];
+    if (metadata.duplicates !== "error" || !metadata.key) return;
+
+    const ownersByKey = new Map<string, string>();
+    for (const contribution of record.contributions) {
+      if (contribution.disposed || removals.has(contribution)) continue;
+      const key = updates.get(contribution)?.key ?? contribution.key;
+      if (key === undefined) continue;
+      const existingOwner = ownersByKey.get(key);
+      if (existingOwner) {
+        throw new DuplicateExtensionContributionError(
+          record.point.id,
+          key,
+          existingOwner,
+          contribution.ownerId,
+        );
+      }
+      ownersByKey.set(key, contribution.ownerId);
+    }
+
+    for (const addition of additions) {
+      if (addition.key === undefined) continue;
+      const existingOwner = ownersByKey.get(addition.key);
+      if (existingOwner) {
+        throw new DuplicateExtensionContributionError(
+          record.point.id,
+          addition.key,
+          existingOwner,
+          ownerId,
+        );
+      }
+      ownersByKey.set(addition.key, ownerId);
+    }
+  };
+
+  const addPreparedContribution = <TValue>(
+    ownerId: string,
+    record: ExtensionPointRecord<TValue>,
+    prepared: PreparedContribution<TValue>,
+  ): ExtensionContribution<TValue> => {
+    const contribution: ContributionRecord<TValue> = {
+      ownerId,
+      insertionOrder: insertionOrder++,
+      key: prepared.key,
+      value: prepared.value,
+      disposed: false,
+    };
+    record.contributions.push(contribution);
+    markDirty(record as ExtensionPointRecord<unknown>);
+
+    const handle: ExtensionContribution<TValue> = {
+      point: record.point,
+      get value() {
+        return contribution.value;
+      },
+      dispose() {
+        removeContribution(record, contribution);
+      },
+    };
+    internalContributions.set(handle, {
+      contribution,
+    });
+    return handle;
+  };
+
   const contribute = <TValue>(
     ownerId: string,
     point: ExtensionPoint<TValue>,
     input: TValue,
   ): ExtensionContribution<TValue> => {
     const record = requireRecord(point);
-    const metadata = point[extensionPointMetadata];
-    const value = metadata.validate ? metadata.validate(input) : input;
-    const key = metadata.key?.(value);
-
-    if (metadata.duplicates === "error" && key !== undefined) {
-      const existing = record.contributions.find(
-        (contribution) => !contribution.disposed && contribution.key === key,
-      );
-      if (existing) {
-        throw new DuplicateExtensionContributionError(point.id, key, existing.ownerId, ownerId);
-      }
-    }
-
-    const contribution: ContributionRecord<TValue> = {
-      ownerId,
-      insertionOrder: insertionOrder++,
-      key,
-      value,
-      disposed: false,
-    };
-    record.contributions.push(contribution);
-    markDirty(record as ExtensionPointRecord<unknown>);
-
-    return {
-      point,
-      value,
-      dispose() {
-        removeContribution(record, contribution);
-      },
-    };
+    const prepared = prepareContribution(point, input);
+    assertNoDuplicateContributions(ownerId, record, new Set(), new Map(), [prepared]);
+    return addPreparedContribution(ownerId, record, prepared);
   };
 
   const unregisterPoint = (point: ExtensionPoint<unknown>): void => {
@@ -229,6 +301,166 @@ export const createExtensionRuntime = (): ExtensionRuntime => {
     visit(exposed);
   };
 
+  const getInternalContribution = <TValue>(
+    contribution: ExtensionContribution<TValue>,
+  ): InternalContribution<TValue> => {
+    const internal = internalContributions.get(contribution);
+    if (!internal) {
+      throw new TypeError("Unknown extension contribution handle");
+    }
+    return internal as InternalContribution<TValue>;
+  };
+
+  const createDerivedContribution = <TSource, TTarget, TState = readonly TSource[]>(
+    ownerId: string,
+    owner: ContributionOwner,
+    options: DerivedContributionOptions<TSource, TTarget, TState>,
+  ): DerivedContribution => {
+    if (options.id.length === 0) {
+      throw new TypeError("Derived contribution id must not be empty");
+    }
+
+    const targetRecord = requireRecord(options.target);
+    const errorStore = createStore<unknown | undefined>(undefined, {
+      name: `derived-extension:${options.id}`,
+    });
+    let sourceId = "store";
+    let readSource: () => readonly TSource[];
+    let subscribeSource: (listener: () => void) => Disposable;
+
+    if (isExtensionPoint(options.source)) {
+      const sourcePoint = options.source as ExtensionPoint<TSource>;
+      const sourceRecord = requireRecord(sourcePoint);
+      const sourceStore = sourceRecord.store.readonly();
+      sourceId = sourcePoint.id;
+      readSource = () => sourceStore.get();
+      subscribeSource = (listener) => sourceStore.subscribeNotify(listener);
+    } else if (
+      typeof options.source === "object" &&
+      options.source !== null &&
+      "store" in options.source
+    ) {
+      const source = options.source as ExtensionStoreSource<TState, TSource>;
+      sourceId = source.id ?? "store";
+      readSource = () => source.select(source.store.get());
+      subscribeSource = (listener) => source.store.subscribeNotify(listener);
+    } else {
+      const sourceStore = options.source as ReadonlyStore<readonly TSource[]>;
+      readSource = () => sourceStore.get();
+      subscribeSource = (listener) => sourceStore.subscribeNotify(listener);
+    }
+
+    let disposed = false;
+    let current = new Map<string, ExtensionContribution<TTarget>>();
+    let unkeyed: ExtensionContribution<TTarget>[] = [];
+
+    const reconcile = (nextValues: readonly TTarget[]): void => {
+      const preparedValues = nextValues.map((value) => prepareContribution(options.target, value));
+
+      if (!options.key) {
+        const removals = new Set(
+          unkeyed.map((contribution) => getInternalContribution(contribution).contribution),
+        );
+        assertNoDuplicateContributions(ownerId, targetRecord, removals, new Map(), preparedValues);
+
+        transaction(() => {
+          for (const contribution of unkeyed) contribution.dispose();
+          unkeyed = preparedValues.map((prepared) =>
+            addPreparedContribution(ownerId, targetRecord, prepared),
+          );
+        });
+        return;
+      }
+
+      const nextByKey = new Map<string, PreparedContribution<TTarget>>();
+      for (const [index, value] of nextValues.entries()) {
+        const key = options.key(value);
+        if (nextByKey.has(key)) {
+          throw new DuplicateDerivedContributionKeyError(options.id, key);
+        }
+        nextByKey.set(key, preparedValues[index]!);
+      }
+
+      const removals = new Set<ContributionRecord<TTarget>>();
+      const updates = new Map<ContributionRecord<TTarget>, PreparedContribution<TTarget>>();
+      const additions: PreparedContribution<TTarget>[] = [];
+
+      for (const [key, contribution] of current) {
+        const prepared = nextByKey.get(key);
+        const internal = getInternalContribution(contribution);
+        if (!prepared) {
+          removals.add(internal.contribution);
+        } else if (!Object.is(internal.contribution.value, prepared.value)) {
+          updates.set(internal.contribution, prepared);
+        }
+      }
+      for (const [key, prepared] of nextByKey) {
+        if (!current.has(key)) additions.push(prepared);
+      }
+
+      assertNoDuplicateContributions(ownerId, targetRecord, removals, updates, additions);
+
+      transaction(() => {
+        const next = new Map<string, ExtensionContribution<TTarget>>();
+
+        for (const [key, prepared] of nextByKey) {
+          const existing = current.get(key);
+          if (existing) {
+            const internal = getInternalContribution(existing);
+            if (updates.has(internal.contribution)) {
+              internal.contribution.key = prepared.key;
+              internal.contribution.value = prepared.value;
+              markDirty(targetRecord as ExtensionPointRecord<unknown>);
+            }
+            next.set(key, existing);
+          } else {
+            next.set(key, addPreparedContribution(ownerId, targetRecord, prepared));
+          }
+        }
+
+        for (const [key, contribution] of current) {
+          if (!nextByKey.has(key)) contribution.dispose();
+        }
+        current = next;
+      });
+    };
+
+    const recalculate = (): void => {
+      if (disposed) return;
+      try {
+        const nextValues = options.derive(readSource());
+        reconcile(nextValues);
+        errorStore.set(undefined);
+      } catch (error) {
+        errorStore.set(new DerivedContributionError(options.id, sourceId, error));
+      }
+    };
+
+    recalculate();
+    const sourceSubscription = subscribeSource(recalculate);
+
+    const handle: DerivedContribution = {
+      id: options.id,
+      error: errorStore.readonly(),
+      dispose() {
+        if (disposed) return;
+        disposed = true;
+        sourceSubscription.dispose();
+        transaction(() => {
+          for (const contribution of current.values()) {
+            contribution.dispose();
+          }
+          current.clear();
+          for (const contribution of unkeyed) contribution.dispose();
+          unkeyed = [];
+        });
+        errorStore.dispose();
+      },
+    };
+    owner.add(handle);
+    return handle;
+  };
+
   const service: ExtensionService = Object.freeze({
     getAll<TValue>(point: ExtensionPoint<TValue>): readonly TValue[] {
       return requireRecord(point).store.get();
@@ -262,6 +494,12 @@ export const createExtensionRuntime = (): ExtensionRuntime => {
           const contribution = contribute(ownerId, point, value);
           contributions.add(contribution as ExtensionContribution<unknown>);
           return contribution;
+        },
+
+        derive<TSource, TTarget, TState = readonly TSource[]>(
+          options: DerivedContributionOptions<TSource, TTarget, TState>,
+        ): DerivedContribution {
+          return createDerivedContribution(ownerId, owner, options);
         },
       });
     },
