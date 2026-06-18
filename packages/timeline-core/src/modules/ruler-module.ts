@@ -1,4 +1,4 @@
-import { Store } from "@ptl/store";
+import { createStore, type WritableStore } from "@ptl/store";
 
 import { type TimelineApi } from "../timeline";
 import { type TimelineModule } from "../timeline-module";
@@ -41,7 +41,7 @@ export const createDefaultTickIntervalGenerator =
 export class RulerModule implements TimelineModule<RulerApi> {
   static id = "RulerModule";
 
-  private readonly store: Store<RulerState>;
+  private readonly store: WritableStore<RulerState>;
 
   private unsubscribers: Array<() => void> = [];
   private timeline?: TimelineApi;
@@ -52,7 +52,7 @@ export class RulerModule implements TimelineModule<RulerApi> {
       getTickInterval: options.getTickInterval ?? createDefaultTickIntervalGenerator(100),
     };
 
-    this.store = new Store<RulerState>({
+    this.store = createStore<RulerState>({
       prevIntervalTime: -1,
       ticks: [],
     });
@@ -72,8 +72,9 @@ export class RulerModule implements TimelineModule<RulerApi> {
 
   attach(timeline: TimelineApi): void {
     this.timeline = timeline;
+    const timelineSubscription = timeline.getStore().subscribeNotify(() => this.recompute());
     this.unsubscribers.push(
-      timeline.getStore().subscribe(() => this.recompute()),
+      () => timelineSubscription.dispose(),
       timeline.getViewport().subscribe(() => this.recompute()),
     );
   }
@@ -90,7 +91,7 @@ export class RulerModule implements TimelineModule<RulerApi> {
    * Gets the store containing the ruler state.
    * @returns The Store instance with RulerState.
    */
-  getStore(): Store<RulerState> {
+  getStore(): WritableStore<RulerState> {
     return this.store;
   }
 

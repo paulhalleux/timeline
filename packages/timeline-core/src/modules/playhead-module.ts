@@ -1,4 +1,4 @@
-import { Store } from "@ptl/store";
+import { createStore, type WritableStore } from "@ptl/store";
 
 import { type TimelineApi } from "../timeline";
 import { type TimelineModule } from "../timeline-module";
@@ -14,7 +14,7 @@ export type PlayheadState = {
 };
 
 export type PlayheadApi = {
-  getStore(): Store<PlayheadState>;
+  getStore(): WritableStore<PlayheadState>;
   setPosition(position: number): void;
   getPosition(): number;
   moveForward(delta: number): void;
@@ -26,7 +26,7 @@ export type PlayheadApi = {
 export class PlayheadModule implements TimelineModule<PlayheadApi> {
   static id = "PlayheadModule";
 
-  private readonly store: Store<PlayheadState>;
+  private readonly store: WritableStore<PlayheadState>;
   private rafId: number | null = null;
 
   private unsubscribers: Array<() => void> = [];
@@ -35,7 +35,7 @@ export class PlayheadModule implements TimelineModule<PlayheadApi> {
   private followPlayhead: boolean;
 
   constructor(options: CreatePlayheadOptions = {}) {
-    this.store = new Store<PlayheadState>({
+    this.store = createStore<PlayheadState>({
       position: options.initialPosition ?? 0,
       isPlaying: false,
     });
@@ -75,7 +75,7 @@ export class PlayheadModule implements TimelineModule<PlayheadApi> {
    * Get the PlayheadModule's store.
    * @returns The Store containing the PlayheadState.
    */
-  getStore(): Store<PlayheadState> {
+  getStore(): WritableStore<PlayheadState> {
     return this.store;
   }
 

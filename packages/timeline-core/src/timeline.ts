@@ -134,7 +134,8 @@ export class Timeline extends Core<TimelineState> implements TimelineApi {
    * @returns A function to unsubscribe from the state changes.
    */
   subscribe(listener: (selectedState: TimelineState) => void): () => void {
-    return this.store.subscribe(listener);
+    const subscription = this.store.subscribe((state) => listener(state));
+    return () => subscription.dispose();
   }
 
   /**

@@ -1,7 +1,7 @@
 import { isEqual } from "es-toolkit";
 import React from "react";
 
-import type { Store } from "./index";
+import type { ReadonlyStore } from "./index";
 
 /**
  * React hook to subscribe to a Store and get its current value.
@@ -9,9 +9,12 @@ import type { Store } from "./index";
  * @param store - The Store to subscribe to.
  * @returns The current value of the store.
  */
-export const useStore = <T>(store: Store<T>): T => {
+export const useStore = <T>(store: ReadonlyStore<T>): T => {
   return React.useSyncExternalStore(
-    (callback: () => void) => store.subscribe(callback),
+    (callback: () => void) => {
+      const subscription = store.subscribeNotify(callback);
+      return () => subscription.dispose();
+    },
     () => store.get(),
     () => store.get(),
   );
@@ -24,7 +27,7 @@ export const useStore = <T>(store: Store<T>): T => {
  * @param selector - A function that selects/derives a value from the store state.
  * @returns The derived value.
  */
-export const useStoreSelector = <T, R>(store: Store<T>, selector: (state: T) => R): R => {
+export const useStoreSelector = <T, R>(store: ReadonlyStore<T>, selector: (state: T) => R): R => {
   const latestRef = React.useRef<R>(selector(store.get()));
 
   const getSnapshot = React.useCallback(() => {
@@ -37,15 +40,18 @@ export const useStoreSelector = <T, R>(store: Store<T>, selector: (state: T) => 
   }, [store, selector]);
 
   return React.useSyncExternalStore(
-    (callback: () => void) => store.subscribe(callback),
+    (callback: () => void) => {
+      const subscription = store.subscribeNotify(callback);
+      return () => subscription.dispose();
+    },
     getSnapshot,
     getSnapshot,
   );
 };
 
-type ExtractStoreTypes<T extends Store<unknown>[]> = T extends [
-  Store<infer D>,
-  ...infer Rest extends Store<unknown>[],
+type ExtractStoreTypes<T extends readonly ReadonlyStore<unknown>[]> = T extends readonly [
+  ReadonlyStore<infer D>,
+  ...infer Rest extends readonly ReadonlyStore<unknown>[],
 ]
   ? [D, ...ExtractStoreTypes<Rest>]
   : [];
@@ -57,7 +63,7 @@ type ExtractStoreTypes<T extends Store<unknown>[]> = T extends [
  * @param selector - A function that receives the current values of all stores and returns a derived value.
  * @returns The derived value.
  */
-export const useStoreCombine = <R, S extends Store<unknown>[]>(
+export const useStoreCombine = <R, S extends readonly ReadonlyStore<unknown>[]>(
   stores: S,
   selector: (values: ExtractStoreTypes<S>) => R,
 ): R => {
@@ -76,9 +82,9 @@ export const useStoreCombine = <R, S extends Store<unknown>[]>(
 
   return React.useSyncExternalStore(
     (cb: () => void) => {
-      const unsubscribes = stores.map((store) => store.subscribe(cb));
+      const subscriptions = stores.map((store) => store.subscribeNotify(cb));
       return () => {
-        unsubscribes.forEach((unsubscribe) => unsubscribe());
+        subscriptions.forEach((subscription) => subscription.dispose());
       };
     },
     getSnapshot,

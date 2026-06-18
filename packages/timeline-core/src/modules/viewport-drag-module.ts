@@ -1,4 +1,4 @@
-import { Store } from "@ptl/store";
+import { createStore, type WritableStore } from "@ptl/store";
 
 import { type TimelineApi } from "../timeline";
 import { type TimelineModule } from "../timeline-module";
@@ -8,18 +8,18 @@ export type ViewportDragState = {
 };
 
 export type ViewportDragApi = {
-  getStore(): Store<ViewportDragState>;
+  getStore(): WritableStore<ViewportDragState>;
   isDragging(): boolean;
 };
 
 export class ViewportDragModule implements TimelineModule<ViewportDragApi> {
   static id = "ViewportDragModule";
 
-  private readonly store: Store<ViewportDragState>;
+  private readonly store: WritableStore<ViewportDragState>;
   private controller: AbortController | null = null;
 
   constructor() {
-    this.store = new Store<ViewportDragState>({
+    this.store = createStore<ViewportDragState>({
       isDragging: false,
     });
   }
@@ -63,7 +63,7 @@ export class ViewportDragModule implements TimelineModule<ViewportDragApi> {
     this.controller = null;
   }
 
-  getStore(): Store<ViewportDragState> {
+  getStore(): WritableStore<ViewportDragState> {
     return this.store;
   }
 

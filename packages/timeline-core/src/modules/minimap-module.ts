@@ -1,4 +1,4 @@
-import { Store } from "@ptl/store";
+import { createStore, type WritableStore } from "@ptl/store";
 
 import { type TimelineApi } from "../timeline";
 import { type TimelineModule } from "../timeline-module";
@@ -38,18 +38,18 @@ export type MinimapApi = {
   getMaxSizeRatio(): number;
   isOverflowing(): boolean;
   getOverflowAmount(): number;
-  getStore(): Store<MinimapState>;
+  getStore(): WritableStore<MinimapState>;
 };
 
 export class MinimapModule implements TimelineModule<MinimapApi> {
   static id = "MinimapModule";
 
-  private readonly store: Store<MinimapState>;
+  private readonly store: WritableStore<MinimapState>;
   private unsubscribe?: () => void;
   private timeline?: TimelineApi;
 
   constructor(private readonly options: MinimapOptions = {}) {
-    this.store = new Store({
+    this.store = createStore({
       totalRange: options.initialTotalRange ?? 10000,
       visibleStartRatio: 0,
       visibleSizeRatio: 0,
@@ -87,7 +87,7 @@ export class MinimapModule implements TimelineModule<MinimapApi> {
    * Get the store containing the minimap state.
    * @returns The Store instance with MinimapState.
    */
-  getStore(): Store<MinimapState> {
+  getStore(): WritableStore<MinimapState> {
     return this.store;
   }
 

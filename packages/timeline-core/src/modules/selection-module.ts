@@ -1,4 +1,4 @@
-import { Store } from "@ptl/store";
+import { createStore, type WritableStore } from "@ptl/store";
 
 import { type TimelineApi } from "../timeline";
 import { type TimelineModule } from "../timeline-module";
@@ -8,7 +8,7 @@ export type SelectionState = {
 };
 
 export type SelectionApi = {
-  getStore(): Store<SelectionState>;
+  getStore(): WritableStore<SelectionState>;
   isSelected(id: string): boolean;
   select(id: string): void;
   deselect(id: string): void;
@@ -21,10 +21,10 @@ export type SelectionApi = {
 export class SelectionModule implements TimelineModule<SelectionApi> {
   static id = "SelectionModule";
 
-  private readonly store: Store<SelectionState>;
+  private readonly store: WritableStore<SelectionState>;
 
   constructor() {
-    this.store = new Store<SelectionState>({
+    this.store = createStore<SelectionState>({
       selectedIds: new Set<string>(),
     });
   }
@@ -50,7 +50,7 @@ export class SelectionModule implements TimelineModule<SelectionApi> {
    * Gets the store managing the selection state.
    * @return The store instance.
    */
-  getStore(): Store<SelectionState> {
+  getStore(): WritableStore<SelectionState> {
     return this.store;
   }
 

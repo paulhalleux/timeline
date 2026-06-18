@@ -1,4 +1,4 @@
-import { Store } from "@ptl/store";
+import { createStore, type WritableStore } from "@ptl/store";
 
 import type { Module, ModuleClass } from "./module";
 
@@ -32,7 +32,7 @@ export interface CoreApi<TState> {
    *
    * @returns The Store instance managing the core state
    */
-  getStore(): Store<TState>;
+  getStore(): WritableStore<TState>;
 
   /**
    * Gets the current state from the store.
@@ -112,12 +112,12 @@ export interface CoreApi<TState> {
  * ```
  */
 export class Core<TState> implements CoreApi<TState> {
-  protected readonly store: Store<TState>;
+  protected readonly store: WritableStore<TState>;
   protected modules: Module[] = [];
   private readonly _options: CoreOptions<TState>;
 
   constructor(options: CoreOptions<TState>) {
-    this.store = new Store<TState>(options.initialState);
+    this.store = createStore<TState>(options.initialState);
     this._options = options;
   }
 
@@ -140,7 +140,7 @@ export class Core<TState> implements CoreApi<TState> {
    *
    * @returns The Store instance managing the core state
    */
-  getStore(): Store<TState> {
+  getStore(): WritableStore<TState> {
     return this.store;
   }
 
@@ -170,7 +170,8 @@ export class Core<TState> implements CoreApi<TState> {
    * @returns Unsubscribe function
    */
   subscribe(listener: (state: TState) => void): () => void {
-    return this.store.subscribe(listener);
+    const subscription = this.store.subscribe((state) => listener(state));
+    return () => subscription.dispose();
   }
 
   // ---------------------------------------------------------------------------
@@ -258,5 +259,6 @@ export class Core<TState> implements CoreApi<TState> {
       module.detach?.();
     });
     this.modules = [];
+    this.store.dispose();
   }
 }

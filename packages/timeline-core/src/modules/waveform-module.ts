@@ -1,4 +1,4 @@
-import { Store } from "@ptl/store";
+import { createStore, type WritableStore } from "@ptl/store";
 
 import { type TimelineApi } from "../timeline";
 import { type TimelineModule } from "../timeline-module";
@@ -11,7 +11,7 @@ export type WaveformState = {
 };
 
 export type WaveformApi = {
-  getStore(): Store<WaveformState>;
+  getStore(): WritableStore<WaveformState>;
   setPeaks(peaks: Float32Array, duration: number): void;
   getPeaks(): Float32Array | null;
   getDuration(): number;
@@ -31,10 +31,10 @@ export type WaveformApi = {
 export class WaveformModule implements TimelineModule<WaveformApi> {
   static id = "WaveformModule";
 
-  private readonly store: Store<WaveformState>;
+  private readonly store: WritableStore<WaveformState>;
 
   constructor() {
-    this.store = new Store<WaveformState>({
+    this.store = createStore<WaveformState>({
       peaks: null,
       duration: 0,
     });
@@ -50,7 +50,7 @@ export class WaveformModule implements TimelineModule<WaveformApi> {
   attach(): void {}
   detach(): void {}
 
-  getStore(): Store<WaveformState> {
+  getStore(): WritableStore<WaveformState> {
     return this.store;
   }
 

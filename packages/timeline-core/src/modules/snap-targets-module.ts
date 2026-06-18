@@ -1,4 +1,4 @@
-import { Store } from "@ptl/store";
+import { createStore, type WritableStore } from "@ptl/store";
 
 import { type TimelineApi } from "../timeline";
 import { type TimelineModule } from "../timeline-module";
@@ -15,7 +15,7 @@ export type SnapTargetsState = {
 };
 
 export type SnapTargetsApi = {
-  getStore(): Store<SnapTargetsState>;
+  getStore(): WritableStore<SnapTargetsState>;
   getTargets(): SnapTarget[];
   getTargetsByType(type: string): SnapTarget[];
   setTargets(targets: SnapTarget[]): void;
@@ -31,10 +31,10 @@ export type SnapTargetsApi = {
 export class SnapTargetsModule implements TimelineModule<SnapTargetsApi> {
   static id = "SnapTargetsModule";
 
-  private readonly store: Store<SnapTargetsState>;
+  private readonly store: WritableStore<SnapTargetsState>;
 
   constructor() {
-    this.store = new Store<SnapTargetsState>({
+    this.store = createStore<SnapTargetsState>({
       idToTypeMap: {},
       targets: {},
     });
@@ -61,7 +61,7 @@ export class SnapTargetsModule implements TimelineModule<SnapTargetsApi> {
    * Gets the store managing the snap targets state.
    * @return The store instance.
    */
-  getStore(): Store<SnapTargetsState> {
+  getStore(): WritableStore<SnapTargetsState> {
     return this.store;
   }
 

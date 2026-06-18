@@ -1,4 +1,4 @@
-import { Store } from "@ptl/store";
+import { createStore, type WritableStore } from "@ptl/store";
 
 export type ViewportState = {
   /**
@@ -45,7 +45,7 @@ export type ViewportState = {
  * API for interacting with the TimelineViewport.
  */
 export interface ViewportApi {
-  getStore(): Store<ViewportState>;
+  getStore(): WritableStore<ViewportState>;
   subscribe(listener: (state: ViewportState) => void): () => void;
   select<T>(selector: (state: ViewportState) => T): T;
   setContainer(container: HTMLElement | null): void;
@@ -69,12 +69,12 @@ export type TimelineViewportOptions = {
 };
 
 export class Viewport implements ViewportApi {
-  private readonly store: Store<ViewportState>;
+  private readonly store: WritableStore<ViewportState>;
   private container: HTMLElement | null = null;
   private resizeObserver: ResizeObserver | null = null;
 
   constructor(options: TimelineViewportOptions) {
-    this.store = new Store<ViewportState>({
+    this.store = createStore<ViewportState>({
       visibleRange: options.visibleRange,
       headerOffsetPx: options.headerOffsetPx ?? 0,
       widthPx: 0,
@@ -194,7 +194,7 @@ export class Viewport implements ViewportApi {
    *
    * @returns The store with the timeline viewport state.
    */
-  getStore(): Store<ViewportState> {
+  getStore(): WritableStore<ViewportState> {
     return this.store;
   }
 
@@ -215,7 +215,8 @@ export class Viewport implements ViewportApi {
    * @returns A function to unsubscribe from the changes.
    */
   subscribe(listener: (state: ViewportState) => void): () => void {
-    return this.store.subscribe(listener);
+    const subscription = this.store.subscribe((state) => listener(state));
+    return () => subscription.dispose();
   }
 
   /**

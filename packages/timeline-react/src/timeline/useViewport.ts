@@ -31,7 +31,10 @@ export const useViewport = () => {
   }, []);
 
   return React.useSyncExternalStore(
-    (onStoreChange) => timeline.getStore().subscribe(onStoreChange),
+    (onStoreChange) => {
+      const subscription = timeline.getStore().subscribeNotify(onStoreChange);
+      return () => subscription.dispose();
+    },
     () => selectWithMemo(timeline),
     () => selectWithMemo(timeline),
   );
