@@ -19,6 +19,7 @@ import { cn } from "@ptl/ui";
 
 import { dockReactPlugin, toolRenderers, workspaceRenderers } from "../plugin/dock-react-plugin";
 import type { ToolDragData, ToolDropData } from "../dnd/dock-dnd-types";
+import { DockToolDragPreview } from "./dock-tool-drag-preview";
 import { DockToolbar } from "./dock-toolbar";
 import { ToolPlacementView } from "./tool-placement-view";
 import { WorkspaceArea } from "./workspace-area";
@@ -331,9 +332,7 @@ export const DockRoot = ({ className }: { readonly className?: string }) => {
       </div>
       <DragOverlay>
         {activeDragItem ? (
-          <div className="rounded-md border bg-popover px-3 py-2 text-xs font-medium shadow-lg">
-            {activeDragItem.title}
-          </div>
+          <DockToolDragPreview item={activeDragItem} renderers={availableToolRenderers} />
         ) : null}
       </DragOverlay>
     </DndContext>

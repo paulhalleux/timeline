@@ -82,7 +82,7 @@ const SortableToolButton = ({
             />
           }
         />
-        <TooltipContent side="right">{item.title}</TooltipContent>
+        {sortable.isDragging ? null : <TooltipContent side="right">{item.title}</TooltipContent>}
       </Tooltip>
       <ResolvedToolContextMenu
         items={item.contextMenu}
