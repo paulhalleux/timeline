@@ -191,6 +191,20 @@
         "typescript": "^6.0.3",
       },
     },
+    "packages/subtitle-editor-core": {
+      "name": "@ptl/subtitle-editor-core",
+      "version": "0.0.0",
+      "dependencies": {
+        "@ptl/platform-core": "workspace:*",
+        "@ptl/store": "workspace:*",
+        "@ptl/subtitle-core": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/bun": "^1.3.14",
+        "tsdown": "^0.22.2",
+        "typescript": "^6.0.3",
+      },
+    },
     "packages/timeline-core": {
       "name": "@ptl/timeline-core",
       "version": "0.0.0",
@@ -681,6 +695,8 @@
     "@ptl/store": ["@ptl/store@workspace:packages/store"],
 
     "@ptl/subtitle-core": ["@ptl/subtitle-core@workspace:packages/subtitle-core"],
+
+    "@ptl/subtitle-editor-core": ["@ptl/subtitle-editor-core@workspace:packages/subtitle-editor-core"],
 
     "@ptl/timeline-core": ["@ptl/timeline-core@workspace:packages/timeline-core"],
 
