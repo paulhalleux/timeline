@@ -25,6 +25,17 @@ export {
 export { assertToolCanMoveTo } from "./tools/tool-validation";
 export {
   createWorkspace,
+  type AnyWorkspaceDefinition,
+  type WorkspaceFactoryContext,
   type WorkspaceDefinition,
   type WorkspaceDefinitionOptions,
 } from "./workspaces/workspace-definition";
+export { UnknownWorkspaceError, WorkspaceIsNotSingletonError } from "./workspaces/workspace-errors";
+export type {
+  SingletonWorkspaceHandle,
+  WorkspaceFocusRequest,
+  WorkspaceInstanceHandle,
+  WorkspaceInstanceState,
+  WorkspaceLayoutState,
+  WorkspaceRuntimeService,
+} from "./workspaces/workspace-runtime-types";

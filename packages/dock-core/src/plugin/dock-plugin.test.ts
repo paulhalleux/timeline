@@ -14,7 +14,7 @@ const timelineTool = createTool({
 const playerWorkspace = createWorkspace({
   id: "subtitle.player",
   title: "Player",
-  order: 10,
+  defaultOrder: 10,
 });
 
 const featurePlugin = createPlugin({

@@ -2,7 +2,8 @@ import { createExtensionPoint, createPlugin, type ExtensionPoint } from "@ptl/pl
 
 import type { DockRuntime } from "../runtime/dock-runtime";
 import type { ToolDefinition } from "../tools/tool-definition";
-import type { WorkspaceDefinition } from "../workspaces/workspace-definition";
+import { createWorkspaceRuntime } from "../workspaces/create-workspace-runtime";
+import type { AnyWorkspaceDefinition } from "../workspaces/workspace-definition";
 
 /** Typed extension point for singleton side and bottom dock tools. */
 export const dockTools = createExtensionPoint<ToolDefinition>({
@@ -13,17 +14,17 @@ export const dockTools = createExtensionPoint<ToolDefinition>({
 });
 
 /** Typed extension point for central workspace content. */
-export const dockWorkspaces = createExtensionPoint<WorkspaceDefinition>({
+export const dockWorkspaces = createExtensionPoint<AnyWorkspaceDefinition>({
   id: "dock.workspaces",
   key: (workspace) => workspace.id,
   duplicates: "error",
-  order: (workspace) => workspace.order,
+  order: (workspace) => workspace.defaultOrder,
 });
 
 /** Public API exposed by the built-in Dock plugin. */
 export interface DockPluginApi {
   readonly tools: ExtensionPoint<ToolDefinition>;
-  readonly workspaces: ExtensionPoint<WorkspaceDefinition>;
+  readonly workspaces: ExtensionPoint<AnyWorkspaceDefinition>;
   readonly runtime: DockRuntime;
 }
 
@@ -36,13 +37,17 @@ export interface DockPluginApi {
  */
 export const dockPlugin = createPlugin({
   id: "platform.dock",
-  setup({ extensions }) {
+  setup({ extensions, owner }) {
     extensions.register(dockTools);
     extensions.register(dockWorkspaces);
 
+    const workspaceDefinitions = extensions.select(dockWorkspaces);
+    const workspaceRuntime = createWorkspaceRuntime(workspaceDefinitions, owner);
+    owner.add(workspaceRuntime);
     const runtime: DockRuntime = Object.freeze({
       toolDefinitions: extensions.select(dockTools),
-      workspaceDefinitions: extensions.select(dockWorkspaces),
+      workspaceDefinitions,
+      workspaces: workspaceRuntime.service,
     });
 
     return {

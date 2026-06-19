@@ -25,7 +25,8 @@
   },
   "dependencies": {
     "@ptl/platform-core": "workspace:*",
-    "@ptl/store": "workspace:*"
+    "@ptl/store": "workspace:*",
+    "immer": "^11.1.3"
   },
   "devDependencies": {
     "@types/bun": "^1.3.14",
