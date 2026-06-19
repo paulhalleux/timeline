@@ -487,6 +487,14 @@ export const createExtensionRuntime = (): ExtensionRuntime => {
       });
 
       return Object.freeze({
+        getAll: service.getAll,
+        select: service.select,
+
+        register<TValue>(point: ExtensionPoint<TValue>): ExtensionPoint<TValue> {
+          registerPoint(ownerId, owner, point as ExtensionPoint<unknown>);
+          return point;
+        },
+
         contribute<TValue>(
           point: ExtensionPoint<TValue>,
           value: TValue,

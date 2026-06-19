@@ -69,6 +69,7 @@ export const createPlatform = (options: CreatePlatformOptions = {}): Platform =>
     actionRuntime.service,
     contextRuntime.reader,
     diagnosticsRuntime.systemReporter,
+    options.keymapPersistence,
   );
   const settingsRuntime = createSettingsRuntime(
     contextRuntime.reader,

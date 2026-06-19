@@ -4,6 +4,7 @@ import type { ContextService } from "../context/context-types";
 import type { ExtensionService } from "../extensions/extension-types";
 import type { MenuService } from "../menus/menu-types";
 import type { KeymapService } from "../keymap/keymap-types";
+import type { KeymapPersistenceOptions } from "../keymap/keymap-types";
 import type { SettingsPersistenceOptions, SettingsService } from "../settings/settings-types";
 import type {
   Diagnostic,
@@ -129,6 +130,8 @@ export interface CreatePlatformOptions {
   readonly plugins?: readonly AnyPluginDefinition[];
   /** Optional persistence for explicit and dormant settings values. */
   readonly settingsPersistence?: SettingsPersistenceOptions;
+  /** Optional persistence for shortcut overrides. */
+  readonly keymapPersistence?: KeymapPersistenceOptions;
   /** Optional structured diagnostic sinks. */
   readonly diagnostics?: DiagnosticsOptions;
 }

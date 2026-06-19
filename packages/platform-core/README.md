@@ -346,6 +346,87 @@ runtime failures. `platform.inspect()` returns immutable platform status,
 plugin dependency/status snapshots, and current diagnostics without exposing
 mutable registries.
 
+## Integrated fixture
+
+`src/fixtures/document-platform` is the executable architecture example. Its
+host `document` plugin owns document state, context projections, actions,
+menus, shortcuts, settings, and importer/exporter extension points. Independent
+Format A and Format B plugins depend on that public API and contribute format
+capabilities and settings.
+
+The fixture deliberately installs plugins in a non-dependency order. Platform
+startup sorts them, activates the host first, then derives Export As menu items
+from exporter contributions. Its runtime tests cover action-to-context-to-menu
+propagation, keymap invocation, settings and shortcut persistence, disposal,
+and instance isolation. Its compile-only test verifies dependency, extension,
+action input, menu input, setting value, and context value inference.
+
+Use this fixture as the first reference when adding a capability that crosses
+multiple platform services. A feature is not integrated merely because its
+isolated service has tests; the fixture should demonstrate the intended
+composition boundary.
+
+## Ownership and registration
+
+Plugin setup receives owned service views. Every registration, contribution,
+binding, derivation, execution, and diagnostic created through those views is
+attached to the plugin owner and removed during rollback or disposal.
+
+Definitions returned through `expose` are discovered after setup for dependent
+plugins. A plugin that needs to use one of its own extension points or menus
+during setup must register that definition explicitly first:
+
+```ts
+extensions.register(exporters);
+extensions.register(exportMenu.items);
+menus.register(exportMenu);
+
+extensions.derive({
+  id: "document.export-menu",
+  source: exporters,
+  target: exportMenu.items,
+  derive: createExportItems,
+});
+```
+
+Register a menu's item extension point before registering the menu because the
+resolved menu subscribes to that point immediately.
+
+## Persistence bootstrap
+
+Settings and keymap persistence are opt-in construction capabilities. Start the
+platform before hydration so definitions exist and persisted identifiers can be
+validated against their typed tokens:
+
+```ts
+const platform = createPlatform({
+  plugins,
+  settingsPersistence: { adapter },
+  keymapPersistence: { adapter },
+});
+
+await platform.start();
+await Promise.all([platform.settings.hydrate(), platform.keymap.hydrate()]);
+```
+
+Unknown identifiers remain dormant in persisted data. This preserves user
+configuration while a plugin is temporarily absent. Call `flush()` at an
+application-defined durability boundary rather than coupling storage writes to
+every mutation.
+
+## Architectural guardrails
+
+- Do not attach runtime state to definition tokens or module globals.
+- Do not expose mutable registries, writable stores, or ownership internals.
+- Do not let plugins discover undeclared dependencies by identifier.
+- Do not parse DOM events, render controls, or select a storage backend in core.
+- Do not represent domain state as context keys; project only flattened facts.
+- Do not mutate resolved menu, settings, keymap, or diagnostics snapshots.
+- Do not manually subscribe to one extension point merely to mirror another;
+  use owned derived contributions.
+- Do not swallow setup, action, validation, or disposal failures. Report
+  diagnostics while preserving the operational error.
+
 ## Non-goals
 
 - UI framework integration

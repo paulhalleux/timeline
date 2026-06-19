@@ -1,4 +1,5 @@
 import type { ReadonlyStore } from "@ptl/store";
+import type { PersistenceAdapter } from "@ptl/persistence";
 
 import type { ActionDefinition } from "../actions/action-definition";
 import type {
@@ -37,6 +38,11 @@ export type ShortcutOverride =
     }
   | { readonly type: "disable" };
 
+export interface KeymapPersistenceOptions {
+  readonly adapter: PersistenceAdapter;
+  readonly key?: string;
+}
+
 /** Public resolved shortcut and override capability. */
 export interface KeymapService {
   /** Returns all current resolved shortcut definitions. */
@@ -55,6 +61,10 @@ export interface KeymapService {
   setAdapter(adapter: HotkeyAdapter | undefined): void;
   /** Marks an element scope as mounted or unmounted by the UI adapter. */
   setScopeActive(scope: ElementShortcutScope, active: boolean): void;
+  /** Loads active and dormant shortcut overrides. */
+  hydrate(): Promise<void>;
+  /** Persists all shortcut overrides by shortcut identifier. */
+  flush(): Promise<void>;
 }
 
 /** Setup-scoped owned shortcut registration capability. */

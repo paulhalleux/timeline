@@ -77,6 +77,7 @@ export {
 } from "./keymap/keymap-errors";
 export type {
   HotkeyAdapter,
+  KeymapPersistenceOptions,
   KeymapService,
   OwnedKeymapService,
   ResolvedShortcut,

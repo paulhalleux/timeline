@@ -52,6 +52,9 @@ export interface MenuService {
 
 /** Setup-scoped menu contribution capability. */
 export interface OwnedMenuService {
+  /** Registers a menu definition owned by the current plugin. */
+  register(menu: MenuDefinition): MenuDefinition;
+
   /** Adds and automatically owns a menu-item contribution. */
   contribute<TItem extends MenuItemDefinition>(item: TItem): TItem;
 }

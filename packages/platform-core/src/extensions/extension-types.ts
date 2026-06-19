@@ -82,7 +82,10 @@ export interface ExtensionService {
 }
 
 /** Setup-scoped extension capability that automatically owns contributions. */
-export interface OwnedExtensionService {
+export interface OwnedExtensionService extends ExtensionService {
+  /** Registers an extension point owned by the current plugin. */
+  register<TValue>(point: ExtensionPoint<TValue>): ExtensionPoint<TValue>;
+
   /**
    * Adds an owned value to a registered extension point.
    *

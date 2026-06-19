@@ -395,6 +395,11 @@ export const createMenuRuntime = (
         });
       });
       return Object.freeze({
+        register(menu: MenuDefinition): MenuDefinition {
+          registerMenu(ownerId, owner, menu);
+          return menu;
+        },
+
         contribute<TItem extends MenuItemDefinition>(item: TItem): TItem {
           const result = contribute(ownerId, item);
           owned.add(items.get(item.id)!);

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { createMemoryPersistenceAdapter } from "@ptl/persistence";
 
 import {
   createAction,
@@ -216,5 +217,54 @@ describe("keymap runtime", () => {
           : undefined;
       expect(setupError?.cause).toBeInstanceOf(DuplicateShortcutError);
     }
+  });
+
+  test("round-trips overrides and preserves them while definitions are absent", async () => {
+    const adapter = createMemoryPersistenceAdapter();
+    const action = createAction({
+      id: "save",
+      title: "Save",
+      handler() {},
+    });
+    const shortcut = createShortcut({
+      id: "save.shortcut",
+      action,
+      hotkey: "Mod+S",
+    });
+    const plugin = createPlugin({
+      id: "owner",
+      setup({ actions, keymap }) {
+        actions.register(action);
+        keymap.register(shortcut);
+        return { expose: { action, shortcut } };
+      },
+    });
+    const first = createPlatform({
+      plugins: [plugin],
+      keymapPersistence: { adapter },
+    });
+
+    await first.start();
+    first.keymap.setOverride(shortcut, {
+      type: "replace",
+      hotkey: "Mod+Shift+S",
+    });
+    await first.keymap.flush();
+    await first.dispose();
+
+    const absent = createPlatform({ keymapPersistence: { adapter } });
+    await absent.start();
+    await absent.keymap.hydrate();
+    await absent.keymap.flush();
+    await absent.dispose();
+
+    const second = createPlatform({
+      plugins: [plugin],
+      keymapPersistence: { adapter },
+    });
+    await second.start();
+    await second.keymap.hydrate();
+    expect(second.keymap.select(shortcut).get().hotkey).toBe("Mod+Shift+S");
+    await second.dispose();
   });
 });

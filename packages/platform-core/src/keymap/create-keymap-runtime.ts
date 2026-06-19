@@ -11,6 +11,7 @@ import {
 } from "./keymap-errors";
 import type {
   HotkeyAdapter,
+  KeymapPersistenceOptions,
   KeymapService,
   OwnedKeymapService,
   ResolvedShortcut,
@@ -52,6 +53,7 @@ export const createKeymapRuntime = (
   actions: ActionService,
   context: ContextReader,
   diagnostics: DiagnosticReporter,
+  persistence?: KeymapPersistenceOptions,
 ): KeymapRuntime => {
   const records = new Map<object, ShortcutRecord>();
   const recordsById = new Map<string, ShortcutRecord>();
@@ -277,6 +279,26 @@ export const createKeymapRuntime = (
       if (active) activeScopes.add(scope);
       else activeScopes.delete(scope);
       flush();
+    },
+
+    async hydrate(): Promise<void> {
+      if (!persistence) return;
+      const record = await persistence.adapter.read<{
+        overrides?: Record<string, ShortcutOverride>;
+      }>(persistence.key ?? "platform.keymap");
+      overrides.clear();
+      for (const [id, override] of Object.entries(record?.value.overrides ?? {})) {
+        overrides.set(id, override);
+      }
+      flush();
+    },
+
+    async flush(): Promise<void> {
+      if (!persistence) return;
+      await persistence.adapter.write(persistence.key ?? "platform.keymap", {
+        version: 1,
+        value: { overrides: Object.fromEntries(overrides) },
+      });
     },
   });
 
