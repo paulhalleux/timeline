@@ -202,6 +202,53 @@ state. Disabled actions reject before handler invocation. `start()` returns an
 abortable execution handle; disposing the owner aborts all remaining
 executions. Void-input actions can be executed without passing `undefined`.
 
+## Menus
+
+Menus are framework-neutral definition tokens. Plugins contribute action,
+toggle, submenu, or explicit separator items through their setup-scoped menu
+service.
+
+```ts
+const fileMenu = createMenuRoot({
+  id: "main.file",
+  title: "File",
+  groupOrder: ["save", "export"],
+});
+
+const exportAsMenu = createMenu({
+  id: "file.exportAs",
+  title: "Export As",
+});
+
+menus.contribute(
+  createActionMenuItem({
+    id: "file.save",
+    menu: fileMenu,
+    action: saveAction,
+    group: "save",
+  }),
+);
+
+menus.contribute(
+  createSubmenuMenuItem({
+    id: "file.exportAs",
+    menu: fileMenu,
+    submenu: exportAsMenu,
+    group: "export",
+  }),
+);
+```
+
+`platform.menus.select(menu)` exposes a resolved immutable tree with action
+state, toggle state, nested visible children, sorted groups, and normalized
+separators. `invoke(itemId)` resolves bound input at invocation time and
+executes the action with a menu invocation source. Shortcut labels are omitted
+until the keymap service provides the effective normalized binding.
+
+Each menu also exposes a typed `menu.items` extension point. Generic derived
+contributions can target it directly, so exporter or tool contributions can
+produce menu items reactively without manual subscription code.
+
 ## Non-goals
 
 - UI framework integration

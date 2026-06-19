@@ -25,6 +25,39 @@ export type {
   ActionState,
   OwnedActionService,
 } from "./actions/action-types";
+export {
+  createActionMenuItem,
+  createMenu,
+  createMenuRoot,
+  createMenuSeparator,
+  createSubmenuMenuItem,
+  createToggleMenuItem,
+  type ActionMenuItemDefinition,
+  type ExplicitSeparatorMenuItemDefinition,
+  type MenuDefinition,
+  type MenuDefinitionOptions,
+  type MenuInputResolver,
+  type MenuInputResolverContext,
+  type MenuItemDefinition,
+  type MenuItemMetadata,
+  type SubmenuMenuItemDefinition,
+  type ToggleMenuItemDefinition,
+} from "./menus/menu-definition";
+export {
+  DuplicateMenuIdError,
+  DuplicateMenuItemIdError,
+  MenuItemNotInvokableError,
+  UnknownMenuError,
+} from "./menus/menu-errors";
+export type {
+  MenuService,
+  OwnedMenuService,
+  ResolvedActionMenuItem,
+  ResolvedMenuItem,
+  ResolvedMenuModel,
+  ResolvedSeparatorMenuItem,
+  ResolvedSubmenuMenuItem,
+} from "./menus/menu-types";
 export { DuplicateContextKeyIdError } from "./context/context-errors";
 export {
   and,
@@ -95,7 +128,6 @@ export type {
   CreatePlatformOptions,
   DiagnosticsService,
   KeymapService,
-  MenuService,
   Platform,
   PlatformStatus,
   PluginService,

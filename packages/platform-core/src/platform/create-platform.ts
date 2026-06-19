@@ -3,6 +3,7 @@ import { createStore } from "@ptl/store";
 import { createActionRuntime } from "../actions/create-action-runtime";
 import { createContextRuntime } from "../context/create-context-runtime";
 import { createExtensionRuntime } from "../extensions/create-extension-runtime";
+import { createMenuRuntime } from "../menus/create-menu-runtime";
 import { createContributionOwner } from "../ownership/contribution-owner";
 import { buildPluginActivationOrder } from "../plugins/plugin-graph";
 import {
@@ -55,9 +56,15 @@ export const createPlatform = (options: CreatePlatformOptions = {}): Platform =>
   const statusStore = createStore<PlatformStatus>({ phase: "idle" });
   const records = new Map<AnyPluginDefinition, PluginRuntimeRecord>();
   const activationOrder: PluginRuntimeRecord[] = [];
+
   const extensionRuntime = createExtensionRuntime();
   const contextRuntime = createContextRuntime();
   const actionRuntime = createActionRuntime(contextRuntime.reader);
+  const menuRuntime = createMenuRuntime(
+    actionRuntime.service,
+    contextRuntime.reader,
+    extensionRuntime.service,
+  );
 
   const plugins: PluginService = Object.freeze({
     get<TPlugin extends AnyPluginDefinition>(plugin: TPlugin): PluginPublic<TPlugin> {
@@ -87,7 +94,7 @@ export const createPlatform = (options: CreatePlatformOptions = {}): Platform =>
   const extensions: ExtensionService = extensionRuntime.service;
   const actions: ActionService = actionRuntime.service;
   const context: ContextService = contextRuntime.service;
-  const menus = createEmptyService<MenuService>();
+  const menus: MenuService = menuRuntime.service;
   const keymap = createEmptyService<KeymapService>();
   const settings = createEmptyService<SettingsService>();
   const diagnostics = createEmptyService<DiagnosticsService>();
@@ -191,6 +198,7 @@ export const createPlatform = (options: CreatePlatformOptions = {}): Platform =>
           record.owner,
           dependencies,
         );
+        const ownedMenus = menuRuntime.createOwnedService(definition.id, record.owner);
 
         try {
           const result = await definition[pluginSetup]({
@@ -198,11 +206,13 @@ export const createPlatform = (options: CreatePlatformOptions = {}): Platform =>
             context: ownedContext,
             dependencies,
             extensions: ownedExtensions,
+            menus: ownedMenus,
             owner: record.owner,
             signal: startupAbortController.signal,
           });
           extensionRuntime.registerExposedPoints(definition.id, record.owner, result.expose);
           contextRuntime.registerExposedKeys(definition.id, record.owner, result.expose);
+          menuRuntime.registerExposedMenus(definition.id, record.owner, result.expose);
           record.publicApi = result.expose;
           record.dispose = result.dispose;
           record.status = { phase: "active" };
