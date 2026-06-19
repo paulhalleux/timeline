@@ -1,0 +1,60 @@
+# `@ptl/dock-core`
+
+`dock-core` is the framework-independent Dock plugin and model layer. It owns
+typed tool and workspace definitions, the six stable tool placements,
+constraints, canonical runtime state, commands, persistence, and immutable
+adapter-facing models.
+
+It does not own React components, DOM focus, CSS, dnd-kit sensors, pointer
+coordinates, drag overlays, or hit testing. Those belong in `@ptl/dock-react`.
+
+## Bootstrap
+
+```ts
+import { dockPlugin } from "@ptl/dock-core";
+import { createPlatform } from "@ptl/platform-core";
+
+const platform = createPlatform({
+  plugins: [dockPlugin],
+});
+
+await platform.start();
+```
+
+Dock is built-in architecturally but remains an explicit platform plugin.
+Feature plugins declare it as a dependency and contribute definitions through
+its typed extension points.
+
+## Contributions
+
+```ts
+const timelineTool = createTool({
+  id: "subtitle.timeline",
+  title: "Timeline",
+  defaultPlacement: "bottom-left",
+  allowedPlacements: ["left-bottom", "right-bottom", "bottom-left", "bottom-right"],
+});
+
+const timelinePlugin = createPlugin({
+  id: "subtitle.timeline",
+  dependencies: [dockPlugin] as const,
+  setup({ dependencies, extensions }) {
+    const dock = dependencies.get(dockPlugin);
+    extensions.contribute(dock.tools, timelineTool);
+    return { expose: { tool: timelineTool } };
+  },
+});
+```
+
+Central content uses `createWorkspace()` and `dock.workspaces`; it is never
+modeled as a seventh tool placement.
+
+## Placement boundary
+
+The only tool placements are `left-top`, `left-bottom`, `right-top`,
+`right-bottom`, `bottom-left`, and `bottom-right`. They are semantic slots,
+not arbitrary layout-tree coordinates.
+
+Static constraints are validated when definitions are created. Runtime commands
+must validate movement, resizing, toggling, and hiding again. React adapters
+render immutable models and issue commands; they never mutate Dock state.

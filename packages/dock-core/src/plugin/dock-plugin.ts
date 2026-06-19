@@ -1,0 +1,56 @@
+import { createExtensionPoint, createPlugin, type ExtensionPoint } from "@ptl/platform-core";
+
+import type { DockRuntime } from "../runtime/dock-runtime";
+import type { ToolDefinition } from "../tools/tool-definition";
+import type { WorkspaceDefinition } from "../workspaces/workspace-definition";
+
+/** Typed extension point for singleton side and bottom dock tools. */
+export const dockTools = createExtensionPoint<ToolDefinition>({
+  id: "dock.tools",
+  key: (tool) => tool.id,
+  duplicates: "error",
+  order: (tool) => tool.toolbarOrder,
+});
+
+/** Typed extension point for central workspace content. */
+export const dockWorkspaces = createExtensionPoint<WorkspaceDefinition>({
+  id: "dock.workspaces",
+  key: (workspace) => workspace.id,
+  duplicates: "error",
+  order: (workspace) => workspace.order,
+});
+
+/** Public API exposed by the built-in Dock plugin. */
+export interface DockPluginApi {
+  readonly tools: ExtensionPoint<ToolDefinition>;
+  readonly workspaces: ExtensionPoint<WorkspaceDefinition>;
+  readonly runtime: DockRuntime;
+}
+
+/**
+ * Built-in platform plugin owning Dock contribution contracts and runtime.
+ *
+ * Applications install this foundational plugin explicitly, and feature
+ * plugins declare it as a typed dependency before contributing tools or
+ * workspaces.
+ */
+export const dockPlugin = createPlugin({
+  id: "platform.dock",
+  setup({ extensions }) {
+    extensions.register(dockTools);
+    extensions.register(dockWorkspaces);
+
+    const runtime: DockRuntime = Object.freeze({
+      toolDefinitions: extensions.select(dockTools),
+      workspaceDefinitions: extensions.select(dockWorkspaces),
+    });
+
+    return {
+      expose: {
+        tools: dockTools,
+        workspaces: dockWorkspaces,
+        runtime,
+      },
+    };
+  },
+});

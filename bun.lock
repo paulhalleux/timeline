@@ -63,6 +63,19 @@
         "oxlint": ">=1.69.0",
       },
     },
+    "packages/dock-core": {
+      "name": "@ptl/dock-core",
+      "version": "0.0.0",
+      "dependencies": {
+        "@ptl/platform-core": "workspace:*",
+        "@ptl/store": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/bun": "^1.3.14",
+        "tsdown": "^0.22.2",
+        "typescript": "^6.0.3",
+      },
+    },
     "packages/modular-core": {
       "name": "@ptl/modular-core",
       "version": "0.0.0",
@@ -579,6 +592,8 @@
     "@pkgjs/parseargs": ["@pkgjs/parseargs@0.11.0", "", {}, "sha512-+1VkjdD0QBLPodGrJUeqarH8VAIvQODIbwh9XpP5Syisf7YoQgsJKPNFoqqLQlu+VQ/tVSshMR6loPMn8U+dPg=="],
 
     "@pkgr/core": ["@pkgr/core@0.2.9", "", {}, "sha512-QNqXyfVS2wm9hweSYD2O7F0G06uurj9kZ96TRQE5Y9hU7+tgdZwIkbAKc5Ocy1HxEY2kuDQa6cQ1WRs/O5LFKA=="],
+
+    "@ptl/dock-core": ["@ptl/dock-core@workspace:packages/dock-core"],
 
     "@ptl/editor": ["@ptl/editor@workspace:apps/editor"],
 
