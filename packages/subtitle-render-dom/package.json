@@ -1,0 +1,39 @@
+{
+  "name": "@subtitle/render-dom",
+  "version": "0.0.0",
+  "description": "React DOM renderer and browser adapters for subtitle render scenes",
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.mts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.mts",
+      "import": "./dist/index.mjs"
+    }
+  },
+  "scripts": {
+    "build": "tsdown src/index.ts --external react --external react-dom",
+    "test": "bun test",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "format": "oxfmt .",
+    "format:check": "oxfmt --check .",
+    "lint": "oxlint ."
+  },
+  "dependencies": {
+    "@subtitle/render-core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.3.14",
+    "@types/react": "^19.2.10",
+    "react": "^19.2.4",
+    "tsdown": "^0.22.2",
+    "typescript": "^6.0.3"
+  },
+  "peerDependencies": {
+    "react": ">=18",
+    "react-dom": ">=18"
+  }
+}

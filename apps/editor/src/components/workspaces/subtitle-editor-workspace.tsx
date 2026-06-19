@@ -2,14 +2,10 @@ import { useEffect, useMemo, useRef } from "react";
 import { useStore } from "@ptl/store/react";
 import { subtitlePlugin } from "@subtitle/platform";
 import { usePlatform } from "@ptl/platform-react";
-import { containsTime } from "@subtitle/core";
 
+import { SubtitlePreviewScene } from "./subtitle-preview-scene";
 import { createCueTrackUrl } from "@/platform/subtitle-captions";
-import {
-  millisecondsToSubtitleTime,
-  subtitleCueText,
-  subtitleTimeToMilliseconds,
-} from "@/platform/subtitle-time";
+import { millisecondsToSubtitleTime, subtitleTimeToMilliseconds } from "@/platform/subtitle-time";
 
 /** Media player workspace with canonical subtitle preview output. */
 export const SubtitleEditorWorkspace = () => {
@@ -23,7 +19,6 @@ export const SubtitleEditorWorkspace = () => {
     () => documentState.document?.tracks.flatMap((track) => track.cues) ?? [],
     [documentState.document],
   );
-  const activeCues = cues.filter((cue) => containsTime(cue.timing, uiState.playhead));
   const cueTrackUrl = useMemo(() => createCueTrackUrl(cues), [cues]);
 
   useEffect(() => {
@@ -88,18 +83,12 @@ export const SubtitleEditorWorkspace = () => {
           </p>
         </div>
       )}
-      {activeCues.length > 0 ? (
-        <div className="pointer-events-none absolute inset-x-[8%] bottom-[8%] flex flex-col items-center gap-1">
-          {activeCues.map((cue) => (
-            <p
-              key={cue.id}
-              dir={cue.settings.direction}
-              className="max-w-full rounded-sm bg-black/85 px-3 py-1.5 text-center text-lg font-medium text-white shadow"
-            >
-              {subtitleCueText(cue)}
-            </p>
-          ))}
-        </div>
+      {documentState.document ? (
+        <SubtitlePreviewScene
+          document={documentState.document}
+          time={uiState.playhead}
+          onCueClick={(cueId) => subtitle.editor.setSelection([cueId], cueId)}
+        />
       ) : null}
     </section>
   );

@@ -25,6 +25,8 @@
     "@subtitle/editor-core": "workspace:*",
     "@subtitle/format-api": "workspace:*",
     "@subtitle/platform": "workspace:*",
+    "@subtitle/render-core": "workspace:*",
+    "@subtitle/render-dom": "workspace:*",
     "clsx": "^2.1.1",
     "lucide-react": "^1.17.0",
     "react": "^19.2.0",
