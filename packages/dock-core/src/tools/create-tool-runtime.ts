@@ -11,6 +11,7 @@ import type { ToolActions } from "../actions/tool-actions";
 import type { DockCommandResult, DockToolCommand } from "../commands/dock-command";
 import { createEmptyToolPlacements } from "../layout/create-empty-layout";
 import type {
+  DockDimensions,
   DockFocusTarget,
   DockLayoutState,
   ToolPlacementState,
@@ -23,6 +24,7 @@ import type { AnyToolDefinition, ToolDefinition } from "./tool-definition";
 import {
   InvalidPlacementSizeError,
   InvalidToolOrderError,
+  PlacementCannotResizeError,
   ToolCannotHideError,
   ToolCannotToggleError,
   ToolNotInPlacementError,
@@ -40,6 +42,7 @@ import { assertToolCanMoveTo } from "./tool-validation";
 interface ToolRootState {
   readonly tools: readonly ToolRuntimeState[];
   readonly placements: Readonly<Record<ToolPlacement, ToolPlacementState>>;
+  readonly dimensions: DockDimensions;
   readonly focused?: DockFocusTarget;
   readonly focusRequest?: ToolFocusRequest;
   readonly revision: number;
@@ -73,6 +76,12 @@ export const createToolRuntime = (
     {
       tools: Object.freeze([]),
       placements: createEmptyToolPlacements(),
+      dimensions: {
+        leftWidth: 320,
+        rightWidth: 320,
+        bottomHeight: 240,
+        bottomSplit: 0.5,
+      },
       revision: 0,
     },
     { name: "dock.tools" },
@@ -116,6 +125,7 @@ export const createToolRuntime = (
       Object.freeze({
         tools: value.placements,
         workspace,
+        dimensions: value.dimensions,
         focused: value.focused,
         revision: value.revision,
       }),
@@ -196,11 +206,85 @@ export const createToolRuntime = (
     return Math.min(Math.max(size, minimum), maximum ?? Number.POSITIVE_INFINITY);
   };
 
+  const sharedPlacements = (placement: ToolPlacement): readonly ToolPlacement[] =>
+    placement === "left-top" || placement === "left-bottom"
+      ? ["left-top", "left-bottom"]
+      : placement === "right-top" || placement === "right-bottom"
+        ? ["right-top", "right-bottom"]
+        : ["bottom-left", "bottom-right"];
+
+  const sharedConstraints = (
+    value: ToolRootState | WritableDraft<ToolRootState>,
+    placement: ToolPlacement,
+  ): {
+    readonly minimum: number;
+    readonly maximum?: number;
+    readonly resizable: boolean;
+  } => {
+    const definitions = sharedPlacements(placement)
+      .map((candidate) => value.placements[candidate].activeToolId)
+      .filter((toolId): toolId is string => toolId !== undefined)
+      .map((toolId) => definitionById.get(toolId))
+      .filter((definition): definition is AnyToolDefinition => definition !== undefined);
+    const isBottom = placement.startsWith("bottom-");
+    const minimum = Math.max(
+      0,
+      ...definitions.map((definition) =>
+        isBottom ? definition.constraints.minHeight : definition.constraints.minWidth,
+      ),
+    );
+    const maxima = definitions
+      .map((definition) =>
+        isBottom ? definition.constraints.maxHeight : definition.constraints.maxWidth,
+      )
+      .filter((maximum): maximum is number => maximum !== undefined);
+    return {
+      minimum,
+      maximum: maxima.length > 0 ? Math.max(minimum, Math.min(...maxima)) : undefined,
+      resizable: definitions.every((definition) => definition.constraints.resizable),
+    };
+  };
+
+  const applySharedSize = (
+    value: WritableDraft<ToolRootState>,
+    placement: ToolPlacement,
+    requestedSize: number,
+  ): number => {
+    const constraints = sharedConstraints(value, placement);
+    const applied = Math.min(
+      Math.max(requestedSize, constraints.minimum),
+      constraints.maximum ?? Number.POSITIVE_INFINITY,
+    );
+    if (placement === "left-top" || placement === "left-bottom") {
+      value.dimensions.leftWidth = applied;
+    } else if (placement === "right-top" || placement === "right-bottom") {
+      value.dimensions.rightWidth = applied;
+    } else {
+      value.dimensions.bottomHeight = applied;
+    }
+    for (const candidate of sharedPlacements(placement)) {
+      value.placements[candidate].size = applied;
+    }
+    return applied;
+  };
+
   const validateCommand = (command: DockToolCommand): void => {
     if (command.type === "resize-placement") {
       if (!Number.isFinite(command.size) || command.size < 0) {
         throw new InvalidPlacementSizeError(command.size);
       }
+      if (!sharedConstraints(root.get(), command.placement).resizable) {
+        throw new PlacementCannotResizeError(command.placement);
+      }
+      return;
+    }
+    if (command.type === "resize-bottom-split") {
+      if (!Number.isFinite(command.ratio)) {
+        throw new InvalidPlacementSizeError(command.ratio);
+      }
+      return;
+    }
+    if (command.type === "collapse-placement") {
       return;
     }
     const definition = requireDefinition(command.tool);
@@ -232,6 +316,7 @@ export const createToolRuntime = (
     const affectedTools: string[] = [];
     const affectedPlacements: ToolPlacement[] = [];
     let changed = false;
+    let resize: DockCommandResult["resize"];
 
     root.update((value) => {
       const mark = (toolIds: readonly string[], placements: readonly ToolPlacement[]): void => {
@@ -241,10 +326,34 @@ export const createToolRuntime = (
       };
 
       if (command.type === "resize-placement") {
+        const previous = value.placements[command.placement].size;
+        const applied = applySharedSize(value, command.placement, command.size);
+        if (previous !== applied) {
+          mark([], sharedPlacements(command.placement));
+        }
+        resize = {
+          requestedSize: command.size,
+          appliedSize: applied,
+          clamped: applied !== command.size,
+          placement: command.placement,
+        };
+      } else if (command.type === "resize-bottom-split") {
+        const ratio = Math.min(Math.max(command.ratio, 0), 1);
+        if (value.dimensions.bottomSplit !== ratio) {
+          value.dimensions.bottomSplit = ratio;
+          mark([], ["bottom-left", "bottom-right"]);
+        }
+      } else if (command.type === "collapse-placement") {
         const placement = value.placements[command.placement];
-        const size = normalizeSize(command.placement, command.size, placement.activeToolId);
-        if (placement.size !== size) {
-          placement.size = size;
+        if (!placement.collapsed || placement.activeToolId) {
+          if (placement.activeToolId) {
+            const active = findTool(value, placement.activeToolId);
+            active.panelVisible = false;
+            active.active = false;
+            active.focused = false;
+            placement.activeToolId = undefined;
+          }
+          placement.collapsed = true;
           mark([], [command.placement]);
         }
       } else {
@@ -261,6 +370,7 @@ export const createToolRuntime = (
           tool.focused = false;
           currentPlacement.activeToolId = tool.toolId;
           currentPlacement.collapsed = false;
+          applySharedSize(value, tool.placement, currentPlacement.size);
           if (requestFocus) {
             value.focusRequest = {
               toolId: tool.toolId,
@@ -346,6 +456,8 @@ export const createToolRuntime = (
               currentPlacement.activeToolId,
             );
             target.size = normalizeSize(targetPlacement, target.size, target.activeToolId);
+            applySharedSize(value, sourcePlacement, currentPlacement.size);
+            applySharedSize(value, targetPlacement, target.size);
             mark([tool.toolId], [sourcePlacement, targetPlacement]);
             break;
           }
@@ -367,6 +479,7 @@ export const createToolRuntime = (
       revision: root.get().revision,
       affectedTools: unique(affectedTools),
       affectedPlacements: unique(affectedPlacements),
+      resize,
     });
   };
 

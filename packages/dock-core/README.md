@@ -127,3 +127,15 @@ hidden restore menus, constraints, and confirmed focus.
 The model contains no writable stores, React components, DOM measurements, or
 dnd-kit event types. Unchanged workspace models retain their identity when only
 tool state changes.
+
+## Shared dimensions
+
+Core stores `leftWidth`, `rightWidth`, `bottomHeight`, and `bottomSplit`.
+Resizing either placement on a side updates the shared side width; bottom tools
+share one height. Constraints aggregate across active tools using the most
+restrictive valid range, interactive sizes clamp, and non-finite values or
+non-resizable active tools reject before mutation.
+
+The adapter supplies logical pixel sizes and split ratios. Pointer capture,
+gesture deltas, container measurements, and collapse animations remain outside
+core.

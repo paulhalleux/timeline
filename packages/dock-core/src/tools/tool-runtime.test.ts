@@ -4,6 +4,7 @@ import { createPlatform, createPlugin } from "@ptl/platform-core";
 import { dockPlugin } from "../plugin/dock-plugin";
 import { createTool } from "./tool-definition";
 import {
+  PlacementCannotResizeError,
   ToolCannotHideError,
   ToolCannotToggleError,
   ToolNotInPlacementError,
@@ -37,6 +38,7 @@ const fixedTool = createTool({
   title: "Fixed",
   defaultPlacement: "left-top",
   constraints: {
+    resizable: false,
     movable: false,
     hideable: false,
     toggleable: false,
@@ -161,12 +163,24 @@ describe("tool runtime", () => {
       activeToolId: "timeline",
     });
 
-    await runtime.execute({
+    const resize = await runtime.execute({
       type: "resize-placement",
       placement: "right-bottom",
       size: 2_000,
     });
     expect(runtime.layout.get().tools["right-bottom"].size).toBe(900);
+    expect(runtime.layout.get().tools["right-top"].size).toBe(900);
+    expect(resize.resize).toEqual({
+      requestedSize: 2_000,
+      appliedSize: 900,
+      clamped: true,
+      placement: "right-bottom",
+    });
+    await runtime.execute({
+      type: "resize-bottom-split",
+      ratio: 0.7,
+    });
+    expect(runtime.layout.get().dimensions.bottomSplit).toBe(0.7);
 
     await runtime.execute({
       type: "reorder-tool",
@@ -175,6 +189,15 @@ describe("tool runtime", () => {
       index: 0,
     });
     expect(runtime.layout.get().tools["bottom-left"].toolIds[0]).toBe("problems");
+    await runtime.execute({
+      type: "collapse-placement",
+      placement: "right-bottom",
+    });
+    expect(runtime.layout.get().tools["right-bottom"]).toMatchObject({
+      collapsed: true,
+      activeToolId: undefined,
+    });
+    expect(runtime.get(timelineTool).snapshot.get().panelVisible).toBe(false);
     subscription.dispose();
     await platform.dispose();
   });
@@ -215,6 +238,14 @@ describe("tool runtime", () => {
     ).rejects.toBeInstanceOf(ToolNotInPlacementError);
     await expect(runtime.get(fixedTool).hide()).rejects.toBeInstanceOf(ToolCannotHideError);
     await expect(runtime.get(fixedTool).toggle()).rejects.toBeInstanceOf(ToolCannotToggleError);
+    await runtime.get(fixedTool).show();
+    await expect(
+      runtime.execute({
+        type: "resize-placement",
+        placement: "left-bottom",
+        size: 500,
+      }),
+    ).rejects.toBeInstanceOf(PlacementCannotResizeError);
     await platform.dispose();
   });
 });

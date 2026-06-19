@@ -92,3 +92,11 @@ export class ToolNotInPlacementError extends Error {
     this.name = "ToolNotInPlacementError";
   }
 }
+
+/** Thrown when an active tool disables a shared placement resize. */
+export class PlacementCannotResizeError extends Error {
+  constructor(readonly placement: ToolPlacement) {
+    super(`Placement "${placement}" cannot be resized`);
+    this.name = "PlacementCannotResizeError";
+  }
+}

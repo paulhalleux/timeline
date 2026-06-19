@@ -1,7 +1,7 @@
 import type { ReadonlyStore } from "@ptl/store";
 import type { ResolvedMenuModel } from "@ptl/platform-core";
 
-import type { DockFocusTarget } from "../layout/dock-layout-types";
+import type { DockDimensions, DockFocusTarget } from "../layout/dock-layout-types";
 import type { ToolPlacement } from "../placements/tool-placement";
 import type { ResolvedToolContextMenuItem } from "../toolbars/tool-context-menu";
 import type { DockToolbarSide } from "../toolbars/toolbar-model";
@@ -92,6 +92,7 @@ export interface ResolvedDockModel {
   readonly rightToolbar: ResolvedDockToolbar;
   readonly placements: Readonly<Record<ToolPlacement, ResolvedToolPlacement>>;
   readonly workspace: ResolvedWorkspaceArea;
+  readonly dimensions: DockDimensions;
   readonly focused?: DockFocusTarget;
 }
 

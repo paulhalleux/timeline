@@ -249,6 +249,7 @@ export const createResolvedDock = (
         rightToolbar: resolveToolbar("right", rightHiddenMenu),
         placements: Object.freeze(placements),
         workspace,
+        dimensions: layout.dimensions,
         focused,
       });
     },

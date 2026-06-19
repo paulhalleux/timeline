@@ -103,6 +103,19 @@ export const validateDockLayout = (
   }
 
   const workspaceIds = new Set(workspaces.map((workspace) => workspace.instanceId));
+  if (
+    !Number.isFinite(layout.dimensions.leftWidth) ||
+    !Number.isFinite(layout.dimensions.rightWidth) ||
+    !Number.isFinite(layout.dimensions.bottomHeight) ||
+    layout.dimensions.leftWidth < 0 ||
+    layout.dimensions.rightWidth < 0 ||
+    layout.dimensions.bottomHeight < 0 ||
+    !Number.isFinite(layout.dimensions.bottomSplit) ||
+    layout.dimensions.bottomSplit < 0 ||
+    layout.dimensions.bottomSplit > 1
+  ) {
+    issues.push("shared Dock dimensions are invalid");
+  }
   if (layout.workspace.activeInstanceId && !workspaceIds.has(layout.workspace.activeInstanceId)) {
     issues.push("active workspace instance does not exist");
   }
@@ -188,6 +201,27 @@ export const normalizeDockLayout = (
 
   return Object.freeze({
     tools: placements,
+    dimensions: Object.freeze({
+      leftWidth:
+        Number.isFinite(layout.dimensions.leftWidth) && layout.dimensions.leftWidth >= 0
+          ? layout.dimensions.leftWidth
+          : 320,
+      rightWidth:
+        Number.isFinite(layout.dimensions.rightWidth) && layout.dimensions.rightWidth >= 0
+          ? layout.dimensions.rightWidth
+          : 320,
+      bottomHeight:
+        Number.isFinite(layout.dimensions.bottomHeight) && layout.dimensions.bottomHeight >= 0
+          ? layout.dimensions.bottomHeight
+          : 240,
+      bottomSplit: Math.min(
+        Math.max(
+          Number.isFinite(layout.dimensions.bottomSplit) ? layout.dimensions.bottomSplit : 0.5,
+          0,
+        ),
+        1,
+      ),
+    }),
     workspace: Object.freeze({
       instanceIds: Object.freeze(instanceIds),
       activeInstanceId,

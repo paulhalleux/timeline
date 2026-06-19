@@ -25,7 +25,23 @@ export type DockToolCommand =
       readonly type: "resize-placement";
       readonly placement: ToolPlacement;
       readonly size: number;
+    }
+  | {
+      readonly type: "resize-bottom-split";
+      readonly ratio: number;
+    }
+  | {
+      readonly type: "collapse-placement";
+      readonly placement: ToolPlacement;
     };
+
+/** Applied result for a shared-dimension resize command. */
+export interface ResizePlacementResult {
+  readonly requestedSize: number;
+  readonly appliedSize: number;
+  readonly clamped: boolean;
+  readonly placement: ToolPlacement;
+}
 
 /** Summary of one committed Dock command. */
 export interface DockCommandResult {
@@ -33,4 +49,5 @@ export interface DockCommandResult {
   readonly revision: number;
   readonly affectedTools: readonly string[];
   readonly affectedPlacements: readonly ToolPlacement[];
+  readonly resize?: ResizePlacementResult;
 }

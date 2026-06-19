@@ -10,6 +10,14 @@ export interface ToolPlacementState {
   readonly collapsed: boolean;
 }
 
+/** Shared dimensions matching the fixed Dock product geometry. */
+export interface DockDimensions {
+  readonly leftWidth: number;
+  readonly rightWidth: number;
+  readonly bottomHeight: number;
+  readonly bottomSplit: number;
+}
+
 /** Current logical Dock focus target. */
 export type DockFocusTarget =
   | { readonly type: "tool"; readonly toolId: string }
@@ -19,6 +27,7 @@ export type DockFocusTarget =
 export interface DockLayoutState {
   readonly tools: Readonly<Record<ToolPlacement, ToolPlacementState>>;
   readonly workspace: WorkspaceLayoutState;
+  readonly dimensions: DockDimensions;
   readonly focused?: DockFocusTarget;
   readonly revision: number;
 }

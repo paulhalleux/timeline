@@ -41,6 +41,12 @@ describe("dock layout validation", () => {
     };
     const layout: DockLayoutState = {
       tools: placements,
+      dimensions: {
+        leftWidth: 320,
+        rightWidth: 320,
+        bottomHeight: 240,
+        bottomSplit: 0.5,
+      },
       workspace: { instanceIds: [], activeInstanceId: undefined },
       revision: 1,
     };
@@ -63,6 +69,12 @@ describe("dock layout validation", () => {
     };
     const layout: DockLayoutState = {
       tools: placements,
+      dimensions: {
+        leftWidth: 320,
+        rightWidth: 320,
+        bottomHeight: 240,
+        bottomSplit: 0.5,
+      },
       workspace: { instanceIds: ["missing"], activeInstanceId: "missing" },
       focused: { type: "tool", toolId: "missing" },
       revision: -1,

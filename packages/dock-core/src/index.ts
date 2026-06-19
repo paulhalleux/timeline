@@ -1,6 +1,10 @@
 export { dockPlugin, dockTools, dockWorkspaces, type DockPluginApi } from "./plugin/dock-plugin";
 export type { ToolActions } from "./actions/tool-actions";
-export type { DockCommandResult, DockToolCommand } from "./commands/dock-command";
+export type {
+  DockCommandResult,
+  DockToolCommand,
+  ResizePlacementResult,
+} from "./commands/dock-command";
 export {
   activeToolId,
   activeWorkspaceId,
@@ -9,6 +13,7 @@ export {
 } from "./focus/dock-focus-context";
 export type { DockFocusAdapter, DockFocusRequest } from "./focus/dock-focus-types";
 export type {
+  DockDimensions,
   DockFocusTarget,
   DockLayoutState,
   ToolPlacementState,
@@ -68,6 +73,7 @@ export {
   InvalidPlacementSizeError,
   InvalidToolDefinitionError,
   InvalidToolOrderError,
+  PlacementCannotResizeError,
   ToolCannotHideError,
   ToolCannotMoveError,
   ToolCannotToggleError,
