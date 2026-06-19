@@ -31,7 +31,8 @@
     "@ptl/platform-react": "workspace:*",
     "@ptl/store": "workspace:*",
     "@ptl/ui": "workspace:*",
-    "lucide-react": "^1.17.0"
+    "lucide-react": "^1.17.0",
+    "react-resizable-panels": "^4.11.2"
   },
   "devDependencies": {
     "@types/react": "^19.2.10",

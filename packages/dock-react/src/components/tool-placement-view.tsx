@@ -40,6 +40,7 @@ export const ToolPlacementView = ({
   }
   const renderer = renderers.find((candidate) => candidate.tool === panel.tool);
   const Component = renderer?.component;
+  const Icon = renderer?.icon ?? PanelTop;
   const handle = tools.get(panel.tool) as ToolHandle<unknown>;
   return (
     <ContextMenu>
@@ -52,7 +53,7 @@ export const ToolPlacementView = ({
             }}
             tabIndex={-1}
             className={cn(
-              "flex min-h-0 flex-col overflow-hidden border-border/70 bg-background",
+              "flex h-full min-h-0 flex-col overflow-hidden border-border/70 bg-background",
               droppable.isOver && "ring-2 ring-inset ring-primary/40",
             )}
             onFocusCapture={() => tools.resolveFocusRequest(panel.tool, true)}
@@ -63,11 +64,11 @@ export const ToolPlacementView = ({
             }}
           >
             <header className="flex h-8 shrink-0 items-center gap-2 border-b bg-muted/30 px-2 text-xs font-medium">
-              <PanelTop className="size-3.5 text-muted-foreground" />
+              <Icon className="size-3.5 text-muted-foreground" />
               <span className="truncate">{panel.tool.title}</span>
               <GripHorizontal className="ml-auto size-3.5 text-muted-foreground" />
             </header>
-            <div className="min-h-0 flex-1 overflow-auto">
+            <div className="min-h-0 flex-1 overflow-auto overscroll-contain">
               {Component ? (
                 <Component tool={handle} />
               ) : (

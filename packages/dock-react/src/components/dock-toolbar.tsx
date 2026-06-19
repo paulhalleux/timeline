@@ -18,22 +18,27 @@ import type {
   ResolvedDockToolbar,
   ResolvedDockToolbarItem,
   ResolvedDockToolButton,
+  ToolPlacement,
   ToolRuntimeService,
 } from "@ptl/dock-core";
 import type { Platform } from "@ptl/platform-core";
 
 import type { ToolDragData } from "../dnd/dock-dnd-types";
+import type { ReactToolRenderer } from "../plugin/renderer-types";
 import { ResolvedToolContextMenu } from "./resolved-menu";
 
 const SortableToolButton = ({
   item,
   index,
   tools,
+  renderers,
 }: {
   readonly item: ResolvedDockToolButton;
   readonly index: number;
   readonly tools: ToolRuntimeService;
+  readonly renderers: readonly ReactToolRenderer[];
 }) => {
+  const Icon = renderers.find((renderer) => renderer.tool === item.tool)?.icon ?? PanelLeft;
   const sortable = useSortable({
     id: `tool:${item.tool.id}`,
     data: {
@@ -71,7 +76,7 @@ const SortableToolButton = ({
                     });
                   }}
                 >
-                  <PanelLeft />
+                  <Icon />
                 </Button>
               }
             />
@@ -126,25 +131,49 @@ const ToolbarGroup = ({
   items,
   tools,
   platform,
+  renderers,
 }: {
   readonly items: readonly ResolvedDockToolbarItem[];
   readonly tools: ToolRuntimeService;
   readonly platform: Platform;
+  readonly renderers: readonly ReactToolRenderer[];
 }) => {
-  const toolItems = items.filter((item): item is ResolvedDockToolButton => item.type === "tool");
+  const toolsByPlacement = new Map<ToolPlacement, ResolvedDockToolButton[]>();
+  const nonToolItems: ResolvedDockToolbarItem[] = [];
+  for (const item of items) {
+    if (item.type !== "tool") {
+      nonToolItems.push(item);
+      continue;
+    }
+    const placementItems = toolsByPlacement.get(item.placement) ?? [];
+    placementItems.push(item);
+    toolsByPlacement.set(item.placement, placementItems);
+  }
   return (
-    <SortableContext
-      items={toolItems.map((item) => `tool:${item.tool.id}`)}
-      strategy={verticalListSortingStrategy}
-    >
-      {items.map((item, index) =>
-        item.type === "tool" ? (
-          <SortableToolButton key={item.tool.id} item={item} index={index} tools={tools} />
-        ) : (
+    <>
+      {[...toolsByPlacement.entries()].map(([placement, placementItems]) => (
+        <SortableContext
+          key={placement}
+          items={placementItems.map((item) => `tool:${item.tool.id}`)}
+          strategy={verticalListSortingStrategy}
+        >
+          {placementItems.map((item, index) => (
+            <SortableToolButton
+              key={item.tool.id}
+              item={item}
+              index={index}
+              tools={tools}
+              renderers={renderers}
+            />
+          ))}
+        </SortableContext>
+      ))}
+      {nonToolItems.map((item) =>
+        item.type === "hidden-tools" ? (
           <HiddenToolsButton key={`hidden:${item.side}`} item={item} platform={platform} />
-        ),
+        ) : null,
       )}
-    </SortableContext>
+    </>
   );
 };
 
@@ -153,22 +182,52 @@ export const DockToolbar = ({
   model,
   tools,
   platform,
+  renderers,
 }: {
   readonly model: ResolvedDockToolbar;
   readonly tools: ToolRuntimeService;
   readonly platform: Platform;
-}) => (
-  <aside
-    className={cn(
-      "flex min-h-0 w-10 flex-col items-center border-border/70 bg-muted/30 py-1",
-      model.side === "left" ? "border-r" : "border-l",
-    )}
-  >
-    <div className="flex flex-col gap-1">
-      <ToolbarGroup items={model.topItems} tools={tools} platform={platform} />
-    </div>
-    <div className="mt-auto flex flex-col gap-1">
-      <ToolbarGroup items={model.bottomItems} tools={tools} platform={platform} />
-    </div>
-  </aside>
-);
+  readonly renderers: readonly ReactToolRenderer[];
+}) => {
+  const sideBottomPlacement = model.side === "left" ? "left-bottom" : "right-bottom";
+  const bottomPlacement = model.side === "left" ? "bottom-left" : "bottom-right";
+  const sideBottomItems = model.bottomItems.filter(
+    (item) => item.type === "tool" && item.placement === sideBottomPlacement,
+  );
+  const bottomItems = model.bottomItems.filter(
+    (item) =>
+      item.type === "hidden-tools" || (item.type === "tool" && item.placement === bottomPlacement),
+  );
+
+  return (
+    <aside
+      className={cn(
+        "flex h-full min-h-0 w-10 shrink-0 flex-col items-center border-border/70 bg-muted/30 py-1",
+        model.side === "left" ? "border-r" : "border-l",
+      )}
+    >
+      <div className="flex flex-col gap-1">
+        <ToolbarGroup
+          items={model.topItems}
+          tools={tools}
+          platform={platform}
+          renderers={renderers}
+        />
+        {sideBottomItems.length > 0 ? (
+          <>
+            <div className="mx-auto my-1 h-px w-6 bg-border" />
+            <ToolbarGroup
+              items={sideBottomItems}
+              tools={tools}
+              platform={platform}
+              renderers={renderers}
+            />
+          </>
+        ) : null}
+      </div>
+      <div className="mt-auto flex flex-col gap-1">
+        <ToolbarGroup items={bottomItems} tools={tools} platform={platform} renderers={renderers} />
+      </div>
+    </aside>
+  );
+};

@@ -1,0 +1,45 @@
+import { createPlugin } from "@ptl/platform-core";
+import { dockPlugin } from "@ptl/dock-core";
+
+import {
+  editorWorkspace,
+  historyTool,
+  inspectorTool,
+  metersTool,
+  problemsTool,
+  projectTool,
+  timelineTool,
+} from "./editor-definitions";
+
+/** Contributes the first editor workspace and Dock tools. */
+export const editorPlugin = createPlugin({
+  id: "editor.features",
+  dependencies: [dockPlugin] as const,
+  setup({ dependencies, extensions }) {
+    const dock = dependencies.get(dockPlugin);
+    for (const tool of [
+      projectTool,
+      historyTool,
+      inspectorTool,
+      problemsTool,
+      timelineTool,
+      metersTool,
+    ]) {
+      extensions.contribute(dock.tools, tool);
+    }
+    extensions.contribute(dock.workspaces, editorWorkspace);
+    return {
+      expose: {
+        tools: {
+          project: projectTool,
+          history: historyTool,
+          inspector: inspectorTool,
+          problems: problemsTool,
+          timeline: timelineTool,
+          meters: metersTool,
+        },
+        workspace: editorWorkspace,
+      },
+    };
+  },
+});

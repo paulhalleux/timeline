@@ -24,7 +24,7 @@ export const WorkspaceArea = ({
     : undefined;
   const Component = renderer?.component;
   return (
-    <main className="flex min-h-0 min-w-0 flex-col bg-background">
+    <main className="flex h-full min-h-0 min-w-0 flex-col bg-background">
       {model.tabs.length > 0 ? (
         <Tabs
           value={active?.instance.instanceId}
@@ -33,8 +33,8 @@ export const WorkspaceArea = ({
           }}
           className="min-h-0 flex-1 gap-0"
         >
-          <div className="flex h-9 items-end border-b bg-muted/20 px-2">
-            <TabsList className="h-8 rounded-b-none bg-transparent p-0">
+          <div className="flex h-8 shrink-0 items-end border-b bg-muted/20 px-2">
+            <TabsList className="h-7 rounded-b-none bg-transparent p-0">
               {model.tabs.map((tab) => (
                 <TabsTrigger
                   key={tab.instance.instanceId}

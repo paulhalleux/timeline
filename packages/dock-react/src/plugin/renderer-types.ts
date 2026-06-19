@@ -10,6 +10,7 @@ import type {
 export interface ReactToolRenderer<TState = unknown> {
   readonly tool: ToolDefinition<TState>;
   readonly component: ComponentType<{ readonly tool: ToolHandle<TState> }>;
+  readonly icon?: ComponentType<{ readonly className?: string }>;
 }
 
 /** React component contribution for one typed workspace definition. */

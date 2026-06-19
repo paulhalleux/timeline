@@ -13,8 +13,12 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@ptl/dock-core": "workspace:*",
+    "@ptl/dock-react": "workspace:*",
+    "@ptl/platform-core": "workspace:*",
+    "@ptl/platform-react": "workspace:*",
     "@ptl/store": "workspace:*",
-    "@ptl/ui": "^0.0.0",
+    "@ptl/ui": "workspace:*",
     "clsx": "^2.1.1",
     "lucide-react": "^1.17.0",
     "react": "^19.2.0",
