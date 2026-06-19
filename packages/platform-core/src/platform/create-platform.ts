@@ -4,6 +4,7 @@ import { createActionRuntime } from "../actions/create-action-runtime";
 import { createContextRuntime } from "../context/create-context-runtime";
 import { createExtensionRuntime } from "../extensions/create-extension-runtime";
 import { createMenuRuntime } from "../menus/create-menu-runtime";
+import { createKeymapRuntime } from "../keymap/create-keymap-runtime";
 import { createContributionOwner } from "../ownership/contribution-owner";
 import { buildPluginActivationOrder } from "../plugins/plugin-graph";
 import {
@@ -60,10 +61,12 @@ export const createPlatform = (options: CreatePlatformOptions = {}): Platform =>
   const extensionRuntime = createExtensionRuntime();
   const contextRuntime = createContextRuntime();
   const actionRuntime = createActionRuntime(contextRuntime.reader);
+  const keymapRuntime = createKeymapRuntime(actionRuntime.service, contextRuntime.reader);
   const menuRuntime = createMenuRuntime(
     actionRuntime.service,
     contextRuntime.reader,
     extensionRuntime.service,
+    keymapRuntime.service,
   );
 
   const plugins: PluginService = Object.freeze({
@@ -95,7 +98,7 @@ export const createPlatform = (options: CreatePlatformOptions = {}): Platform =>
   const actions: ActionService = actionRuntime.service;
   const context: ContextService = contextRuntime.service;
   const menus: MenuService = menuRuntime.service;
-  const keymap = createEmptyService<KeymapService>();
+  const keymap: KeymapService = keymapRuntime.service;
   const settings = createEmptyService<SettingsService>();
   const diagnostics = createEmptyService<DiagnosticsService>();
 
@@ -199,6 +202,7 @@ export const createPlatform = (options: CreatePlatformOptions = {}): Platform =>
           dependencies,
         );
         const ownedMenus = menuRuntime.createOwnedService(definition.id, record.owner);
+        const ownedKeymap = keymapRuntime.createOwnedService(definition.id, record.owner);
 
         try {
           const result = await definition[pluginSetup]({
@@ -206,6 +210,7 @@ export const createPlatform = (options: CreatePlatformOptions = {}): Platform =>
             context: ownedContext,
             dependencies,
             extensions: ownedExtensions,
+            keymap: ownedKeymap,
             menus: ownedMenus,
             owner: record.owner,
             signal: startupAbortController.signal,

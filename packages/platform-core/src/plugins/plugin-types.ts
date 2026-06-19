@@ -2,6 +2,7 @@ import type { OwnedActionService } from "../actions/action-types";
 import type { OwnedExtensionService } from "../extensions/extension-types";
 import type { OwnedContextService } from "../context/context-types";
 import type { OwnedMenuService } from "../menus/menu-types";
+import type { OwnedKeymapService } from "../keymap/keymap-types";
 import type { ContributionOwner } from "../ownership/contribution-owner";
 
 /** @internal */
@@ -36,6 +37,8 @@ export interface PluginSetupContext<TDependencies extends readonly AnyPluginDefi
   readonly context: OwnedContextService;
   /** Owned framework-neutral menu contribution capability. */
   readonly menus: OwnedMenuService;
+  /** Owned adapter-neutral shortcut registration capability. */
+  readonly keymap: OwnedKeymapService;
   /** Signal aborted when disposal begins during activation. */
   readonly signal: AbortSignal;
 }

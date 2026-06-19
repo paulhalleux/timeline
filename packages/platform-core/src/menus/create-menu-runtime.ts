@@ -4,6 +4,7 @@ import type { ActionService } from "../actions/action-types";
 import { UnknownActionError } from "../actions/action-errors";
 import type { ContextReader } from "../context/context-types";
 import type { ExtensionService } from "../extensions/extension-types";
+import type { KeymapService } from "../keymap/keymap-types";
 import type { ContributionOwner } from "../ownership/contribution-owner";
 import {
   isMenuDefinition,
@@ -63,6 +64,7 @@ export const createMenuRuntime = (
   actions: ActionService,
   context: ContextReader,
   extensions: ExtensionService,
+  keymap: KeymapService,
 ): MenuRuntime => {
   const menus = new Map<object, MenuRecord>();
   const menusById = new Map<string, MenuRecord>();
@@ -99,6 +101,7 @@ export const createMenuRuntime = (
               ? context.evaluate(item.checked)
               : state.checked
             : undefined,
+        shortcut: keymap.getPrimaryShortcut(item.action)?.displayLabel,
         action: item.action,
       });
     } catch (error) {
@@ -269,6 +272,7 @@ export const createMenuRuntime = (
       if (item.type === "toggle" && item.checked) {
         subscriptions.push(context.select(item.checked).subscribeNotify(markDirty));
       }
+      subscriptions.push(keymap.shortcuts.subscribeNotify(markDirty));
     }
 
     const record: MenuItemRecord = {

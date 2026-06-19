@@ -11,6 +11,7 @@ import {
   createPlatform,
   createPlugin,
   createSubmenuMenuItem,
+  createShortcut,
   createToggleAction,
   createToggleMenuItem,
   MenuItemNotInvokableError,
@@ -384,6 +385,59 @@ describe("menu runtime", () => {
         title: "Export as SubRip",
       },
     ]);
+    await platform.dispose();
+  });
+
+  test("updates menu labels from the primary formatted shortcut", async () => {
+    const menu = createMenuRoot({ id: "file", title: "File" });
+    const action = createAction({
+      id: "save",
+      title: "Save",
+      handler() {},
+    });
+    const shortcut = createShortcut({
+      id: "save.shortcut",
+      action,
+      hotkey: "Mod+S",
+    });
+    const contracts = createPlugin({
+      id: "contracts",
+      setup({ actions, keymap }) {
+        actions.register(action);
+        keymap.register(shortcut);
+        return { expose: { menu, action, shortcut } };
+      },
+    });
+    const contribution = createPlugin({
+      id: "contribution",
+      dependencies: [contracts] as const,
+      setup({ dependencies, menus }) {
+        const api = dependencies.get(contracts);
+        menus.contribute(
+          createActionMenuItem({
+            id: "save.item",
+            menu: api.menu,
+            action: api.action,
+          }),
+        );
+        return { expose: {} };
+      },
+    });
+    const platform = createPlatform({
+      plugins: [contribution, contracts],
+    });
+
+    await platform.start();
+    expect(platform.menus.select(menu).get().items[0]).toMatchObject({
+      shortcut: "Mod+S",
+    });
+    platform.keymap.setAdapter({
+      normalize: (hotkey) => hotkey,
+      format: () => "⌘S",
+    });
+    expect(platform.menus.select(menu).get().items[0]).toMatchObject({
+      shortcut: "⌘S",
+    });
     await platform.dispose();
   });
 });

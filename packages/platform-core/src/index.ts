@@ -58,6 +58,30 @@ export type {
   ResolvedSeparatorMenuItem,
   ResolvedSubmenuMenuItem,
 } from "./menus/menu-types";
+export {
+  createElementShortcutScope,
+  createShortcut,
+  globalShortcutScope,
+  type ElementShortcutScope,
+  type GlobalShortcutScope,
+  type ShortcutDefinition,
+  type ShortcutDefinitionOptions,
+  type ShortcutInputResolver,
+  type ShortcutInputResolverContext,
+  type ShortcutScope,
+} from "./keymap/shortcut-definition";
+export {
+  DuplicateShortcutScopeRegistrationError,
+  DuplicateShortcutError,
+  UnknownShortcutError,
+} from "./keymap/keymap-errors";
+export type {
+  HotkeyAdapter,
+  KeymapService,
+  OwnedKeymapService,
+  ResolvedShortcut,
+  ShortcutOverride,
+} from "./keymap/keymap-types";
 export { DuplicateContextKeyIdError } from "./context/context-errors";
 export {
   and,
@@ -127,7 +151,6 @@ export {
 export type {
   CreatePlatformOptions,
   DiagnosticsService,
-  KeymapService,
   Platform,
   PlatformStatus,
   PluginService,

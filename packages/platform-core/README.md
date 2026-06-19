@@ -249,6 +249,37 @@ Each menu also exposes a typed `menu.items` extension point. Generic derived
 contributions can target it directly, so exporter or tool contributions can
 produce menu items reactively without manual subscription code.
 
+## Keymap and shortcuts
+
+Shortcut definitions retain one TanStack Hotkeys-compatible expression. Core
+does not parse keyboard events, expand per-operating-system maps, or format
+modifier glyphs.
+
+```ts
+const subtitleEditorScope = createElementShortcutScope("subtitle.editor");
+
+const splitCueShortcut = createShortcut({
+  id: "subtitle.splitCue",
+  action: splitCueAction,
+  hotkey: "Mod+K",
+  scope: subtitleEditorScope,
+  when: canSplitCue,
+  input: ({ context }) => ({
+    cueId: context.get(selectedCueId),
+    time: context.get(playheadTime),
+  }),
+});
+
+keymap.register(splitCueShortcut);
+```
+
+The UI adapter attaches a `HotkeyAdapter` for normalization and display labels,
+marks element-scope tokens active while their wrapper is mounted, and delegates
+matching to TanStack Hotkeys. Core owns typed action invocation, overrides,
+ownership, conservative conflict detection, and resolved adapter-facing models.
+Only one active element may be registered for a scope token. Menu shortcut
+labels update from the adapter’s formatter.
+
 ## Non-goals
 
 - UI framework integration
