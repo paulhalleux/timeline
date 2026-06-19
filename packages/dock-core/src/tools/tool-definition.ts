@@ -32,6 +32,7 @@ export interface ToolDefinitionOptions<TState> {
   readonly id: string;
   readonly title: string;
   readonly description?: string;
+  readonly rendererId?: string;
   readonly defaultPlacement: ToolPlacement;
   readonly allowedPlacements?: readonly ToolPlacement[];
   readonly constraints?: ToolConstraints;
@@ -46,6 +47,7 @@ export interface ToolDefinition<TState = unknown> {
   readonly id: string;
   readonly title: string;
   readonly description?: string;
+  readonly rendererId: string;
   readonly defaultPlacement: ToolPlacement;
   readonly allowedPlacements: readonly ToolPlacement[];
   readonly constraints: Readonly<Required<Omit<ToolConstraints, "maxWidth" | "maxHeight">>> &
@@ -171,6 +173,7 @@ export const createTool = <TState = undefined>(
     id: options.id,
     title: options.title,
     description: options.description,
+    rendererId: options.rendererId ?? options.id,
     defaultPlacement: options.defaultPlacement,
     allowedPlacements: Object.freeze(allowedPlacements),
     constraints,

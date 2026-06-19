@@ -27,6 +27,19 @@ export {
 } from "./menus/dock-menus";
 export { isToolPlacement, toolPlacements, type ToolPlacement } from "./placements/tool-placement";
 export type { DockRuntime } from "./runtime/dock-runtime";
+export type {
+  ResolvedDockHiddenToolsItem,
+  ResolvedDockModel,
+  ResolvedDockService,
+  ResolvedDockToolbar,
+  ResolvedDockToolbarItem,
+  ResolvedDockToolButton,
+  ResolvedToolDragData,
+  ResolvedToolPanel,
+  ResolvedToolPlacement,
+  ResolvedWorkspaceArea,
+  ResolvedWorkspaceTab,
+} from "./resolved/resolved-dock-types";
 export {
   resolveToolbarItems,
   toolbarSideForPlacement,

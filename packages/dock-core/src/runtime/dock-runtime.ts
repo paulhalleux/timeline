@@ -1,6 +1,7 @@
 import type { ReadonlyStore } from "@ptl/store";
 
 import type { DockFocusAdapter } from "../focus/dock-focus-types";
+import type { ResolvedDockModel } from "../resolved/resolved-dock-types";
 import type { ToolDefinition } from "../tools/tool-definition";
 import type { ToolRuntimeService } from "../tools/tool-runtime-types";
 import type { AnyWorkspaceDefinition } from "../workspaces/workspace-definition";
@@ -18,4 +19,6 @@ export interface DockRuntime {
   readonly workspaces: WorkspaceRuntimeService;
   /** Adapter bridge for real focus confirmation and focus reports. */
   readonly adapter: DockFocusAdapter;
+  /** Complete immutable model consumed by rendering adapters. */
+  readonly resolved: ReadonlyStore<ResolvedDockModel>;
 }

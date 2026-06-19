@@ -116,3 +116,14 @@ Left and right hidden-panel menus react to both hidden state and the tool's
 current toolbar side. Generated items and context menus reference the same
 actions and commands used by direct handles, so no interaction surface owns
 private mutation behavior.
+
+## Resolved rendering model
+
+`dock.runtime.resolved` contains everything a renderer needs: grouped left and
+right toolbars, all six placements, one active panel per placement, renderer
+identities, context menus, semantic drag capabilities, central workspace tabs,
+hidden restore menus, constraints, and confirmed focus.
+
+The model contains no writable stores, React components, DOM measurements, or
+dnd-kit event types. Unchanged workspace models retain their identity when only
+tool state changes.

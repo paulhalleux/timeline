@@ -11,6 +11,7 @@ export interface WorkspaceDefinitionOptions<TState, TInput> {
   readonly id: string;
   readonly title: LocalizedText;
   readonly description?: LocalizedText;
+  readonly rendererId?: string;
   readonly singleton?: boolean;
   readonly defaultOrder?: number;
   readonly createState?: (context: WorkspaceFactoryContext<TInput>) => TState;
@@ -21,6 +22,7 @@ export interface WorkspaceDefinition<TState = unknown, TInput = void> {
   readonly id: string;
   readonly title: LocalizedText;
   readonly description?: LocalizedText;
+  readonly rendererId: string;
   readonly singleton: boolean;
   readonly defaultOrder: number;
   readonly createState: (context: WorkspaceFactoryContext<TInput>) => TState;
@@ -49,6 +51,7 @@ export const createWorkspace = <TState = undefined, TInput = void>(
     id: options.id,
     title: options.title,
     description: options.description,
+    rendererId: options.rendererId ?? options.id,
     singleton: options.singleton ?? true,
     defaultOrder: options.defaultOrder ?? 0,
     createState: options.createState ?? (() => undefined as TState),

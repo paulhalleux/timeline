@@ -413,6 +413,9 @@ export const createMenuRuntime = (
         });
       });
       return Object.freeze({
+        select: service.select,
+        invoke: service.invoke,
+
         register(menu: MenuDefinition): MenuDefinition {
           registerMenu(ownerId, owner, menu);
           return menu;

@@ -23,6 +23,7 @@ import {
   panelsMenu,
   viewMenu,
 } from "../menus/dock-menus";
+import { createResolvedDock } from "../resolved/create-resolved-dock";
 import type { DockRuntime } from "../runtime/dock-runtime";
 import { createToolRuntime } from "../tools/create-tool-runtime";
 import type { ToolDefinition } from "../tools/tool-definition";
@@ -161,6 +162,15 @@ export const dockPlugin = createPlugin({
       owner,
     );
     owner.add(focusRuntime);
+    const resolved = createResolvedDock(
+      toolRuntime.service,
+      workspaceRuntime.service,
+      toolDefinitions,
+      workspaceDefinitions,
+      menus.select(hiddenLeftToolsMenu),
+      menus.select(hiddenRightToolsMenu),
+      owner,
+    );
 
     context.bind({
       key: activeToolId,
@@ -212,6 +222,7 @@ export const dockPlugin = createPlugin({
       tools: toolRuntime.service,
       workspaces: workspaceRuntime.service,
       adapter: focusRuntime.adapter,
+      resolved: resolved.model,
     });
 
     return {
