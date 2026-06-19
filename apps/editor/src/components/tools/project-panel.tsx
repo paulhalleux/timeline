@@ -15,6 +15,10 @@ export const ProjectPanel = () => {
   const [importMessage, setImportMessage] = useState<string>();
 
   const importSubtitle = async (file: File): Promise<void> => {
+    if (!file.name.toLocaleLowerCase().endsWith(".srt")) {
+      setImportMessage("Select a SubRip subtitle file with the .srt extension.");
+      return;
+    }
     try {
       await platform.actions.execute(editor.actions.importSubtitles, {
         name: file.name,
@@ -71,7 +75,6 @@ export const ProjectPanel = () => {
         aria-label="Subtitle document file"
         className="hidden"
         type="file"
-        accept=".srt"
         onChange={(event) => {
           const file = event.currentTarget.files?.[0];
           if (file) void importSubtitle(file);
