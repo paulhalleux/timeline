@@ -11,6 +11,7 @@ import {
   subtitleTimeToMilliseconds,
 } from "@/platform/subtitle-time";
 import { AssCueInspector } from "./ass-cue-inspector";
+import { BulkCueInspector } from "./bulk-cue-inspector";
 
 /** Focused cue property editor, separate from cue navigation. */
 export const InspectorPanel = () => {
@@ -22,6 +23,10 @@ export const InspectorPanel = () => {
   const cue = documentState.document?.tracks
     .flatMap((track) => track.cues)
     .find((candidate) => candidate.id === selectedCueId);
+  const selectedCues =
+    documentState.document?.tracks
+      .flatMap((track) => track.cues)
+      .filter((candidate) => uiState.selectedCueIds.includes(candidate.id)) ?? [];
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
 
@@ -31,12 +36,7 @@ export const InspectorPanel = () => {
   }, [cue]);
 
   if (uiState.selectedCueIds.length > 1) {
-    return (
-      <div className="p-4 text-xs text-muted-foreground">
-        {uiState.selectedCueIds.length} cues selected. Use Timeline or Cue List actions to move,
-        merge, or delete them.
-      </div>
-    );
+    return <BulkCueInspector cues={selectedCues} formatId={documentState.source?.formatId} />;
   }
   if (!cue) {
     return (
@@ -74,6 +74,7 @@ export const InspectorPanel = () => {
         metadata: cue.metadata,
         extensions: cue.extensions,
       },
+      groupId: `cue:${cue.id}:presentation`,
     });
   };
 
@@ -212,10 +213,64 @@ export const InspectorPanel = () => {
                 </select>
               </label>
             </div>
+            <div className="grid grid-cols-2 gap-2">
+              <label
+                htmlFor="inspector-cue-width"
+                className="space-y-1 text-[10px] text-muted-foreground"
+              >
+                Width %
+                <Input
+                  id="inspector-cue-width"
+                  aria-label="Cue width"
+                  type="number"
+                  min={1}
+                  max={100}
+                  value={cue.settings.size?.width?.value ?? 90}
+                  className="h-8"
+                  onChange={(event) =>
+                    updatePresentation({
+                      size: {
+                        ...cue.settings.size,
+                        width: {
+                          value: Number(event.currentTarget.value),
+                          unit: "%",
+                        },
+                      },
+                    })
+                  }
+                />
+              </label>
+              <label
+                htmlFor="inspector-cue-height"
+                className="space-y-1 text-[10px] text-muted-foreground"
+              >
+                Height %
+                <Input
+                  id="inspector-cue-height"
+                  aria-label="Cue height"
+                  type="number"
+                  min={1}
+                  max={100}
+                  value={cue.settings.size?.height?.value ?? 20}
+                  className="h-8"
+                  onChange={(event) =>
+                    updatePresentation({
+                      size: {
+                        ...cue.settings.size,
+                        height: {
+                          value: Number(event.currentTarget.value),
+                          unit: "%",
+                        },
+                      },
+                    })
+                  }
+                />
+              </label>
+            </div>
           </section>
         </>
       ) : null}
-      {documentState.source?.formatId === "ass" ? <AssCueInspector cue={cue} /> : null}
+      {documentState.source?.formatId === "ass" ? <AssCueInspector cues={[cue]} /> : null}
     </div>
   );
 };

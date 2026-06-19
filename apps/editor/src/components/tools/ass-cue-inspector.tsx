@@ -5,25 +5,31 @@ import { getSubtitleExtension, setSubtitleExtension, type SubtitleCue } from "@s
 import { subtitlePlugin } from "@subtitle/platform";
 
 /** ASS/SSA-native cue fields retained for lossless same-format export. */
-export const AssCueInspector = ({ cue }: { readonly cue: SubtitleCue }) => {
+export const AssCueInspector = ({ cues }: { readonly cues: readonly SubtitleCue[] }) => {
   const platform = usePlatform();
   const subtitle = platform.plugins.get(subtitlePlugin);
-  const native = getSubtitleExtension(cue.extensions, assCueExtension);
+  const cue = cues[0];
+  const native = cue ? getSubtitleExtension(cue.extensions, assCueExtension) : undefined;
   if (!native) return null;
 
   const update = (changes: Partial<typeof native>): void => {
-    void platform.actions.execute(subtitle.actions.updateCueProperties, {
-      cueId: cue.id,
-      properties: {
-        settings: cue.settings,
-        styleIds: cue.styleIds,
-        metadata: cue.metadata,
-        extensions: setSubtitleExtension(cue.extensions, assCueExtension, {
-          ...native,
-          ...changes,
-        }),
-      },
-    });
+    for (const candidate of cues) {
+      const candidateNative = getSubtitleExtension(candidate.extensions, assCueExtension);
+      if (!candidateNative) continue;
+      void platform.actions.execute(subtitle.actions.updateCueProperties, {
+        cueId: candidate.id,
+        properties: {
+          settings: candidate.settings,
+          styleIds: candidate.styleIds,
+          metadata: candidate.metadata,
+          extensions: setSubtitleExtension(candidate.extensions, assCueExtension, {
+            ...candidateNative,
+            ...changes,
+          }),
+        },
+        groupId: `ass:${cues.map((item) => item.id).join(",")}`,
+      });
+    }
   };
 
   return (

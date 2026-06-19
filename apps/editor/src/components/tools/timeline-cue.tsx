@@ -50,6 +50,7 @@ export const TimelineCue = ({
         readonly pointerX: number;
         readonly startMs: number;
         readonly endMs: number;
+        readonly groupId: string;
       }
     | undefined
   >(undefined);
@@ -64,6 +65,7 @@ export const TimelineCue = ({
       pointerX: event.clientX,
       startMs: subtitleTimeToMilliseconds(cue.timing.start),
       endMs: subtitleTimeToMilliseconds(cue.timing.end),
+      groupId: `timeline:${cue.id}:${event.pointerId}`,
     };
     void platform.actions.execute(subtitle.actions.selectCue, { cueId: cue.id });
   };
@@ -77,7 +79,7 @@ export const TimelineCue = ({
     const snapDistance = Math.abs(timeline.pxToUnit(SNAP_DISTANCE_PX));
     const snapTargets = SnapTargetsModule.for(timeline);
     const ownTargetIds = [`${cue.id}.start`, `${cue.id}.end`];
-    const snapTime = (time: number): { time: number; snapped?: number } => {
+    const snapTime = (time: number): { time: number; snapped?: number; guide?: number } => {
       const target = snapTargets.getClosestTargetWithin(
         time,
         snapDistance,
@@ -91,7 +93,7 @@ export const TimelineCue = ({
           : Infinity;
       const targetDistance = target ? Math.abs(target.time - time) : Infinity;
       if (gridDistance < targetDistance) return { time: gridTime, snapped: gridTime };
-      return target ? { time: target.time, snapped: target.time } : { time };
+      return target ? { time: target.time, snapped: target.time, guide: target.time } : { time };
     };
     const minimumDuration = 100;
     let startMs = current.startMs;
@@ -118,8 +120,8 @@ export const TimelineCue = ({
           snappedPosition =
             startDelta !== undefined &&
             (endDelta === undefined || Math.abs(startDelta) <= Math.abs(endDelta))
-              ? startMs
-              : endMs;
+              ? snappedStart.guide
+              : snappedEnd.guide;
         }
       }
     } else if (current.mode === "start") {
@@ -128,7 +130,7 @@ export const TimelineCue = ({
         const snapped = snapTime(startMs);
         if (snapped.snapped !== undefined) {
           startMs = Math.min(snapped.time, current.endMs - minimumDuration);
-          snappedPosition = startMs;
+          snappedPosition = snapped.guide;
         }
       }
     } else {
@@ -137,7 +139,7 @@ export const TimelineCue = ({
         const snapped = snapTime(endMs);
         if (snapped.snapped !== undefined) {
           endMs = Math.max(snapped.time, current.startMs + minimumDuration);
-          snappedPosition = endMs;
+          snappedPosition = snapped.guide;
         }
       }
     }
@@ -148,6 +150,7 @@ export const TimelineCue = ({
         start: millisecondsToSubtitleTime(startMs),
         end: millisecondsToSubtitleTime(endMs),
       },
+      groupId: current.groupId,
     });
   };
 

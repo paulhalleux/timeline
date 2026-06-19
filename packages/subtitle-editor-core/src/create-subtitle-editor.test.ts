@@ -1,6 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { createStore } from "@ptl/store";
-import { cueContentToPlainText, microseconds, seconds, subtitleCueId } from "@subtitle/core";
+import {
+  cueContentToPlainText,
+  microseconds,
+  milliseconds,
+  seconds,
+  subtitleCueId,
+} from "@subtitle/core";
 import { srtFormat } from "@subtitle/format-srt";
 
 import { createSubtitleEditor } from "./create-subtitle-editor";
@@ -60,6 +66,32 @@ describe("subtitle editor", () => {
       start: seconds(4),
       end: seconds(6),
     });
+  });
+
+  test("coalesces continuous timing edits into one undo entry", async () => {
+    const editor = createEditor();
+    const imported = await editor.open({
+      fileName: "drag.srt",
+      bytes: new TextEncoder().encode("1\n00:00:01,000 --> 00:00:02,000\nDrag\n"),
+    });
+    const cue = imported.document.tracks[0]!.cues[0]!;
+    for (const offset of [100, 200, 300]) {
+      editor.execute(
+        {
+          type: "update-cue-timing",
+          cueId: cue.id,
+          timing: {
+            start: milliseconds(1_000 + offset),
+            end: milliseconds(2_000 + offset),
+          },
+        },
+        "timeline-drag",
+      );
+    }
+
+    editor.undo();
+    expect(editor.documentState.get().document!.tracks[0]!.cues[0]!.timing).toEqual(cue.timing);
+    expect(editor.historyState.get().canUndo).toBe(false);
   });
 
   test("requires explicit acknowledgement for lossy exports", async () => {

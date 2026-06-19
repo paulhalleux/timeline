@@ -28,6 +28,7 @@ const HeaderActionButton = ({
             size="icon-xs"
             disabled={!state.enabled}
             aria-label={action.title}
+            aria-pressed={state.checked === undefined ? undefined : state.checked}
             onClick={() => {
               void platform.actions.execute(action, {
                 source: {

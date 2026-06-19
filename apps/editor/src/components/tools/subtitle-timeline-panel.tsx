@@ -40,6 +40,32 @@ export const SubtitleTimelinePanel = () => {
     ),
   );
   const timeline = timelineFeature.timeline;
+  const snapPlayhead = (position: number): number => {
+    if (!timelineState.snappingEnabled) return Math.max(0, position);
+    const snapDistance = Math.abs(timeline.pxToUnit(8));
+    const target = SnapTargetsModule.for(timeline).getClosestTargetWithin(
+      position,
+      snapDistance,
+      undefined,
+      ["timeline.playhead"],
+    );
+    const gridPosition = Math.round(position / timelineState.gridSizeMs) * timelineState.gridSizeMs;
+    const gridDistance =
+      timelineState.gridSnappingEnabled && Math.abs(gridPosition - position) <= snapDistance
+        ? Math.abs(gridPosition - position)
+        : Infinity;
+    const targetDistance = target ? Math.abs(target.time - position) : Infinity;
+    if (gridDistance < targetDistance) {
+      void platform.actions.execute(timelineFeature.actions.setSnapPosition, {
+        position: undefined,
+      });
+      return Math.max(0, gridPosition);
+    }
+    void platform.actions.execute(timelineFeature.actions.setSnapPosition, {
+      position: target?.time,
+    });
+    return Math.max(0, target?.time ?? position);
+  };
 
   useEffect(() => {
     const waveform = WaveformModule.for(timeline);
@@ -113,13 +139,11 @@ export const SubtitleTimelinePanel = () => {
                 </Ruler.Ticks>
               </Ruler.Root>
               <Waveform.Root className="h-9 border-b bg-muted/10">
+                <Waveform.Header className="border-r bg-background" />
                 <Waveform.Canvas
                   height={36}
                   color="rgba(127, 127, 127, 0.45)"
                   backgroundColor="transparent"
-                  style={{
-                    marginLeft: timeline.getViewport().getHeaderOffsetPx(),
-                  }}
                 />
               </Waveform.Root>
               <Track.Root height={52} className="border-b bg-muted/5">
@@ -154,7 +178,14 @@ export const SubtitleTimelinePanel = () => {
             <Playhead.Root>
               <Playhead.Bar className="w-px bg-rose-500" />
               <Playhead.Head className="-ml-1.5 h-2.5 w-3 rounded-b-sm bg-rose-500" />
-              <Playhead.Handle />
+              <Playhead.Handle
+                transformPosition={snapPlayhead}
+                onDragEnd={() =>
+                  void platform.actions.execute(timelineFeature.actions.setSnapPosition, {
+                    position: undefined,
+                  })
+                }
+              />
             </Playhead.Root>
           </Timeline.Overlay>
         </Timeline.Layers>

@@ -5,6 +5,7 @@ export interface SubtitleMedia {
   readonly kind: "audio" | "video";
   readonly durationMs: number;
   readonly url?: string;
+  readonly mimeType?: string;
   readonly waveformPeaks?: Float32Array;
 }
 

@@ -205,16 +205,23 @@ export const subtitlePlugin = createPlugin({
       }),
     );
     const updateCueTiming = actions.register(
-      createAction<{ readonly cueId: SubtitleCueId; readonly timing: CueTiming }>({
+      createAction<{
+        readonly cueId: SubtitleCueId;
+        readonly timing: CueTiming;
+        readonly groupId?: string;
+      }>({
         id: "subtitle.updateCueTiming",
         title: "Update cue timing",
         enabled: subtitleHasDocument,
         handler: ({ input }) =>
-          editor.execute({
-            type: "update-cue-timing",
-            cueId: input.cueId,
-            timing: input.timing,
-          }),
+          editor.execute(
+            {
+              type: "update-cue-timing",
+              cueId: input.cueId,
+              timing: input.timing,
+            },
+            input.groupId,
+          ),
       }),
     );
     const updateCueContent = actions.register(
@@ -237,16 +244,20 @@ export const subtitlePlugin = createPlugin({
       createAction<{
         readonly cueId: SubtitleCueId;
         readonly properties: Pick<SubtitleCue, "settings" | "styleIds" | "metadata" | "extensions">;
+        readonly groupId?: string;
       }>({
         id: "subtitle.updateCueProperties",
         title: "Update cue properties",
         enabled: subtitleHasDocument,
         handler: ({ input }) =>
-          editor.execute({
-            type: "update-cue-properties",
-            cueId: input.cueId,
-            properties: input.properties,
-          }),
+          editor.execute(
+            {
+              type: "update-cue-properties",
+              cueId: input.cueId,
+              properties: input.properties,
+            },
+            input.groupId,
+          ),
       }),
     );
     const splitCue = actions.register(

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "@ptl/store/react";
 import { subtitlePlugin } from "@subtitle/platform";
 import { usePlatform } from "@ptl/platform-react";
@@ -15,11 +15,14 @@ export const SubtitleEditorWorkspace = () => {
   const uiState = useStore(subtitle.editor.uiState);
   const media = useStore(subtitle.media);
   const mediaElement = useRef<HTMLMediaElement>(null);
+  const [mediaError, setMediaError] = useState<string>();
   const cues = useMemo(
     () => documentState.document?.tracks.flatMap((track) => track.cues) ?? [],
     [documentState.document],
   );
   const cueTrackUrl = useMemo(() => createCueTrackUrl(cues), [cues]);
+
+  useEffect(() => setMediaError(undefined), [media?.url]);
 
   useEffect(() => {
     const element = mediaElement.current;
@@ -44,6 +47,7 @@ export const SubtitleEditorWorkspace = () => {
     <section className="relative flex h-full min-h-0 items-center justify-center overflow-hidden bg-[radial-gradient(circle_at_center,hsl(var(--muted)/0.18),transparent_65%)]">
       {media?.kind === "video" ? (
         <video
+          key={media.url}
           ref={mediaElement as React.RefObject<HTMLVideoElement>}
           src={media.url}
           controls
@@ -52,6 +56,7 @@ export const SubtitleEditorWorkspace = () => {
           onPlay={() => subtitle.editor.setPlaying(true)}
           onPause={() => subtitle.editor.setPlaying(false)}
           onTimeUpdate={(event) => synchronizeTime(event.currentTarget)}
+          onError={() => setMediaError("This browser could not decode the imported video.")}
         >
           <track kind="captions" src={cueTrackUrl} srcLang="en" label="Subtitles" />
         </video>
@@ -82,6 +87,11 @@ export const SubtitleEditorWorkspace = () => {
           </p>
         </div>
       )}
+      {mediaError ? (
+        <div className="absolute top-3 rounded-md border border-destructive/40 bg-background/95 px-3 py-2 text-xs text-destructive shadow">
+          {mediaError}
+        </div>
+      ) : null}
       {documentState.document ? (
         <SubtitlePreviewScene
           document={documentState.document}

@@ -43,19 +43,6 @@ export const timelinePlugin = createPlugin({
   setup({ actions, context, dependencies, extensions, owner }) {
     const dock = dependencies.get(dockPlugin);
     const subtitle = dependencies.get(subtitlePlugin);
-    const timelineTool = createTool({
-      id: "editor.timeline",
-      title: "Timeline",
-      defaultPlacement: "bottom-left",
-      defaultPanelVisible: true,
-      allowedPlacements: ["left-bottom", "right-bottom", "bottom-left", "bottom-right"],
-      headerActions: [subtitle.actions.togglePlayback, subtitle.actions.addCue],
-      constraints: {
-        minHeight: 170,
-        preferredHeight: 250,
-        maxHeight: 480,
-      },
-    });
     const timeline = owner.add(
       new Timeline({
         minVisibleRange: 100,
@@ -142,6 +129,26 @@ export const timelinePlugin = createPlugin({
           }),
       }),
     );
+
+    const timelineTool = createTool({
+      id: "editor.timeline",
+      title: "Timeline",
+      defaultPlacement: "bottom-left",
+      defaultPanelVisible: true,
+      allowedPlacements: ["left-bottom", "right-bottom", "bottom-left", "bottom-right"],
+      headerActions: [
+        subtitle.actions.togglePlayback,
+        subtitle.actions.addCue,
+        fit,
+        toggleSnapping,
+        toggleGridSnapping,
+      ],
+      constraints: {
+        minHeight: 170,
+        preferredHeight: 250,
+        maxHeight: 480,
+      },
+    });
 
     extensions.contribute(dock.tools, timelineTool);
 
