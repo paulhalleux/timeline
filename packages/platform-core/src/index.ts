@@ -82,6 +82,34 @@ export type {
   ResolvedShortcut,
   ShortcutOverride,
 } from "./keymap/keymap-types";
+export {
+  createSetting,
+  createSettingsGroup,
+  createSettingsPage,
+  type BooleanSettingControl,
+  type CustomSettingControl,
+  type MultiSelectSettingControl,
+  type NumberSettingControl,
+  type SelectSettingControl,
+  type SettingControlDefinition,
+  type SettingDefinition,
+  type SettingsGroupDefinition,
+  type SettingsPageDefinition,
+  type StringSettingControl,
+} from "./settings/settings-definition";
+export {
+  DuplicateSettingsDefinitionError,
+  UnknownSettingDefinitionError,
+} from "./settings/settings-errors";
+export type {
+  OwnedSettingsService,
+  ResolvedSetting,
+  ResolvedSettingsGroup,
+  ResolvedSettingsModel,
+  ResolvedSettingsPage,
+  SettingsPersistenceOptions,
+  SettingsService,
+} from "./settings/settings-types";
 export { DuplicateContextKeyIdError } from "./context/context-errors";
 export {
   and,
@@ -154,5 +182,4 @@ export type {
   Platform,
   PlatformStatus,
   PluginService,
-  SettingsService,
 } from "./platform/platform-types";

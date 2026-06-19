@@ -3,6 +3,7 @@ import type { OwnedExtensionService } from "../extensions/extension-types";
 import type { OwnedContextService } from "../context/context-types";
 import type { OwnedMenuService } from "../menus/menu-types";
 import type { OwnedKeymapService } from "../keymap/keymap-types";
+import type { OwnedSettingsService } from "../settings/settings-types";
 import type { ContributionOwner } from "../ownership/contribution-owner";
 
 /** @internal */
@@ -39,6 +40,8 @@ export interface PluginSetupContext<TDependencies extends readonly AnyPluginDefi
   readonly menus: OwnedMenuService;
   /** Owned adapter-neutral shortcut registration capability. */
   readonly keymap: OwnedKeymapService;
+  /** Owned typed settings hierarchy registration capability. */
+  readonly settings: OwnedSettingsService;
   /** Signal aborted when disposal begins during activation. */
   readonly signal: AbortSignal;
 }

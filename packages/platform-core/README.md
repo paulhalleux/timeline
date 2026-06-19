@@ -280,6 +280,47 @@ ownership, conservative conflict detection, and resolved adapter-facing models.
 Only one active element may be registered for a scope token. Menu shortcut
 labels update from the adapter’s formatter.
 
+## Settings
+
+Settings use typed value tokens arranged under owned pages and groups. Control
+metadata is adapter-neutral and custom controls use renderer identifiers rather
+than UI components.
+
+```ts
+const editorPage = createSettingsPage({
+  id: "editor",
+  title: "Editor",
+});
+
+const timingGroup = createSettingsGroup({
+  id: "subtitle.timing",
+  title: "Timing",
+  page: editorPage,
+});
+
+const frameRate = createSetting({
+  id: "subtitle.frameRate",
+  title: "Default frame rate",
+  group: timingGroup,
+  defaultValue: 25,
+  control: { type: "number", min: 1, max: 120 },
+  validate(value) {
+    if (typeof value !== "number" || value <= 0 || value > 120) {
+      throw new Error("Invalid frame rate");
+    }
+    return value;
+  },
+});
+```
+
+`get`, `set`, `reset`, `isModified`, and `select` preserve the value type.
+`selectModel()` exposes the visible nested hierarchy for a settings adapter.
+Optional platform construction persistence stores explicit values only,
+preserves unknown plugin values while dormant, validates them when definitions
+return, and falls back to defaults without discarding invalid raw data. A page
+with `renderer: "keymap-editor"` hosts the specialized keymap model rather than
+representing shortcuts as ordinary string settings.
+
 ## Non-goals
 
 - UI framework integration

@@ -5,6 +5,7 @@ import { createContextRuntime } from "../context/create-context-runtime";
 import { createExtensionRuntime } from "../extensions/create-extension-runtime";
 import { createMenuRuntime } from "../menus/create-menu-runtime";
 import { createKeymapRuntime } from "../keymap/create-keymap-runtime";
+import { createSettingsRuntime } from "../settings/create-settings-runtime";
 import { createContributionOwner } from "../ownership/contribution-owner";
 import { buildPluginActivationOrder } from "../plugins/plugin-graph";
 import {
@@ -62,6 +63,7 @@ export const createPlatform = (options: CreatePlatformOptions = {}): Platform =>
   const contextRuntime = createContextRuntime();
   const actionRuntime = createActionRuntime(contextRuntime.reader);
   const keymapRuntime = createKeymapRuntime(actionRuntime.service, contextRuntime.reader);
+  const settingsRuntime = createSettingsRuntime(contextRuntime.reader, options.settingsPersistence);
   const menuRuntime = createMenuRuntime(
     actionRuntime.service,
     contextRuntime.reader,
@@ -99,7 +101,7 @@ export const createPlatform = (options: CreatePlatformOptions = {}): Platform =>
   const context: ContextService = contextRuntime.service;
   const menus: MenuService = menuRuntime.service;
   const keymap: KeymapService = keymapRuntime.service;
-  const settings = createEmptyService<SettingsService>();
+  const settings: SettingsService = settingsRuntime.service;
   const diagnostics = createEmptyService<DiagnosticsService>();
 
   let startPromise: Promise<void> | undefined;
@@ -203,6 +205,7 @@ export const createPlatform = (options: CreatePlatformOptions = {}): Platform =>
         );
         const ownedMenus = menuRuntime.createOwnedService(definition.id, record.owner);
         const ownedKeymap = keymapRuntime.createOwnedService(definition.id, record.owner);
+        const ownedSettings = settingsRuntime.createOwnedService(definition.id, record.owner);
 
         try {
           const result = await definition[pluginSetup]({
@@ -213,6 +216,7 @@ export const createPlatform = (options: CreatePlatformOptions = {}): Platform =>
             keymap: ownedKeymap,
             menus: ownedMenus,
             owner: record.owner,
+            settings: ownedSettings,
             signal: startupAbortController.signal,
           });
           extensionRuntime.registerExposedPoints(definition.id, record.owner, result.expose);

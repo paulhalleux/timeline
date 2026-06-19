@@ -90,6 +90,7 @@
       "name": "@ptl/platform-core",
       "version": "0.0.0",
       "dependencies": {
+        "@ptl/persistence": "workspace:*",
         "@ptl/store": "workspace:*",
       },
       "devDependencies": {

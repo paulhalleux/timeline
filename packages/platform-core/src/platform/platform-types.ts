@@ -4,6 +4,7 @@ import type { ContextService } from "../context/context-types";
 import type { ExtensionService } from "../extensions/extension-types";
 import type { MenuService } from "../menus/menu-types";
 import type { KeymapService } from "../keymap/keymap-types";
+import type { SettingsPersistenceOptions, SettingsService } from "../settings/settings-types";
 import type {
   AnyPluginDefinition,
   PluginPublic,
@@ -41,11 +42,6 @@ export interface PluginService {
   /** Returns the current runtime status of an installed plugin. */
   getStatus<TPlugin extends AnyPluginDefinition>(plugin: TPlugin): PluginRuntimeStatus | undefined;
 }
-
-/**
- * Public typed settings capability service.
- */
-export interface SettingsService {}
 
 /**
  * Public diagnostics and runtime-inspection capability service.
@@ -97,7 +93,14 @@ export interface Platform {
   dispose(): Promise<void>;
 }
 
-export type { ActionService, ContextService, ExtensionService, KeymapService, MenuService };
+export type {
+  ActionService,
+  ContextService,
+  ExtensionService,
+  KeymapService,
+  MenuService,
+  SettingsService,
+};
 
 /**
  * Options for constructing an isolated platform instance.
@@ -111,4 +114,6 @@ export interface CreatePlatformOptions {
    * @defaultValue `[]`
    */
   readonly plugins?: readonly AnyPluginDefinition[];
+  /** Optional persistence for explicit and dormant settings values. */
+  readonly settingsPersistence?: SettingsPersistenceOptions;
 }
