@@ -1,21 +1,12 @@
 import { createPlugin } from "@ptl/platform-core";
 import { dockReactPlugin } from "@ptl/dock-react";
-import {
-  Captions,
-  CircleAlert,
-  History,
-  Play,
-  Plus,
-  SlidersHorizontal,
-  ListVideo,
-} from "lucide-react";
+import { CircleAlert, History, SlidersHorizontal, ListVideo } from "lucide-react";
 
 import { editorPlugin } from "./editor-plugin";
 import { HistoryPanel } from "@/components/tools/history-panel";
 import { CueListPanel } from "@/components/tools/cue-list-panel";
 import { InspectorPanel } from "@/components/tools/inspector-panel";
 import { ProblemsPanel } from "@/components/tools/problems-panel";
-import { SubtitleTimelinePanel } from "@/components/tools/subtitle-timeline-panel";
 import { SubtitleEditorWorkspace } from "@/components/workspaces/subtitle-editor-workspace";
 
 /** Connects editor definitions to React renderer contributions. */
@@ -45,15 +36,6 @@ export const editorReactPlugin = createPlugin({
         tool: editor.tools.problems,
         component: ProblemsPanel,
         icon: CircleAlert,
-      },
-      {
-        tool: editor.tools.timeline,
-        component: SubtitleTimelinePanel,
-        icon: Captions,
-        headerActionIcons: {
-          [editor.actions.togglePlayback.id]: Play,
-          [editor.actions.addCue.id]: Plus,
-        },
       },
     ] as const;
     for (const renderer of toolRenderers) {

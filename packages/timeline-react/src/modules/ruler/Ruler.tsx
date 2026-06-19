@@ -35,6 +35,7 @@ const RulerHeader = ({ children, style, ...rest }: RulerHeaderProps) => {
         height: "100%",
         flexShrink: 0,
         overflow: "hidden",
+        backgroundColor: "var(--background)",
         zIndex: 2,
         width,
         ...style,

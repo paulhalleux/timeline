@@ -15,6 +15,7 @@ import {
   subtitleCueId,
   type CueContentNode,
   type CueTiming,
+  type SubtitleCue,
   type SubtitleCueId,
   type SubtitleTime,
 } from "@subtitle/core";
@@ -232,6 +233,22 @@ export const subtitlePlugin = createPlugin({
           }),
       }),
     );
+    const updateCueProperties = actions.register(
+      createAction<{
+        readonly cueId: SubtitleCueId;
+        readonly properties: Pick<SubtitleCue, "settings" | "styleIds" | "metadata" | "extensions">;
+      }>({
+        id: "subtitle.updateCueProperties",
+        title: "Update cue properties",
+        enabled: subtitleHasDocument,
+        handler: ({ input }) =>
+          editor.execute({
+            type: "update-cue-properties",
+            cueId: input.cueId,
+            properties: input.properties,
+          }),
+      }),
+    );
     const splitCue = actions.register(
       createAction<void>({
         id: "subtitle.splitCue",
@@ -434,6 +451,7 @@ export const subtitlePlugin = createPlugin({
           deleteCues,
           updateCueTiming,
           updateCueContent,
+          updateCueProperties,
           splitCue,
           mergeCues,
           selectCue,

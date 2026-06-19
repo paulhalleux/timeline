@@ -5,6 +5,8 @@ import { assPlugin, srtPlugin, subtitlePlugin, webVttPlugin } from "@subtitle/pl
 
 import { editorPlugin } from "./editor-plugin";
 import { editorReactPlugin } from "./editor-react-plugin";
+import { timelinePlugin } from "./timeline-plugin";
+import { timelineReactPlugin } from "./timeline-react-plugin";
 
 /** Creates and initializes one isolated editor platform instance. */
 export const createEditorPlatform = async () => {
@@ -12,6 +14,8 @@ export const createEditorPlatform = async () => {
     plugins: [
       editorReactPlugin,
       editorPlugin,
+      timelineReactPlugin,
+      timelinePlugin,
       srtPlugin,
       webVttPlugin,
       assPlugin,

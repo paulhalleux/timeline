@@ -1,7 +1,9 @@
 import { cueContentToPlainText, type CueContentNode } from "./content";
 import type { SubtitleCue, SubtitleDocument, SubtitleTrack } from "./document";
 import type { SubtitleDiagnostic } from "./diagnostics";
+import type { SubtitleExtensionMap } from "./extensions";
 import type { SubtitleCueId, SubtitleStyleId, SubtitleTrackId } from "./ids";
+import type { CuePresentationSettings } from "./styles";
 import type { CueTiming, SubtitleTime } from "./time";
 import { shiftTiming } from "./time";
 
@@ -126,6 +128,41 @@ export const updateCueContent = (
                   type: "rich-text" as const,
                   content: Object.freeze([...content]),
                 },
+              }
+            : cue,
+        ),
+      ),
+    })),
+    [cueId],
+  );
+};
+
+/** Replaces editable cue presentation and format-extension properties. */
+export const updateCueProperties = (
+  document: SubtitleDocument,
+  cueId: SubtitleCueId,
+  properties: {
+    readonly settings?: CuePresentationSettings;
+    readonly styleIds?: readonly SubtitleStyleId[];
+    readonly metadata?: Readonly<Record<string, string>>;
+    readonly extensions?: SubtitleExtensionMap;
+  },
+): SubtitleOperationResult => {
+  const { track } = locateCue(document, cueId);
+  return result(
+    replaceTrack(document, track.id, (current) => ({
+      ...current,
+      cues: Object.freeze(
+        current.cues.map((cue) =>
+          cue.id === cueId
+            ? {
+                ...cue,
+                settings: properties.settings ?? cue.settings,
+                styleIds: properties.styleIds
+                  ? Object.freeze([...properties.styleIds])
+                  : cue.styleIds,
+                metadata: properties.metadata ?? cue.metadata,
+                extensions: properties.extensions ?? cue.extensions,
               }
             : cue,
         ),

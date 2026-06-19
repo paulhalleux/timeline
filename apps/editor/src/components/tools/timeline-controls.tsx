@@ -1,8 +1,10 @@
 import { Button } from "@ptl/ui";
 import { usePlatform } from "@ptl/platform-react";
 import { subtitlePlugin } from "@subtitle/platform";
-import { Magnet, Maximize2, Pause, Play, ZoomIn, ZoomOut } from "lucide-react";
+import { Grid2X2, Magnet, Maximize2, Pause, Play, ZoomIn, ZoomOut } from "lucide-react";
 import { usePlayhead, useTimeline, useTimelineStore } from "@ptl/timeline-react";
+import { useStore } from "@ptl/store/react";
+import { timelinePlugin } from "@/platform/timeline-plugin";
 
 const formatTime = (milliseconds: number): string => {
   const value = Math.max(0, Math.round(milliseconds));
@@ -13,18 +15,12 @@ const formatTime = (milliseconds: number): string => {
 };
 
 /** NLE-style transport and anchored zoom controls for the subtitle timeline. */
-export const TimelineControls = ({
-  duration,
-  snappingEnabled,
-  onSnappingEnabledChange,
-}: {
-  readonly duration: number;
-  readonly snappingEnabled: boolean;
-  readonly onSnappingEnabledChange: (enabled: boolean) => void;
-}) => {
+export const TimelineControls = () => {
   const timeline = useTimeline();
   const platform = usePlatform();
   const subtitle = platform.plugins.get(subtitlePlugin);
+  const timelineFeature = platform.plugins.get(timelinePlugin);
+  const timelineState = useStore(timelineFeature.state);
   const zoom = useTimelineStore((current) => current.getZoomLevel());
   const visibleRange = useTimelineStore((current) => current.getVisibleRange());
   const [{ playing, position }] = usePlayhead();
@@ -56,21 +52,30 @@ export const TimelineControls = ({
         variant="ghost"
         size="icon-xs"
         aria-label="Fit timeline"
-        onClick={() => timeline.fitRange(0, duration)}
+        onClick={() => void platform.actions.execute(timelineFeature.actions.fit)}
       >
         <Maximize2 />
       </Button>
       <span className="text-[9px] text-muted-foreground">Fit</span>
       <Button
-        variant={snappingEnabled ? "secondary" : "ghost"}
+        variant={timelineState.snappingEnabled ? "secondary" : "ghost"}
         size="icon-xs"
         aria-label="Toggle timeline snapping"
-        aria-pressed={snappingEnabled}
-        onClick={() => onSnappingEnabledChange(!snappingEnabled)}
+        aria-pressed={timelineState.snappingEnabled}
+        onClick={() => void platform.actions.execute(timelineFeature.actions.toggleSnapping)}
       >
         <Magnet />
       </Button>
       <span className="hidden text-[9px] text-muted-foreground sm:inline">Snap</span>
+      <Button
+        variant={timelineState.gridSnappingEnabled ? "secondary" : "ghost"}
+        size="icon-xs"
+        aria-label="Toggle grid snapping"
+        aria-pressed={timelineState.gridSnappingEnabled}
+        onClick={() => void platform.actions.execute(timelineFeature.actions.toggleGridSnapping)}
+      >
+        <Grid2X2 />
+      </Button>
       <div className="ml-auto h-4 w-px bg-border" />
       <Button
         variant="ghost"

@@ -36,6 +36,7 @@ const WaveformHeader = ({ children, style, ...rest }: WaveformHeaderProps) => {
         height: "100%",
         flexShrink: 0,
         overflow: "hidden",
+        backgroundColor: "var(--background)",
         zIndex: 2,
         width,
         ...style,

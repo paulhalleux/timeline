@@ -23,6 +23,7 @@
     "@ptl/ui": "workspace:*",
     "@subtitle/core": "workspace:*",
     "@subtitle/editor-core": "workspace:*",
+    "@subtitle/format-ass": "workspace:*",
     "@subtitle/format-api": "workspace:*",
     "@subtitle/platform": "workspace:*",
     "@subtitle/render-core": "workspace:*",

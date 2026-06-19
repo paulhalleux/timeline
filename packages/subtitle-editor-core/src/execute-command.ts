@@ -8,6 +8,7 @@ import {
   sortTrackCues,
   splitCue,
   updateCueContent,
+  updateCueProperties,
   updateCueTiming,
   type SubtitleDocument,
   type SubtitleIdGenerator,
@@ -31,6 +32,8 @@ export const executeSubtitleCommand = (
       return updateCueTiming(document, command.cueId, command.timing);
     case "update-cue-content":
       return updateCueContent(document, command.cueId, command.content);
+    case "update-cue-properties":
+      return updateCueProperties(document, command.cueId, command.properties);
     case "split-cue":
       return splitCue(document, command.cueId, command.at, ids);
     case "merge-cues":

@@ -10,6 +10,7 @@ import {
   subtitleCueText,
   subtitleTimeToMilliseconds,
 } from "@/platform/subtitle-time";
+import { AssCueInspector } from "./ass-cue-inspector";
 
 /** Focused cue property editor, separate from cue navigation. */
 export const InspectorPanel = () => {
@@ -61,6 +62,17 @@ export const InspectorPanel = () => {
       timing: {
         start: millisecondsToSubtitleTime(startMs),
         end: millisecondsToSubtitleTime(endMs),
+      },
+    });
+  };
+  const updatePresentation = (changes: Partial<typeof cue.settings>): void => {
+    void platform.actions.execute(subtitle.actions.updateCueProperties, {
+      cueId: cue.id,
+      properties: {
+        settings: { ...cue.settings, ...changes },
+        styleIds: cue.styleIds,
+        metadata: cue.metadata,
+        extensions: cue.extensions,
       },
     });
   };
@@ -149,6 +161,61 @@ export const InspectorPanel = () => {
           </dd>
         </dl>
       </section>
+      {documentState.source?.formatId !== "srt" ? (
+        <>
+          <Separator />
+          <section className="space-y-3 p-3">
+            <h3 className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+              Presentation
+            </h3>
+            <div className="grid grid-cols-2 gap-2">
+              <label
+                htmlFor="inspector-horizontal-align"
+                className="space-y-1 text-[10px] text-muted-foreground"
+              >
+                Horizontal
+                <select
+                  id="inspector-horizontal-align"
+                  aria-label="Horizontal alignment"
+                  value={cue.settings.horizontalAlign ?? "center"}
+                  className="h-8 w-full rounded-md border bg-background px-2 text-[11px] text-foreground"
+                  onChange={(event) =>
+                    updatePresentation({
+                      horizontalAlign: event.currentTarget.value as "start" | "center" | "end",
+                    })
+                  }
+                >
+                  <option value="start">Start</option>
+                  <option value="center">Center</option>
+                  <option value="end">End</option>
+                </select>
+              </label>
+              <label
+                htmlFor="inspector-vertical-align"
+                className="space-y-1 text-[10px] text-muted-foreground"
+              >
+                Vertical
+                <select
+                  id="inspector-vertical-align"
+                  aria-label="Vertical alignment"
+                  value={cue.settings.verticalAlign ?? "bottom"}
+                  className="h-8 w-full rounded-md border bg-background px-2 text-[11px] text-foreground"
+                  onChange={(event) =>
+                    updatePresentation({
+                      verticalAlign: event.currentTarget.value as "top" | "middle" | "bottom",
+                    })
+                  }
+                >
+                  <option value="top">Top</option>
+                  <option value="middle">Middle</option>
+                  <option value="bottom">Bottom</option>
+                </select>
+              </label>
+            </div>
+          </section>
+        </>
+      ) : null}
+      {documentState.source?.formatId === "ass" ? <AssCueInspector cue={cue} /> : null}
     </div>
   );
 };

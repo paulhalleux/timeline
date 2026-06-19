@@ -30,11 +30,15 @@ export const TimelineCue = ({
   cue,
   selected,
   snappingEnabled,
+  gridSnappingEnabled,
+  gridSizeMs,
   onSnapChange,
 }: {
   readonly cue: SubtitleCue;
   readonly selected: boolean;
   readonly snappingEnabled: boolean;
+  readonly gridSnappingEnabled: boolean;
+  readonly gridSizeMs: number;
   readonly onSnapChange: (position: number | undefined) => void;
 }) => {
   const platform = usePlatform();
@@ -73,6 +77,22 @@ export const TimelineCue = ({
     const snapDistance = Math.abs(timeline.pxToUnit(SNAP_DISTANCE_PX));
     const snapTargets = SnapTargetsModule.for(timeline);
     const ownTargetIds = [`${cue.id}.start`, `${cue.id}.end`];
+    const snapTime = (time: number): { time: number; snapped?: number } => {
+      const target = snapTargets.getClosestTargetWithin(
+        time,
+        snapDistance,
+        undefined,
+        ownTargetIds,
+      );
+      const gridTime = Math.round(time / gridSizeMs) * gridSizeMs;
+      const gridDistance =
+        gridSnappingEnabled && Math.abs(gridTime - time) <= snapDistance
+          ? Math.abs(gridTime - time)
+          : Infinity;
+      const targetDistance = target ? Math.abs(target.time - time) : Infinity;
+      if (gridDistance < targetDistance) return { time: gridTime, snapped: gridTime };
+      return target ? { time: target.time, snapped: target.time } : { time };
+    };
     const minimumDuration = 100;
     let startMs = current.startMs;
     let endMs = current.endMs;
@@ -81,20 +101,11 @@ export const TimelineCue = ({
       startMs = Math.max(0, current.startMs + deltaMs);
       endMs = startMs + (current.endMs - current.startMs);
       if (snappingEnabled && !event.altKey) {
-        const startTarget = snapTargets.getClosestTargetWithin(
-          startMs,
-          snapDistance,
-          undefined,
-          ownTargetIds,
-        );
-        const endTarget = snapTargets.getClosestTargetWithin(
-          endMs,
-          snapDistance,
-          undefined,
-          ownTargetIds,
-        );
-        const startDelta = startTarget ? startTarget.time - startMs : undefined;
-        const endDelta = endTarget ? endTarget.time - endMs : undefined;
+        const snappedStart = snapTime(startMs);
+        const snappedEnd = snapTime(endMs);
+        const startDelta =
+          snappedStart.snapped === undefined ? undefined : snappedStart.time - startMs;
+        const endDelta = snappedEnd.snapped === undefined ? undefined : snappedEnd.time - endMs;
         const snapDelta =
           startDelta === undefined
             ? endDelta
@@ -114,28 +125,18 @@ export const TimelineCue = ({
     } else if (current.mode === "start") {
       startMs = Math.max(0, Math.min(current.startMs + deltaMs, current.endMs - minimumDuration));
       if (snappingEnabled && !event.altKey) {
-        const target = snapTargets.getClosestTargetWithin(
-          startMs,
-          snapDistance,
-          undefined,
-          ownTargetIds,
-        );
-        if (target) {
-          startMs = Math.min(target.time, current.endMs - minimumDuration);
+        const snapped = snapTime(startMs);
+        if (snapped.snapped !== undefined) {
+          startMs = Math.min(snapped.time, current.endMs - minimumDuration);
           snappedPosition = startMs;
         }
       }
     } else {
       endMs = Math.max(current.startMs + minimumDuration, current.endMs + deltaMs);
       if (snappingEnabled && !event.altKey) {
-        const target = snapTargets.getClosestTargetWithin(
-          endMs,
-          snapDistance,
-          undefined,
-          ownTargetIds,
-        );
-        if (target) {
-          endMs = Math.max(target.time, current.startMs + minimumDuration);
+        const snapped = snapTime(endMs);
+        if (snapped.snapped !== undefined) {
+          endMs = Math.max(snapped.time, current.startMs + minimumDuration);
           snappedPosition = endMs;
         }
       }
@@ -163,7 +164,7 @@ export const TimelineCue = ({
       start={subtitleTimeToMilliseconds(cue.timing.start)}
       end={subtitleTimeToMilliseconds(cue.timing.end)}
       className={cn(
-        "group top-1 h-11 min-w-6 overflow-hidden rounded-sm border border-primary/40 bg-primary/15 text-[9px] shadow-sm",
+        "group top-0 h-full min-w-6 overflow-hidden rounded-sm border border-primary/40 bg-primary/15 text-[9px] shadow-sm",
         selected && "border-primary bg-primary/25 ring-1 ring-primary/50",
       )}
     >

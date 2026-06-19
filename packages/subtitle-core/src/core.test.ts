@@ -16,6 +16,7 @@ import {
   subtitleStyleId,
   subtitleTrackId,
   updateCueTiming,
+  updateCueProperties,
   validateSubtitleDocument,
 } from "./index";
 
@@ -90,5 +91,29 @@ describe("subtitle core", () => {
     });
     expect(document.tracks[0]?.cues[0]?.timing.start).toBe(seconds(1));
     expect(updated.document.tracks[0]?.cues[0]?.timing.start).toBe(seconds(2));
+  });
+
+  test("updates format-specific cue properties immutably", () => {
+    const token = createSubtitleExtension<{ readonly actor: string }>("ass.cue");
+    const document = createSubtitleDocument({
+      id: subtitleDocumentId("document"),
+      tracks: [
+        createSubtitleTrack({
+          id: subtitleTrackId("main"),
+          kind: "subtitles",
+          cues: [cue],
+        }),
+      ],
+    });
+    const updated = updateCueProperties(document, cue.id, {
+      extensions: setSubtitleExtension(cue.extensions, token, {
+        actor: "Narrator",
+      }),
+    });
+
+    expect(getSubtitleExtension(cue.extensions, token)).toBeUndefined();
+    expect(
+      getSubtitleExtension(updated.document.tracks[0]!.cues[0]!.extensions, token)?.actor,
+    ).toBe("Narrator");
   });
 });

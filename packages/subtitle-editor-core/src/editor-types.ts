@@ -70,6 +70,11 @@ export type SubtitleEditorCommand =
       readonly content: readonly CueContentNode[];
     }
   | {
+      readonly type: "update-cue-properties";
+      readonly cueId: SubtitleCueId;
+      readonly properties: Pick<SubtitleCue, "settings" | "styleIds" | "metadata" | "extensions">;
+    }
+  | {
       readonly type: "split-cue";
       readonly cueId: SubtitleCueId;
       readonly at: SubtitleTime;

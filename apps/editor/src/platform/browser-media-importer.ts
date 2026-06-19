@@ -48,15 +48,20 @@ const extractPeaks = (channels: readonly Float32Array[], length = 2_000): Float3
   return peaks;
 };
 
-const decodeAudioPeaks = async (data: ArrayBuffer): Promise<Float32Array | undefined> => {
+const decodeAudio = async (
+  data: ArrayBuffer,
+): Promise<{ readonly durationMs: number; readonly peaks: Float32Array } | undefined> => {
   const audioContext = new AudioContext();
   try {
     const buffer = await audioContext.decodeAudioData(data.slice(0));
-    return extractPeaks(
-      Array.from({ length: buffer.numberOfChannels }, (_, channel) =>
-        buffer.getChannelData(channel),
+    return {
+      durationMs: Math.round(buffer.duration * 1_000),
+      peaks: extractPeaks(
+        Array.from({ length: buffer.numberOfChannels }, (_, channel) =>
+          buffer.getChannelData(channel),
+        ),
       ),
-    );
+    };
   } catch {
     return undefined;
   } finally {
@@ -80,14 +85,13 @@ export const browserMediaImporter: SubtitleMediaImporter = {
     const url = input.url ?? ownedUrl;
     if (!url) throw new TypeError("Media URL could not be created");
 
-    let durationMs: number;
+    const decodedAudio = kind === "audio" ? await decodeAudio(input.data) : undefined;
+    let durationMs = decodedAudio?.durationMs ?? 0;
     try {
       durationMs = await loadDuration(url, kind);
-    } catch (error) {
-      if (ownedUrl) URL.revokeObjectURL(ownedUrl);
-      throw error;
+    } catch {
+      if (durationMs === 0 && kind === "video") durationMs = 10_000;
     }
-    const waveformPeaks = kind === "audio" ? await decodeAudioPeaks(input.data) : undefined;
 
     return {
       id: input.name,
@@ -95,7 +99,7 @@ export const browserMediaImporter: SubtitleMediaImporter = {
       kind,
       durationMs,
       url,
-      waveformPeaks,
+      waveformPeaks: decodedAudio?.peaks,
     };
   },
 };
