@@ -223,6 +223,19 @@
         "typescript": "^6.0.3",
       },
     },
+    "packages/subtitle-format-ass": {
+      "name": "@subtitle/format-ass",
+      "version": "0.0.0",
+      "dependencies": {
+        "@subtitle/core": "workspace:*",
+        "@subtitle/format-api": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/bun": "^1.3.14",
+        "tsdown": "^0.22.2",
+        "typescript": "^6.0.3",
+      },
+    },
     "packages/subtitle-format-srt": {
       "name": "@subtitle/format-srt",
       "version": "0.0.0",
@@ -259,6 +272,7 @@
         "@subtitle/core": "workspace:*",
         "@subtitle/editor-core": "workspace:*",
         "@subtitle/format-api": "workspace:*",
+        "@subtitle/format-ass": "workspace:*",
         "@subtitle/format-srt": "workspace:*",
         "@subtitle/format-webvtt": "workspace:*",
       },
@@ -906,6 +920,8 @@
     "@subtitle/editor-core": ["@subtitle/editor-core@workspace:packages/subtitle-editor-core"],
 
     "@subtitle/format-api": ["@subtitle/format-api@workspace:packages/subtitle-format-api"],
+
+    "@subtitle/format-ass": ["@subtitle/format-ass@workspace:packages/subtitle-format-ass"],
 
     "@subtitle/format-srt": ["@subtitle/format-srt@workspace:packages/subtitle-format-srt"],
 

@@ -29,6 +29,7 @@
     "@subtitle/core": "workspace:*",
     "@subtitle/editor-core": "workspace:*",
     "@subtitle/format-api": "workspace:*",
+    "@subtitle/format-ass": "workspace:*",
     "@subtitle/format-srt": "workspace:*",
     "@subtitle/format-webvtt": "workspace:*"
   },
