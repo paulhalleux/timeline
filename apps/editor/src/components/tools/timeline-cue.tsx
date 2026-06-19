@@ -2,14 +2,19 @@ import { useRef } from "react";
 import type { PointerEvent } from "react";
 import type { SubtitleCue } from "@subtitle/core";
 import { usePlatform } from "@ptl/platform-react";
-import { subtitleEditorPlugin } from "@ptl/subtitle-editor-core";
+import { subtitlePlugin } from "@subtitle/platform";
 import { useTimeline, ViewportItem } from "@ptl/timeline-react";
 import { cn } from "@ptl/ui";
+import {
+  millisecondsToSubtitleTime,
+  subtitleCueText,
+  subtitleTimeToMilliseconds,
+} from "@/platform/subtitle-time";
 
 type DragMode = "move" | "start" | "end";
 
 const formatDuration = (cue: SubtitleCue): string =>
-  `${((cue.endMs - cue.startMs) / 1_000).toFixed(1)}s`;
+  `${((subtitleTimeToMilliseconds(cue.timing.end) - subtitleTimeToMilliseconds(cue.timing.start)) / 1_000).toFixed(1)}s`;
 
 /** Selectable subtitle cue with move and edge-resize interactions. */
 export const TimelineCue = ({
@@ -20,7 +25,7 @@ export const TimelineCue = ({
   readonly selected: boolean;
 }) => {
   const platform = usePlatform();
-  const editor = platform.plugins.get(subtitleEditorPlugin);
+  const subtitle = platform.plugins.get(subtitlePlugin);
   const timeline = useTimeline();
   const drag = useRef<
     | {
@@ -39,10 +44,10 @@ export const TimelineCue = ({
     drag.current = {
       mode,
       pointerX: event.clientX,
-      startMs: cue.startMs,
-      endMs: cue.endMs,
+      startMs: subtitleTimeToMilliseconds(cue.timing.start),
+      endMs: subtitleTimeToMilliseconds(cue.timing.end),
     };
-    void platform.actions.execute(editor.actions.selectCue, { cueId: cue.id });
+    void platform.actions.execute(subtitle.actions.selectCue, { cueId: cue.id });
   };
 
   const moveDrag = (event: PointerEvent<HTMLElement>): void => {
@@ -52,25 +57,22 @@ export const TimelineCue = ({
     }
     const deltaMs = Math.round(timeline.pxToUnit(event.clientX - current.pointerX));
     const minimumDuration = 100;
-    const patch =
-      current.mode === "move"
-        ? {
-            startMs: Math.max(0, current.startMs + deltaMs),
-            endMs: Math.max(0, current.startMs + deltaMs) + (current.endMs - current.startMs),
-          }
-        : current.mode === "start"
-          ? {
-              startMs: Math.max(
-                0,
-                Math.min(current.startMs + deltaMs, current.endMs - minimumDuration),
-              ),
-            }
-          : {
-              endMs: Math.max(current.startMs + minimumDuration, current.endMs + deltaMs),
-            };
-    void platform.actions.execute(editor.actions.updateCue, {
+    let startMs = current.startMs;
+    let endMs = current.endMs;
+    if (current.mode === "move") {
+      startMs = Math.max(0, current.startMs + deltaMs);
+      endMs = startMs + (current.endMs - current.startMs);
+    } else if (current.mode === "start") {
+      startMs = Math.max(0, Math.min(current.startMs + deltaMs, current.endMs - minimumDuration));
+    } else {
+      endMs = Math.max(current.startMs + minimumDuration, current.endMs + deltaMs);
+    }
+    void platform.actions.execute(subtitle.actions.updateCueTiming, {
       cueId: cue.id,
-      patch,
+      timing: {
+        start: millisecondsToSubtitleTime(startMs),
+        end: millisecondsToSubtitleTime(endMs),
+      },
     });
   };
 
@@ -83,8 +85,8 @@ export const TimelineCue = ({
 
   return (
     <ViewportItem
-      start={cue.startMs}
-      end={cue.endMs}
+      start={subtitleTimeToMilliseconds(cue.timing.start)}
+      end={subtitleTimeToMilliseconds(cue.timing.end)}
       className={cn(
         "group top-2 h-14 min-w-6 overflow-hidden rounded border bg-muted text-[10px] shadow-sm",
         selected && "border-primary bg-primary/20 ring-1 ring-primary/30",
@@ -97,14 +99,14 @@ export const TimelineCue = ({
         onPointerMove={moveDrag}
         onPointerUp={endDrag}
       >
-        <span className="truncate font-medium">{cue.text || "Empty cue"}</span>
+        <span className="truncate font-medium">{subtitleCueText(cue) || "Empty cue"}</span>
         <span className="mt-auto font-mono text-[9px] text-muted-foreground">
           {formatDuration(cue)}
         </span>
       </button>
       <button
         type="button"
-        aria-label={`Resize start of ${cue.text}`}
+        aria-label={`Resize start of ${subtitleCueText(cue)}`}
         className="absolute inset-y-0 left-0 w-1.5 cursor-ew-resize bg-primary/0 transition-colors group-hover:bg-primary/50"
         onPointerDown={(event) => startDrag(event, "start")}
         onPointerMove={moveDrag}
@@ -112,7 +114,7 @@ export const TimelineCue = ({
       />
       <button
         type="button"
-        aria-label={`Resize end of ${cue.text}`}
+        aria-label={`Resize end of ${subtitleCueText(cue)}`}
         className="absolute inset-y-0 right-0 w-1.5 cursor-ew-resize bg-primary/0 transition-colors group-hover:bg-primary/50"
         onPointerDown={(event) => startDrag(event, "end")}
         onPointerMove={moveDrag}

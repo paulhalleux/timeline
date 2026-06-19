@@ -1,0 +1,374 @@
+import { createStore } from "@ptl/store";
+import {
+  and,
+  createAction,
+  createActionMenuItem,
+  createExtensionPoint,
+  createPlugin,
+  createShortcut,
+  createSubmenuMenuItem,
+} from "@ptl/platform-core";
+import { dockPlugin } from "@ptl/dock-core";
+import {
+  emptySubtitleExtensions,
+  microseconds,
+  subtitleCueId,
+  type CueContentNode,
+  type CueTiming,
+  type SubtitleCueId,
+  type SubtitleTime,
+} from "@subtitle/core";
+import {
+  createSubtitleEditor,
+  type ExportSubtitleInput,
+  type OpenSubtitleInput,
+} from "@subtitle/editor-core";
+import type { SubtitleExportResult, SubtitleImportResult } from "@subtitle/format-api";
+
+import type { MediaImportInput, SubtitleMedia, SubtitleMediaImporter } from "./media-types";
+import {
+  defaultSubtitleFormat,
+  snapTimingToFrames,
+  subtitleActiveFormatId,
+  subtitleCanRedo,
+  subtitleCanUndo,
+  subtitleDirty,
+  subtitleEditorScope,
+  subtitleExportMenu,
+  subtitleFileMenu,
+  subtitleFormats,
+  subtitleGeneralSettings,
+  subtitleHasDocument,
+  subtitleHasSelection,
+  subtitleSettingsPage,
+} from "./subtitle-definitions";
+
+/** Host-specific media importers available to subtitle workspaces. */
+export const subtitleMediaImporters = createExtensionPoint<SubtitleMediaImporter>({
+  id: "subtitle.mediaImporters",
+  key: (importer) => importer.id,
+  duplicates: "error",
+});
+
+/** Main platform bridge around one independent subtitle editor service. */
+export const subtitlePlugin = createPlugin({
+  id: "subtitle",
+  dependencies: [dockPlugin] as const,
+  setup({ actions, context, dependencies, extensions, keymap, menus, owner, settings }) {
+    const dock = dependencies.get(dockPlugin);
+    extensions.register(subtitleFormats);
+    extensions.register(subtitleMediaImporters);
+    extensions.register(subtitleFileMenu.items);
+    extensions.register(subtitleExportMenu.items);
+    menus.register(subtitleFileMenu);
+    menus.register(subtitleExportMenu);
+    menus.contribute(
+      createSubmenuMenuItem({
+        id: "subtitle.export.submenu",
+        menu: subtitleFileMenu,
+        submenu: subtitleExportMenu,
+        group: "export",
+      }),
+    );
+    settings.registerPage(subtitleSettingsPage);
+    settings.registerGroup(subtitleGeneralSettings);
+    settings.register(defaultSubtitleFormat);
+    settings.register(snapTimingToFrames);
+
+    let cueSequence = 0;
+    const editor = createSubtitleEditor({
+      formats: extensions.select(subtitleFormats),
+      ids: {
+        cueId: () => subtitleCueId(`cue-${++cueSequence}`),
+      },
+    });
+    owner.add(editor);
+    const media = owner.add(createStore<SubtitleMedia | undefined>(undefined));
+
+    context.bind({
+      key: subtitleHasDocument,
+      store: editor.documentState,
+      select: (state) => state.document !== undefined,
+    });
+    context.bind({
+      key: subtitleDirty,
+      store: editor.documentState,
+      select: (state) => state.dirty,
+    });
+    context.bind({
+      key: subtitleActiveFormatId,
+      store: editor.documentState,
+      select: (state) => state.source?.formatId,
+    });
+    context.bind({
+      key: subtitleHasSelection,
+      store: editor.uiState,
+      select: (state) => state.selectedCueIds.length > 0,
+    });
+    context.bind({
+      key: subtitleCanUndo,
+      store: editor.historyState,
+      select: (state) => state.canUndo,
+    });
+    context.bind({
+      key: subtitleCanRedo,
+      store: editor.historyState,
+      select: (state) => state.canRedo,
+    });
+
+    const openSubtitle = actions.register(
+      createAction<OpenSubtitleInput, SubtitleImportResult<unknown>>({
+        id: "subtitle.open",
+        title: "Open subtitle document",
+        category: "Subtitle",
+        handler: ({ input }) => editor.open(input),
+      }),
+    );
+    const closeSubtitle = actions.register(
+      createAction({
+        id: "subtitle.close",
+        title: "Close subtitle document",
+        category: "Subtitle",
+        enabled: subtitleHasDocument,
+        handler: () => editor.close(),
+      }),
+    );
+    const exportSubtitle = actions.register(
+      createAction<ExportSubtitleInput, SubtitleExportResult>({
+        id: "subtitle.export",
+        title: "Export subtitles",
+        category: "Subtitle",
+        enabled: subtitleHasDocument,
+        handler: ({ input }) => editor.export(input),
+      }),
+    );
+    const addCue = actions.register(
+      createAction<void>({
+        id: "subtitle.addCue",
+        title: "Add cue",
+        enabled: subtitleHasDocument,
+        handler: () => {
+          const document = editor.documentState.get().document!;
+          const trackId = editor.uiState.get().activeTrackId ?? document.tracks[0]?.id;
+          if (!trackId) throw new TypeError("No subtitle track is available");
+          const start = editor.uiState.get().playhead;
+          const id = subtitleCueId(`cue-${++cueSequence}`);
+          editor.execute({
+            type: "add-cue",
+            trackId,
+            cue: {
+              id,
+              timing: {
+                start,
+                end: microseconds(start + 2_000_000),
+              },
+              payload: {
+                type: "rich-text",
+                content: [{ type: "text", value: "" }],
+              },
+              settings: {},
+              styleIds: [],
+              metadata: {},
+              extensions: emptySubtitleExtensions(),
+            },
+          });
+          editor.setSelection([id], id);
+        },
+      }),
+    );
+    const deleteCues = actions.register(
+      createAction<void>({
+        id: "subtitle.deleteCues",
+        title: "Delete cues",
+        enabled: and(subtitleHasDocument, subtitleHasSelection),
+        handler: () => {
+          const cueIds = editor.uiState.get().selectedCueIds;
+          if (cueIds.length === 0) return;
+          editor.execute({ type: "delete-cues", cueIds });
+          editor.setSelection([]);
+        },
+      }),
+    );
+    const updateCueTiming = actions.register(
+      createAction<{ readonly cueId: SubtitleCueId; readonly timing: CueTiming }>({
+        id: "subtitle.updateCueTiming",
+        title: "Update cue timing",
+        enabled: subtitleHasDocument,
+        handler: ({ input }) =>
+          editor.execute({
+            type: "update-cue-timing",
+            cueId: input.cueId,
+            timing: input.timing,
+          }),
+      }),
+    );
+    const updateCueContent = actions.register(
+      createAction<{
+        readonly cueId: SubtitleCueId;
+        readonly content: readonly CueContentNode[];
+      }>({
+        id: "subtitle.updateCueContent",
+        title: "Update cue content",
+        enabled: subtitleHasDocument,
+        handler: ({ input }) =>
+          editor.execute({
+            type: "update-cue-content",
+            cueId: input.cueId,
+            content: input.content,
+          }),
+      }),
+    );
+    const selectCue = actions.register(
+      createAction<{ readonly cueId?: SubtitleCueId }>({
+        id: "subtitle.selectCue",
+        title: "Select cue",
+        handler: ({ input }) => editor.setSelection(input.cueId ? [input.cueId] : [], input.cueId),
+      }),
+    );
+    const setPlayhead = actions.register(
+      createAction<{ readonly position: SubtitleTime }>({
+        id: "subtitle.setPlayhead",
+        title: "Set playhead",
+        handler: ({ input }) => editor.setPlayhead(input.position),
+      }),
+    );
+    const togglePlayback = actions.register(
+      createAction({
+        id: "subtitle.togglePlayback",
+        title: "Play or pause",
+        category: "Playback",
+        handler: () => editor.setPlaying(!editor.uiState.get().playing),
+      }),
+    );
+    const undo = actions.register(
+      createAction({
+        id: "subtitle.undo",
+        title: "Undo subtitle edit",
+        enabled: subtitleCanUndo,
+        handler: () => editor.undo(),
+      }),
+    );
+    const redo = actions.register(
+      createAction({
+        id: "subtitle.redo",
+        title: "Redo subtitle edit",
+        enabled: subtitleCanRedo,
+        handler: () => editor.redo(),
+      }),
+    );
+    const importMedia = actions.register(
+      createAction<MediaImportInput>({
+        id: "subtitle.importMedia",
+        title: "Import audio or video",
+        handler: async ({ input }) => {
+          const importer = extensions
+            .select(subtitleMediaImporters)
+            .get()
+            .find((candidate) =>
+              candidate.accepts.some(
+                (accepted) => input.type === accepted || input.type.startsWith(`${accepted}/`),
+              ),
+            );
+          if (!importer) {
+            throw new TypeError(`No media importer accepts "${input.type}"`);
+          }
+          media.set(await importer.import(input));
+        },
+      }),
+    );
+
+    menus.contribute(
+      createActionMenuItem({
+        id: "subtitle.close.item",
+        menu: subtitleFileMenu,
+        action: closeSubtitle,
+        group: "close",
+      }),
+    );
+    extensions.derive({
+      id: "subtitle.export-format-items",
+      source: subtitleFormats,
+      target: subtitleExportMenu.items,
+      key: (item) => item.id,
+      derive: (formats) =>
+        formats.map((format) =>
+          createActionMenuItem({
+            id: `subtitle.export.${format.id}`,
+            menu: subtitleExportMenu,
+            title: `${format.name} (.${format.extensions[0] ?? format.id})`,
+            action: exportSubtitle,
+            input: { format, acknowledgeLosses: false },
+          }),
+        ),
+    });
+
+    const shortcuts = {
+      togglePlayback: createShortcut({
+        id: "subtitle.togglePlayback.shortcut",
+        action: togglePlayback,
+        hotkey: "Space",
+        scope: subtitleEditorScope,
+        preventDefault: true,
+      }),
+      addCue: createShortcut({
+        id: "subtitle.addCue.shortcut",
+        action: addCue,
+        hotkey: "Mod+Enter",
+        scope: subtitleEditorScope,
+        preventDefault: true,
+      }),
+      deleteCues: createShortcut({
+        id: "subtitle.deleteCues.shortcut",
+        action: deleteCues,
+        hotkey: "Backspace",
+        scope: subtitleEditorScope,
+        preventDefault: true,
+      }),
+      undo: createShortcut({
+        id: "subtitle.undo.shortcut",
+        action: undo,
+        hotkey: "Mod+Z",
+        scope: subtitleEditorScope,
+        preventDefault: true,
+      }),
+      redo: createShortcut({
+        id: "subtitle.redo.shortcut",
+        action: redo,
+        hotkey: "Mod+Shift+Z",
+        scope: subtitleEditorScope,
+        preventDefault: true,
+      }),
+    };
+    keymap.register(shortcuts.togglePlayback);
+    keymap.register(shortcuts.addCue);
+    keymap.register(shortcuts.deleteCues);
+    keymap.register(shortcuts.undo);
+    keymap.register(shortcuts.redo);
+
+    return {
+      expose: {
+        editor,
+        dock,
+        formats: subtitleFormats,
+        media: media.readonly(),
+        mediaImporters: subtitleMediaImporters,
+        actions: {
+          openSubtitle,
+          closeSubtitle,
+          exportSubtitle,
+          addCue,
+          deleteCues,
+          updateCueTiming,
+          updateCueContent,
+          selectCue,
+          setPlayhead,
+          togglePlayback,
+          undo,
+          redo,
+          importMedia,
+        },
+        shortcuts,
+      },
+    };
+  },
+});

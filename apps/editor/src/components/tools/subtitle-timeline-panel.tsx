@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from "react";
 import { useStore } from "@ptl/store/react";
 import { usePlatform } from "@ptl/platform-react";
-import { subtitleEditorPlugin } from "@ptl/subtitle-editor-core";
+import { subtitlePlugin } from "@subtitle/platform";
 import {
   PlayheadModule,
   RulerModule,
@@ -9,17 +9,11 @@ import {
   ViewportDragModule,
   WaveformModule,
 } from "@ptl/timeline-core";
-import {
-  Playhead,
-  Ruler,
-  Timeline,
-  TimelineProvider,
-  Track,
-  ViewportItem,
-  Waveform,
-} from "@ptl/timeline-react";
+import { Playhead, Ruler, Timeline, TimelineProvider, Track, Waveform } from "@ptl/timeline-react";
 
 import { TimelineControls } from "./timeline-controls";
+import { TimelineCue } from "./timeline-cue";
+import { millisecondsToSubtitleTime, subtitleTimeToMilliseconds } from "@/platform/subtitle-time";
 
 const formatTime = (milliseconds: number): string =>
   `${Math.floor(Math.max(0, milliseconds) / 60_000)}:${String(
@@ -29,10 +23,20 @@ const formatTime = (milliseconds: number): string =>
 /** Timeline-package integration with waveform and selectable subtitle tracks. */
 export const SubtitleTimelinePanel = () => {
   const platform = usePlatform();
-  const editor = platform.plugins.get(subtitleEditorPlugin);
-  const state = useStore(editor.state);
-  const cues = state.document?.cues ?? [];
-  const duration = Math.max(state.media?.durationMs ?? 0, cues[cues.length - 1]?.endMs ?? 10_000);
+  const subtitle = platform.plugins.get(subtitlePlugin);
+  const documentState = useStore(subtitle.editor.documentState);
+  const uiState = useStore(subtitle.editor.uiState);
+  const media = useStore(subtitle.media);
+  const track =
+    documentState.document?.tracks.find((candidate) => candidate.id === uiState.activeTrackId) ??
+    documentState.document?.tracks[0];
+  const cues = track?.cues ?? [];
+  const duration = Math.max(
+    media?.durationMs ?? 0,
+    subtitleTimeToMilliseconds(
+      cues[cues.length - 1]?.timing.end ?? millisecondsToSubtitleTime(10_000),
+    ),
+  );
   const timeline = useMemo(
     () =>
       new TimelineCore({
@@ -52,8 +56,32 @@ export const SubtitleTimelinePanel = () => {
 
   useEffect(() => {
     const waveform = WaveformModule.for(timeline);
-    waveform.setPeaks(state.media?.waveformPeaks ?? new Float32Array(1_000), duration);
-  }, [duration, state.media?.waveformPeaks, timeline]);
+    waveform.setPeaks(media?.waveformPeaks ?? new Float32Array(), duration);
+  }, [duration, media?.waveformPeaks, timeline]);
+
+  useEffect(() => {
+    const playhead = PlayheadModule.for(timeline);
+    if (uiState.playing) playhead.play(1);
+    else playhead.pause();
+  }, [uiState.playing, timeline]);
+
+  useEffect(() => {
+    const playhead = PlayheadModule.for(timeline);
+    const subscription = playhead.getStore().subscribeNotify(() => {
+      void platform.actions.execute(subtitle.actions.setPlayhead, {
+        position: millisecondsToSubtitleTime(playhead.getPosition()),
+      });
+    });
+    return () => subscription.dispose();
+  }, [platform.actions, subtitle.actions.setPlayhead, timeline]);
+
+  useEffect(() => {
+    const playhead = PlayheadModule.for(timeline);
+    const position = subtitleTimeToMilliseconds(uiState.playhead);
+    if (Math.round(playhead.getPosition()) !== Math.round(position)) {
+      playhead.setPosition(position);
+    }
+  }, [timeline, uiState.playhead]);
 
   return (
     <TimelineProvider timeline={timeline}>
@@ -88,28 +116,11 @@ export const SubtitleTimelinePanel = () => {
                 </Track.Header>
                 <Track.Content>
                   {cues.map((cue) => (
-                    <ViewportItem
+                    <TimelineCue
                       key={cue.id}
-                      start={cue.startMs}
-                      end={cue.endMs}
-                      className={
-                        cue.id === state.selectedCueId
-                          ? "top-2 h-14 overflow-hidden rounded border border-primary bg-primary/20 text-[10px]"
-                          : "top-2 h-14 overflow-hidden rounded border bg-muted text-[10px]"
-                      }
-                    >
-                      <button
-                        type="button"
-                        className="h-full w-full overflow-hidden px-2 py-1 text-left"
-                        onClick={() => {
-                          void platform.actions.execute(editor.actions.selectCue, {
-                            cueId: cue.id,
-                          });
-                        }}
-                      >
-                        {cue.text}
-                      </button>
-                    </ViewportItem>
+                      cue={cue}
+                      selected={uiState.selectedCueIds.includes(cue.id)}
+                    />
                   ))}
                 </Track.Content>
               </Track.Root>

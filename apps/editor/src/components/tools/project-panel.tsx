@@ -3,13 +3,13 @@ import { useStore } from "@ptl/store/react";
 import { usePlatform } from "@ptl/platform-react";
 import { Button } from "@ptl/ui";
 import { FileText, Film, Music } from "lucide-react";
-import { subtitleEditorPlugin } from "@ptl/subtitle-editor-core";
+import { subtitlePlugin } from "@subtitle/platform";
 
 /** File import controls backed by subtitle-editor platform actions. */
 export const ProjectPanel = () => {
   const platform = usePlatform();
-  const editor = platform.plugins.get(subtitleEditorPlugin);
-  const state = useStore(editor.state);
+  const subtitle = platform.plugins.get(subtitlePlugin);
+  const documentState = useStore(subtitle.editor.documentState);
   const subtitleInput = useRef<HTMLInputElement>(null);
   const mediaInput = useRef<HTMLInputElement>(null);
   const [importMessage, setImportMessage] = useState<string>();
@@ -20,17 +20,22 @@ export const ProjectPanel = () => {
       return;
     }
     try {
-      await platform.actions.execute(editor.actions.importSubtitles, {
-        name: file.name,
-        content: await file.text(),
+      const imported = await platform.actions.execute(subtitle.actions.openSubtitle, {
+        fileName: file.name,
+        mimeType: file.type || undefined,
+        bytes: new Uint8Array(await file.arrayBuffer()),
       });
-      setImportMessage(`Imported ${file.name}`);
+      const cueCount = imported.document.tracks.reduce(
+        (count, track) => count + track.cues.length,
+        0,
+      );
+      setImportMessage(`Imported ${file.name} · ${cueCount} cues`);
     } catch (error) {
       setImportMessage(error instanceof Error ? error.message : "Subtitle import failed.");
     }
   };
   const importMedia = async (file: File): Promise<void> => {
-    await platform.actions.execute(editor.actions.importMedia, {
+    await platform.actions.execute(subtitle.actions.importMedia, {
       name: file.name,
       type: file.type,
       data: await file.arrayBuffer(),
@@ -65,9 +70,17 @@ export const ProjectPanel = () => {
           {importMessage}
         </output>
       ) : null}
-      {state.document ? (
+      {documentState.document ? (
         <p className="truncate px-1 text-[10px] text-muted-foreground">
-          Document: {state.document.title} · {state.document.cues.length} cues
+          Document:{" "}
+          {documentState.document.metadata.title ??
+            fileNameFromSource(documentState.source?.fileName)}
+          {" · "}
+          {documentState.document.tracks.reduce(
+            (count, track) => count + track.cues.length,
+            0,
+          )}{" "}
+          cues
         </p>
       ) : null}
       <input
@@ -75,6 +88,7 @@ export const ProjectPanel = () => {
         aria-label="Subtitle document file"
         className="hidden"
         type="file"
+        accept=".srt,.vtt,.ass,.ssa,text/srt,text/vtt,application/x-subrip"
         onChange={(event) => {
           const file = event.currentTarget.files?.[0];
           if (file) void importSubtitle(file);
@@ -95,3 +109,5 @@ export const ProjectPanel = () => {
     </div>
   );
 };
+
+const fileNameFromSource = (fileName: string | undefined): string => fileName ?? "Untitled";

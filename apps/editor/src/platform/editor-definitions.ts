@@ -1,7 +1,5 @@
 import { createTool, createWorkspace } from "@ptl/dock-core";
 
-import { addCueAction, togglePlaybackAction } from "./editor-shortcuts";
-
 /** Project browser shown in the upper-left Dock placement. */
 export const projectTool = createTool({
   id: "editor.project",
@@ -34,21 +32,6 @@ export const problemsTool = createTool({
   title: "Problems",
   defaultPlacement: "right-bottom",
   constraints: { minWidth: 240, preferredWidth: 320, maxWidth: 520 },
-});
-
-/** Timeline editing surface shown below the central workspace. */
-export const timelineTool = createTool({
-  id: "editor.timeline",
-  title: "Timeline",
-  defaultPlacement: "bottom-left",
-  defaultPanelVisible: true,
-  allowedPlacements: ["left-bottom", "right-bottom", "bottom-left", "bottom-right"],
-  headerActions: [togglePlaybackAction, addCueAction],
-  constraints: {
-    minHeight: 160,
-    preferredHeight: 240,
-    maxHeight: 520,
-  },
 });
 
 /** Audio and playback meters shown beside the timeline. */

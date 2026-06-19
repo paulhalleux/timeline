@@ -1,4 +1,6 @@
 import { Button } from "@ptl/ui";
+import { usePlatform } from "@ptl/platform-react";
+import { subtitlePlugin } from "@subtitle/platform";
 import { ChevronLeft, ChevronRight, Maximize2, Pause, Play, ZoomIn, ZoomOut } from "lucide-react";
 import { usePlayhead, useTimeline, useTimelineStore } from "@ptl/timeline-react";
 
@@ -13,9 +15,11 @@ const formatTime = (milliseconds: number): string => {
 /** Compact zoom, pan, fit, and playback controls for the subtitle timeline. */
 export const TimelineControls = () => {
   const timeline = useTimeline();
+  const platform = usePlatform();
+  const subtitle = platform.plugins.get(subtitlePlugin);
   const zoom = useTimelineStore((current) => current.getZoomLevel());
   const visibleRange = useTimelineStore((current) => current.getVisibleRange());
-  const [{ playing, position }, playhead] = usePlayhead();
+  const [{ playing, position }] = usePlayhead();
   const zoomAroundCenter = (nextZoom: number): void => {
     const center = timeline.getViewport().select((state) => state.widthPx) / 2;
     timeline.setZoom(Math.max(0, Math.min(1, nextZoom)), center);
@@ -86,8 +90,7 @@ export const TimelineControls = () => {
         size="icon-xs"
         aria-label={playing ? "Pause timeline" : "Play timeline"}
         onClick={() => {
-          if (playing) playhead.pause();
-          else playhead.play(1);
+          void platform.actions.execute(subtitle.actions.togglePlayback);
         }}
       >
         {playing ? <Pause /> : <Play />}

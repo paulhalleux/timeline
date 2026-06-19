@@ -12,11 +12,13 @@ import {
 } from "lucide-react";
 
 import { editorPlugin } from "./editor-plugin";
-import { EmptyToolPanel } from "@/components/tools/empty-tool-panel";
+import { HistoryPanel } from "@/components/tools/history-panel";
 import { InspectorPanel } from "@/components/tools/inspector-panel";
+import { MediaPanel } from "@/components/tools/media-panel";
+import { ProblemsPanel } from "@/components/tools/problems-panel";
 import { ProjectPanel } from "@/components/tools/project-panel";
 import { SubtitleTimelinePanel } from "@/components/tools/subtitle-timeline-panel";
-import { EmptyEditorWorkspace } from "@/components/workspaces/empty-editor-workspace";
+import { SubtitleEditorWorkspace } from "@/components/workspaces/subtitle-editor-workspace";
 
 /** Connects editor definitions to React renderer contributions. */
 export const editorReactPlugin = createPlugin({
@@ -33,7 +35,7 @@ export const editorReactPlugin = createPlugin({
       },
       {
         tool: editor.tools.history,
-        component: EmptyToolPanel,
+        component: HistoryPanel,
         icon: History,
       },
       {
@@ -43,7 +45,7 @@ export const editorReactPlugin = createPlugin({
       },
       {
         tool: editor.tools.problems,
-        component: EmptyToolPanel,
+        component: ProblemsPanel,
         icon: CircleAlert,
       },
       {
@@ -57,7 +59,7 @@ export const editorReactPlugin = createPlugin({
       },
       {
         tool: editor.tools.meters,
-        component: EmptyToolPanel,
+        component: MediaPanel,
         icon: AudioLines,
       },
     ] as const;
@@ -66,7 +68,7 @@ export const editorReactPlugin = createPlugin({
     }
     extensions.contribute(dockReact.workspaceRenderers, {
       workspace: editor.workspace,
-      component: EmptyEditorWorkspace,
+      component: SubtitleEditorWorkspace,
     });
     return { expose: {} };
   },

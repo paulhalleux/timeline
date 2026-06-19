@@ -1,6 +1,6 @@
 import { createPlugin } from "@ptl/platform-core";
-import { dockPlugin } from "@ptl/dock-core";
-import { subtitleEditorPlugin } from "@ptl/subtitle-editor-core";
+import { createTool, dockPlugin } from "@ptl/dock-core";
+import { subtitlePlugin } from "@subtitle/platform";
 
 import {
   editorWorkspace,
@@ -9,26 +9,30 @@ import {
   metersTool,
   problemsTool,
   projectTool,
-  timelineTool,
 } from "./editor-definitions";
-import {
-  addCueAction,
-  editorActions,
-  editorShortcuts,
-  togglePlaybackAction,
-} from "./editor-shortcuts";
 import { browserMediaImporter } from "./browser-media-importer";
 
 /** Contributes the first editor workspace and Dock tools. */
 export const editorPlugin = createPlugin({
   id: "editor.features",
-  dependencies: [dockPlugin, subtitleEditorPlugin] as const,
-  setup({ actions, dependencies, extensions, keymap }) {
+  dependencies: [dockPlugin, subtitlePlugin] as const,
+  setup({ dependencies, extensions }) {
     const dock = dependencies.get(dockPlugin);
-    const subtitleEditor = dependencies.get(subtitleEditorPlugin);
-    extensions.contribute(subtitleEditor.mediaImporters, browserMediaImporter);
-    for (const action of editorActions) actions.register(action);
-    for (const shortcut of editorShortcuts) keymap.register(shortcut);
+    const subtitle = dependencies.get(subtitlePlugin);
+    const timelineTool = createTool({
+      id: "editor.timeline",
+      title: "Timeline",
+      defaultPlacement: "bottom-left",
+      defaultPanelVisible: true,
+      allowedPlacements: ["left-bottom", "right-bottom", "bottom-left", "bottom-right"],
+      headerActions: [subtitle.actions.togglePlayback, subtitle.actions.addCue],
+      constraints: {
+        minHeight: 160,
+        preferredHeight: 240,
+        maxHeight: 520,
+      },
+    });
+    extensions.contribute(subtitle.mediaImporters, browserMediaImporter);
     for (const tool of [
       projectTool,
       historyTool,
@@ -51,12 +55,12 @@ export const editorPlugin = createPlugin({
           meters: metersTool,
         },
         workspace: editorWorkspace,
-        shortcuts: editorShortcuts,
+        shortcuts: Object.values(subtitle.shortcuts),
         actions: {
-          togglePlayback: togglePlaybackAction,
-          addCue: addCueAction,
+          togglePlayback: subtitle.actions.togglePlayback,
+          addCue: subtitle.actions.addCue,
         },
-        subtitleEditor,
+        subtitle,
       },
     };
   },
