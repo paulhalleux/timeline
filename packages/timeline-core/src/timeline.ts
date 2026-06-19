@@ -82,6 +82,7 @@ export interface TimelineApi extends CoreApi<TimelineState> {
   getVisibleRange(): number;
   getChunkRange(): number;
   setVisibleRange(visibleRange: number): void;
+  fitRange(start: number, end: number, paddingRatio?: number): void;
 }
 
 export class Timeline extends Core<TimelineState> implements TimelineApi {
@@ -348,6 +349,31 @@ export class Timeline extends Core<TimelineState> implements TimelineApi {
       Math.min(this.getViewport().getMaxVisibleRange(), visibleRange),
     );
     this.viewport.setVisibleRange(clampedVisibleRange);
+  }
+
+  /**
+   * Fits a timeline range inside the viewport with optional proportional padding.
+   *
+   * @param start The first unit that should be visible.
+   * @param end The last unit that should be visible.
+   * @param paddingRatio Extra range added on both sides as a ratio of the range.
+   */
+  fitRange(start: number, end: number, paddingRatio = 0.04): void {
+    const normalizedStart = Math.max(0, Math.min(start, end));
+    const normalizedEnd = Math.max(normalizedStart, Math.max(start, end));
+    const contentRange = Math.max(
+      this.viewport.getMinVisibleRange(),
+      normalizedEnd - normalizedStart,
+    );
+    const padding = contentRange * Math.max(0, paddingRatio);
+    const visibleStart = Math.max(0, normalizedStart - padding);
+    const visibleRange = contentRange + padding * 2;
+
+    if (visibleRange > this.viewport.getMaxVisibleRange()) {
+      this.viewport.setMaxVisibleRange(visibleRange);
+    }
+    this.setVisibleRange(visibleRange);
+    this.setCurrentPosition(visibleStart);
   }
 
   /**

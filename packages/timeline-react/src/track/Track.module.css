@@ -7,10 +7,12 @@
 }
 
 .header {
+  box-sizing: border-box;
   position: relative;
   height: 100%;
   flex-shrink: 0;
   z-index: 20;
+  overflow: hidden;
 }
 
 .content {

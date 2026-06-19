@@ -32,8 +32,10 @@ const WaveformHeader = ({ children, style, ...rest }: WaveformHeaderProps) => {
   return (
     <div
       style={{
+        boxSizing: "border-box",
         height: "100%",
         flexShrink: 0,
+        overflow: "hidden",
         zIndex: 2,
         width,
         ...style,

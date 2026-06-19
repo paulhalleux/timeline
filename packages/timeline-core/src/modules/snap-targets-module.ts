@@ -26,6 +26,12 @@ export type SnapTargetsApi = {
   hasTarget(id: string): boolean;
   getTarget(id: string): SnapTarget | null;
   getClosestTarget(time: number, type?: string): SnapTarget | null;
+  getClosestTargetWithin(
+    time: number,
+    maxDistance: number,
+    type?: string,
+    excludedIds?: readonly string[],
+  ): SnapTarget | null;
 };
 
 export class SnapTargetsModule implements TimelineModule<SnapTargetsApi> {
@@ -221,5 +227,34 @@ export class SnapTargetsModule implements TimelineModule<SnapTargetsApi> {
 
       return closestTarget;
     });
+  }
+
+  /**
+   * Gets the closest snap target when it is within a maximum timeline distance.
+   *
+   * @param time The timeline position to compare.
+   * @param maxDistance The greatest accepted distance from the position.
+   * @param type Optional target type filter.
+   * @param excludedIds Optional target identifiers to ignore.
+   * @returns The closest accepted target, or null when none is close enough.
+   */
+  getClosestTargetWithin(
+    time: number,
+    maxDistance: number,
+    type?: string,
+    excludedIds: readonly string[] = [],
+  ): SnapTarget | null {
+    const excluded = new Set(excludedIds);
+    let closest: SnapTarget | null = null;
+    let closestDistance = Math.max(0, maxDistance);
+    for (const target of type ? this.getTargetsByType(type) : this.getTargets()) {
+      if (excluded.has(target.id)) continue;
+      const distance = Math.abs(target.time - time);
+      if (distance <= closestDistance) {
+        closest = target;
+        closestDistance = distance;
+      }
+    }
+    return closest;
   }
 }

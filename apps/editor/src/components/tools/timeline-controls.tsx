@@ -1,7 +1,7 @@
 import { Button } from "@ptl/ui";
 import { usePlatform } from "@ptl/platform-react";
 import { subtitlePlugin } from "@subtitle/platform";
-import { Maximize2, Pause, Play, ZoomIn, ZoomOut } from "lucide-react";
+import { Magnet, Maximize2, Pause, Play, ZoomIn, ZoomOut } from "lucide-react";
 import { usePlayhead, useTimeline, useTimelineStore } from "@ptl/timeline-react";
 
 const formatTime = (milliseconds: number): string => {
@@ -13,7 +13,15 @@ const formatTime = (milliseconds: number): string => {
 };
 
 /** NLE-style transport and anchored zoom controls for the subtitle timeline. */
-export const TimelineControls = () => {
+export const TimelineControls = ({
+  duration,
+  snappingEnabled,
+  onSnappingEnabledChange,
+}: {
+  readonly duration: number;
+  readonly snappingEnabled: boolean;
+  readonly onSnappingEnabledChange: (enabled: boolean) => void;
+}) => {
   const timeline = useTimeline();
   const platform = usePlatform();
   const subtitle = platform.plugins.get(subtitlePlugin);
@@ -31,7 +39,7 @@ export const TimelineControls = () => {
   };
 
   return (
-    <div className="flex h-9 shrink-0 items-center gap-1 border-t border-zinc-700/80 bg-[#181b21] px-2 text-zinc-300">
+    <div className="flex h-9 shrink-0 items-center gap-1 border-t bg-muted/20 px-2">
       <Button
         variant="ghost"
         size="icon-xs"
@@ -42,23 +50,28 @@ export const TimelineControls = () => {
       >
         {playing ? <Pause /> : <Play />}
       </Button>
-      <span className="w-24 font-mono text-[10px] tabular-nums text-zinc-300">
-        {formatTime(position)}
-      </span>
-      <div className="mx-1 h-4 w-px bg-zinc-700" />
+      <span className="w-24 font-mono text-[10px] tabular-nums">{formatTime(position)}</span>
+      <div className="mx-1 h-4 w-px bg-border" />
       <Button
         variant="ghost"
         size="icon-xs"
         aria-label="Fit timeline"
-        onClick={() => {
-          timeline.setCurrentPosition(0);
-          timeline.setZoom(0);
-        }}
+        onClick={() => timeline.fitRange(0, duration)}
       >
         <Maximize2 />
       </Button>
-      <span className="text-[9px] text-zinc-500">Fit</span>
-      <div className="ml-auto h-4 w-px bg-zinc-700" />
+      <span className="text-[9px] text-muted-foreground">Fit</span>
+      <Button
+        variant={snappingEnabled ? "secondary" : "ghost"}
+        size="icon-xs"
+        aria-label="Toggle timeline snapping"
+        aria-pressed={snappingEnabled}
+        onClick={() => onSnappingEnabledChange(!snappingEnabled)}
+      >
+        <Magnet />
+      </Button>
+      <span className="hidden text-[9px] text-muted-foreground sm:inline">Snap</span>
+      <div className="ml-auto h-4 w-px bg-border" />
       <Button
         variant="ghost"
         size="icon-xs"
@@ -74,7 +87,7 @@ export const TimelineControls = () => {
         step={0.01}
         value={zoom}
         aria-label="Timeline zoom"
-        className="h-1 w-28 cursor-ew-resize accent-violet-400"
+        className="h-1 w-28 cursor-ew-resize accent-primary"
         onChange={(event) => zoomAtPlayhead(Number(event.currentTarget.value))}
       />
       <Button
@@ -85,7 +98,7 @@ export const TimelineControls = () => {
       >
         <ZoomIn />
       </Button>
-      <span className="w-9 text-right font-mono text-[9px] text-zinc-500">
+      <span className="w-9 text-right font-mono text-[9px] text-muted-foreground">
         {Math.round(zoom * 100)}%
       </span>
     </div>

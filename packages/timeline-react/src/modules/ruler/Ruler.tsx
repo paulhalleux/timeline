@@ -31,8 +31,10 @@ const RulerHeader = ({ children, style, ...rest }: RulerHeaderProps) => {
   return (
     <div
       style={{
+        boxSizing: "border-box",
         height: "100%",
         flexShrink: 0,
+        overflow: "hidden",
         zIndex: 2,
         width,
         ...style,

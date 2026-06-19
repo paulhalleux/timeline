@@ -3,6 +3,7 @@ import type { PointerEvent } from "react";
 import type { SubtitleCue } from "@subtitle/core";
 import { usePlatform } from "@ptl/platform-react";
 import { subtitlePlugin } from "@subtitle/platform";
+import { SnapTargetsModule } from "@ptl/timeline-core";
 import { useTimeline, ViewportItem } from "@ptl/timeline-react";
 import { cn } from "@ptl/ui";
 import {
@@ -12,6 +13,7 @@ import {
 } from "@/platform/subtitle-time";
 
 type DragMode = "move" | "start" | "end";
+const SNAP_DISTANCE_PX = 8;
 
 const formatDuration = (cue: SubtitleCue): string =>
   `${((subtitleTimeToMilliseconds(cue.timing.end) - subtitleTimeToMilliseconds(cue.timing.start)) / 1_000).toFixed(1)}s`;
@@ -27,9 +29,13 @@ const formatStart = (cue: SubtitleCue): string => {
 export const TimelineCue = ({
   cue,
   selected,
+  snappingEnabled,
+  onSnapChange,
 }: {
   readonly cue: SubtitleCue;
   readonly selected: boolean;
+  readonly snappingEnabled: boolean;
+  readonly onSnapChange: (position: number | undefined) => void;
 }) => {
   const platform = usePlatform();
   const subtitle = platform.plugins.get(subtitlePlugin);
@@ -48,6 +54,7 @@ export const TimelineCue = ({
     event.preventDefault();
     event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
+    onSnapChange(undefined);
     drag.current = {
       mode,
       pointerX: event.clientX,
@@ -63,17 +70,77 @@ export const TimelineCue = ({
       return;
     }
     const deltaMs = Math.round(timeline.pxToUnit(event.clientX - current.pointerX));
+    const snapDistance = Math.abs(timeline.pxToUnit(SNAP_DISTANCE_PX));
+    const snapTargets = SnapTargetsModule.for(timeline);
+    const ownTargetIds = [`${cue.id}.start`, `${cue.id}.end`];
     const minimumDuration = 100;
     let startMs = current.startMs;
     let endMs = current.endMs;
+    let snappedPosition: number | undefined;
     if (current.mode === "move") {
       startMs = Math.max(0, current.startMs + deltaMs);
       endMs = startMs + (current.endMs - current.startMs);
+      if (snappingEnabled && !event.altKey) {
+        const startTarget = snapTargets.getClosestTargetWithin(
+          startMs,
+          snapDistance,
+          undefined,
+          ownTargetIds,
+        );
+        const endTarget = snapTargets.getClosestTargetWithin(
+          endMs,
+          snapDistance,
+          undefined,
+          ownTargetIds,
+        );
+        const startDelta = startTarget ? startTarget.time - startMs : undefined;
+        const endDelta = endTarget ? endTarget.time - endMs : undefined;
+        const snapDelta =
+          startDelta === undefined
+            ? endDelta
+            : endDelta === undefined || Math.abs(startDelta) <= Math.abs(endDelta)
+              ? startDelta
+              : endDelta;
+        if (snapDelta !== undefined) {
+          startMs = Math.max(0, startMs + snapDelta);
+          endMs = startMs + (current.endMs - current.startMs);
+          snappedPosition =
+            startDelta !== undefined &&
+            (endDelta === undefined || Math.abs(startDelta) <= Math.abs(endDelta))
+              ? startMs
+              : endMs;
+        }
+      }
     } else if (current.mode === "start") {
       startMs = Math.max(0, Math.min(current.startMs + deltaMs, current.endMs - minimumDuration));
+      if (snappingEnabled && !event.altKey) {
+        const target = snapTargets.getClosestTargetWithin(
+          startMs,
+          snapDistance,
+          undefined,
+          ownTargetIds,
+        );
+        if (target) {
+          startMs = Math.min(target.time, current.endMs - minimumDuration);
+          snappedPosition = startMs;
+        }
+      }
     } else {
       endMs = Math.max(current.startMs + minimumDuration, current.endMs + deltaMs);
+      if (snappingEnabled && !event.altKey) {
+        const target = snapTargets.getClosestTargetWithin(
+          endMs,
+          snapDistance,
+          undefined,
+          ownTargetIds,
+        );
+        if (target) {
+          endMs = Math.max(target.time, current.startMs + minimumDuration);
+          snappedPosition = endMs;
+        }
+      }
     }
+    onSnapChange(snappedPosition);
     void platform.actions.execute(subtitle.actions.updateCueTiming, {
       cueId: cue.id,
       timing: {
@@ -88,6 +155,7 @@ export const TimelineCue = ({
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
     drag.current = undefined;
+    onSnapChange(undefined);
   };
 
   return (
@@ -95,8 +163,8 @@ export const TimelineCue = ({
       start={subtitleTimeToMilliseconds(cue.timing.start)}
       end={subtitleTimeToMilliseconds(cue.timing.end)}
       className={cn(
-        "group top-1.5 h-[46px] min-w-6 overflow-hidden rounded-[3px] border border-violet-400/45 bg-violet-500/20 text-[9px] shadow-sm",
-        selected && "border-violet-300 bg-violet-500/35 ring-1 ring-violet-300/70",
+        "group top-1 h-11 min-w-6 overflow-hidden rounded-sm border border-primary/40 bg-primary/15 text-[9px] shadow-sm",
+        selected && "border-primary bg-primary/25 ring-1 ring-primary/50",
       )}
     >
       <button
@@ -105,11 +173,12 @@ export const TimelineCue = ({
         onPointerDown={(event) => startDrag(event, "move")}
         onPointerMove={moveDrag}
         onPointerUp={endDrag}
+        onPointerCancel={endDrag}
       >
-        <span className="block w-full truncate text-[10px] font-medium leading-4 text-violet-50">
+        <span className="block w-full truncate text-[10px] font-medium leading-4 text-foreground">
           {subtitleCueText(cue) || "Empty cue"}
         </span>
-        <span className="flex w-full justify-between font-mono text-[8px] text-violet-200/65">
+        <span className="flex w-full justify-between font-mono text-[8px] text-muted-foreground">
           <span>{formatStart(cue)}</span>
           <span>{formatDuration(cue)}</span>
         </span>
@@ -117,18 +186,20 @@ export const TimelineCue = ({
       <button
         type="button"
         aria-label={`Resize start of ${subtitleCueText(cue)}`}
-        className="absolute inset-y-0 left-0 w-1.5 cursor-ew-resize border-l-2 border-transparent bg-violet-200/0 transition-colors hover:border-violet-100 hover:bg-violet-200/25 group-hover:bg-violet-200/10"
+        className="absolute inset-y-0 left-0 w-1.5 cursor-ew-resize border-l-2 border-transparent transition-colors hover:border-primary group-hover:bg-primary/10"
         onPointerDown={(event) => startDrag(event, "start")}
         onPointerMove={moveDrag}
         onPointerUp={endDrag}
+        onPointerCancel={endDrag}
       />
       <button
         type="button"
         aria-label={`Resize end of ${subtitleCueText(cue)}`}
-        className="absolute inset-y-0 right-0 w-1.5 cursor-ew-resize border-r-2 border-transparent bg-violet-200/0 transition-colors hover:border-violet-100 hover:bg-violet-200/25 group-hover:bg-violet-200/10"
+        className="absolute inset-y-0 right-0 w-1.5 cursor-ew-resize border-r-2 border-transparent transition-colors hover:border-primary group-hover:bg-primary/10"
         onPointerDown={(event) => startDrag(event, "end")}
         onPointerMove={moveDrag}
         onPointerUp={endDrag}
+        onPointerCancel={endDrag}
       />
     </ViewportItem>
   );
