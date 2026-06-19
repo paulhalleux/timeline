@@ -182,6 +182,15 @@
         "react",
       ],
     },
+    "packages/subtitle-core": {
+      "name": "@ptl/subtitle-core",
+      "version": "0.0.0",
+      "devDependencies": {
+        "@types/bun": "^1.3.14",
+        "tsdown": "^0.22.2",
+        "typescript": "^6.0.3",
+      },
+    },
     "packages/timeline-core": {
       "name": "@ptl/timeline-core",
       "version": "0.0.0",
@@ -670,6 +679,8 @@
     "@ptl/react-example": ["@ptl/react-example@workspace:apps/react-example"],
 
     "@ptl/store": ["@ptl/store@workspace:packages/store"],
+
+    "@ptl/subtitle-core": ["@ptl/subtitle-core@workspace:packages/subtitle-core"],
 
     "@ptl/timeline-core": ["@ptl/timeline-core@workspace:packages/timeline-core"],
 
