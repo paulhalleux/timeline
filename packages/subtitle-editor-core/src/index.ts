@@ -1,13 +1,17 @@
-export {
-  subtitleEditorPlugin,
-  subtitleFormats,
-  subtitleMediaImporters,
-} from "./subtitle-editor-plugin";
+export { createSubtitleEditor } from "./create-subtitle-editor";
 export type {
-  MediaImportInput,
-  SubtitleEditorRuntime,
-  SubtitleEditorState,
-  SubtitleImportInput,
-  SubtitleMedia,
-  SubtitleMediaImporter,
+  AnalyzeSubtitleExportInput,
+  AnySubtitleFormat,
+  ExportSubtitleInput,
+  FormatDetectionSummary,
+  OpenSubtitleInput,
+  SubtitleEditorCommand,
+  SubtitleEditorDocumentState,
+  SubtitleEditorHistoryState,
+  SubtitleEditorOptions,
+  SubtitleEditorService,
+  SubtitleEditorUiState,
+  SubtitleFormatDetectionCandidate,
+  SubtitleFormatStore,
 } from "./editor-types";
+export { executeSubtitleCommand } from "./execute-command";

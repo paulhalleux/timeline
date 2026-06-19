@@ -21,10 +21,10 @@
         "@ptl/platform-core": "workspace:*",
         "@ptl/platform-react": "workspace:*",
         "@ptl/store": "workspace:*",
-        "@ptl/subtitle-editor-core": "workspace:*",
         "@ptl/timeline-core": "workspace:*",
         "@ptl/timeline-react": "workspace:*",
         "@ptl/ui": "workspace:*",
+        "@subtitle/editor-core": "workspace:*",
         "clsx": "^2.1.1",
         "lucide-react": "^1.17.0",
         "react": "^19.2.0",
@@ -195,16 +195,15 @@
       },
     },
     "packages/subtitle-editor-core": {
-      "name": "@ptl/subtitle-editor-core",
+      "name": "@subtitle/editor-core",
       "version": "0.0.0",
       "dependencies": {
-        "@ptl/platform-core": "workspace:*",
         "@ptl/store": "workspace:*",
         "@subtitle/core": "workspace:*",
         "@subtitle/format-api": "workspace:*",
-        "@subtitle/format-srt": "workspace:*",
       },
       "devDependencies": {
+        "@subtitle/format-srt": "workspace:*",
         "@types/bun": "^1.3.14",
         "tsdown": "^0.22.2",
         "typescript": "^6.0.3",
@@ -724,8 +723,6 @@
 
     "@ptl/store": ["@ptl/store@workspace:packages/store"],
 
-    "@ptl/subtitle-editor-core": ["@ptl/subtitle-editor-core@workspace:packages/subtitle-editor-core"],
-
     "@ptl/timeline-core": ["@ptl/timeline-core@workspace:packages/timeline-core"],
 
     "@ptl/timeline-react": ["@ptl/timeline-react@workspace:packages/timeline-react"],
@@ -871,6 +868,8 @@
     "@sindresorhus/merge-streams": ["@sindresorhus/merge-streams@4.0.0", "", {}, "sha512-tlqY9xq5ukxTUZBmoOp+m61cqwQD5pHJtFY3Mn8CA8ps6yghLH/Hw8UPdqg4OLmFW3IFlcXnQNmo/dh8HzXYIQ=="],
 
     "@subtitle/core": ["@subtitle/core@workspace:packages/subtitle-core"],
+
+    "@subtitle/editor-core": ["@subtitle/editor-core@workspace:packages/subtitle-editor-core"],
 
     "@subtitle/format-api": ["@subtitle/format-api@workspace:packages/subtitle-format-api"],
 

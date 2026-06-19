@@ -1,50 +1,151 @@
-import type { SubtitleDocument } from "@subtitle/core";
-import type { SubtitleFormat } from "@subtitle/format-api";
+import type { ReadonlyStore } from "@ptl/store";
+import type {
+  CueContentNode,
+  CueTiming,
+  SubtitleCue,
+  SubtitleCueId,
+  SubtitleDiagnostic,
+  SubtitleDocument,
+  SubtitleIdGenerator,
+  SubtitleStyleId,
+  SubtitleTime,
+  SubtitleTrackId,
+} from "@subtitle/core";
+import type {
+  SubtitleDetectionResult,
+  SubtitleExportAnalysis,
+  SubtitleExportResult,
+  SubtitleFormat,
+  SubtitleImportResult,
+  SubtitleInput,
+  SubtitleSourceInfo,
+} from "@subtitle/format-api";
 
-/** Imported audio or video metadata consumed by the editor. */
-export interface SubtitleMedia {
-  readonly id: string;
-  readonly name: string;
-  readonly kind: "audio" | "video";
-  readonly durationMs: number;
-  readonly url?: string;
-  readonly waveformPeaks?: Float32Array;
-}
+/** Erased format type stored by generic editor collections. */
+export type AnySubtitleFormat = SubtitleFormat<any, any, any>;
 
-/** Input accepted by contributed media importers. */
-export interface MediaImportInput {
-  readonly name: string;
-  readonly type: string;
-  readonly data: ArrayBuffer;
-  readonly url?: string;
-}
+/** Observable format collection consumed without platform dependencies. */
+export type SubtitleFormatStore = ReadonlyStore<readonly AnySubtitleFormat[]>;
 
-/** Extensible decoder for audio and video sources. */
-export interface SubtitleMediaImporter {
-  readonly id: string;
-  readonly accepts: readonly string[];
-  import(input: MediaImportInput): Promise<SubtitleMedia>;
-}
-
-/** Reactive state owned by one subtitle editor platform instance. */
-export interface SubtitleEditorState {
+/** Persisted document state managed by an editor session. */
+export interface SubtitleEditorDocumentState {
   readonly document?: SubtitleDocument;
-  readonly media?: SubtitleMedia;
-  readonly selectedCueId?: string;
-  readonly playheadMs: number;
+  readonly source?: SubtitleSourceInfo<unknown>;
+  readonly diagnostics: readonly SubtitleDiagnostic[];
+  readonly dirty: boolean;
+  readonly revision: number;
+}
+
+/** Transient interaction state kept separate from document history. */
+export interface SubtitleEditorUiState {
+  readonly selectedCueIds: readonly SubtitleCueId[];
+  readonly focusedCueId?: SubtitleCueId;
+  readonly playhead: SubtitleTime;
+  readonly activeTrackId?: SubtitleTrackId;
   readonly playing: boolean;
 }
 
-/** Serialized subtitle input routed through format extensions. */
-export interface SubtitleImportInput {
-  readonly name: string;
-  readonly content: string;
-  readonly formatId?: string;
+/** Undo and redo availability for the current session. */
+export interface SubtitleEditorHistoryState {
+  readonly canUndo: boolean;
+  readonly canRedo: boolean;
 }
 
-/** Public runtime capability exposed by the subtitle editor plugin. */
-export interface SubtitleEditorRuntime {
-  readonly state: import("@ptl/store").ReadonlyStore<SubtitleEditorState>;
-  readonly formats: import("@ptl/platform-core").ExtensionPoint<SubtitleFormat>;
-  readonly mediaImporters: import("@ptl/platform-core").ExtensionPoint<SubtitleMediaImporter>;
+/** Supported immutable document commands. */
+export type SubtitleEditorCommand =
+  | {
+      readonly type: "add-cue";
+      readonly trackId: SubtitleTrackId;
+      readonly cue: SubtitleCue;
+    }
+  | { readonly type: "delete-cues"; readonly cueIds: readonly SubtitleCueId[] }
+  | {
+      readonly type: "update-cue-timing";
+      readonly cueId: SubtitleCueId;
+      readonly timing: CueTiming;
+    }
+  | {
+      readonly type: "update-cue-content";
+      readonly cueId: SubtitleCueId;
+      readonly content: readonly CueContentNode[];
+    }
+  | {
+      readonly type: "split-cue";
+      readonly cueId: SubtitleCueId;
+      readonly at: SubtitleTime;
+    }
+  | { readonly type: "merge-cues"; readonly cueIds: readonly SubtitleCueId[] }
+  | {
+      readonly type: "move-cues";
+      readonly cueIds: readonly SubtitleCueId[];
+      readonly trackId: SubtitleTrackId;
+      readonly index: number;
+    }
+  | {
+      readonly type: "apply-style";
+      readonly cueIds: readonly SubtitleCueId[];
+      readonly styleId: SubtitleStyleId;
+    }
+  | {
+      readonly type: "shift-cues";
+      readonly cueIds: readonly SubtitleCueId[];
+      readonly delta: SubtitleTime;
+    }
+  | { readonly type: "sort-track"; readonly trackId: SubtitleTrackId };
+
+/** Ranked detection candidate returned by the editor. */
+export interface SubtitleFormatDetectionCandidate {
+  readonly format: AnySubtitleFormat;
+  readonly result: SubtitleDetectionResult;
+}
+
+/** Detection summary sorted from highest to lowest confidence. */
+export interface FormatDetectionSummary {
+  readonly candidates: readonly SubtitleFormatDetectionCandidate[];
+  readonly best?: SubtitleFormatDetectionCandidate;
+}
+
+/** Input used to open subtitle bytes in a session. */
+export interface OpenSubtitleInput extends SubtitleInput {
+  readonly formatId?: string;
+  readonly options?: unknown;
+}
+
+/** Input used to analyze an export without serializing bytes. */
+export interface AnalyzeSubtitleExportInput {
+  readonly format: AnySubtitleFormat;
+  readonly options?: unknown;
+}
+
+/** Input used to serialize the current canonical document. */
+export interface ExportSubtitleInput extends AnalyzeSubtitleExportInput {
+  readonly acknowledgeLosses?: boolean;
+}
+
+/** Construction options for an isolated subtitle editor service. */
+export interface SubtitleEditorOptions {
+  readonly formats: SubtitleFormatStore;
+  readonly ids: SubtitleIdGenerator;
+}
+
+/** Platform-independent subtitle editor session API. */
+export interface SubtitleEditorService {
+  readonly documentState: ReadonlyStore<SubtitleEditorDocumentState>;
+  readonly uiState: ReadonlyStore<SubtitleEditorUiState>;
+  readonly historyState: ReadonlyStore<SubtitleEditorHistoryState>;
+  readonly formats: SubtitleFormatStore;
+  detectFormat(input: SubtitleInput): Promise<FormatDetectionSummary>;
+  open(input: OpenSubtitleInput): Promise<SubtitleImportResult<unknown>>;
+  close(): void;
+  execute(command: SubtitleEditorCommand, groupId?: string): void;
+  undo(): void;
+  redo(): void;
+  markSaved(source?: SubtitleSourceInfo<unknown>): void;
+  analyzeExport(input: AnalyzeSubtitleExportInput): SubtitleExportAnalysis;
+  export(input: ExportSubtitleInput): Promise<SubtitleExportResult>;
+  setSelection(cueIds: readonly SubtitleCueId[], focusedCueId?: SubtitleCueId): void;
+  setPlayhead(playhead: SubtitleTime): void;
+  setActiveTrack(trackId?: SubtitleTrackId): void;
+  setPlaying(playing: boolean): void;
+  dispose(): void;
 }

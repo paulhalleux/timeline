@@ -1,7 +1,7 @@
 {
-  "name": "@ptl/subtitle-editor-core",
+  "name": "@subtitle/editor-core",
   "version": "0.0.0",
-  "description": "Platform plugin and runtime for subtitle editing",
+  "description": "Platform-independent subtitle editing sessions and format workflows",
   "files": [
     "dist"
   ],
@@ -23,13 +23,12 @@
     "lint": "oxlint ."
   },
   "dependencies": {
-    "@ptl/platform-core": "workspace:*",
     "@ptl/store": "workspace:*",
     "@subtitle/core": "workspace:*",
-    "@subtitle/format-api": "workspace:*",
-    "@subtitle/format-srt": "workspace:*"
+    "@subtitle/format-api": "workspace:*"
   },
   "devDependencies": {
+    "@subtitle/format-srt": "workspace:*",
     "@types/bun": "^1.3.14",
     "tsdown": "^0.22.2",
     "typescript": "^6.0.3"
