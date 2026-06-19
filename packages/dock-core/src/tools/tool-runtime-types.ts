@@ -5,6 +5,7 @@ import type { DockCommandResult, DockToolCommand } from "../commands/dock-comman
 import type { DockLayoutState } from "../layout/dock-layout-types";
 import type { ToolPlacement } from "../placements/tool-placement";
 import type { DockToolbars } from "../toolbars/toolbar-model";
+import type { ResolvedToolContextMenuItem } from "../toolbars/tool-context-menu";
 import type { AnyToolDefinition, ToolDefinition } from "./tool-definition";
 
 /** Complete runtime state for one contributed singleton tool. */
@@ -47,6 +48,7 @@ export interface ToolRuntimeService {
   readonly toolbars: ReadonlyStore<DockToolbars>;
   readonly focusRequest: ReadonlyStore<ToolFocusRequest | undefined>;
   get<TState>(definition: ToolDefinition<TState>): ToolHandle<TState>;
+  getContextMenu(definition: AnyToolDefinition): readonly ResolvedToolContextMenuItem[];
   execute(command: DockToolCommand): Promise<DockCommandResult>;
   confirmFocus(tool: AnyToolDefinition): void;
 }

@@ -24,6 +24,12 @@ export {
   type ToolPresentationEntry,
 } from "./toolbars/toolbar-model";
 export {
+  resolveToolContextMenu,
+  type ResolvedToolContextCommand,
+  type ResolvedToolContextMenuItem,
+  type ResolvedToolContextSubmenu,
+} from "./toolbars/tool-context-menu";
+export {
   createTool,
   type AnyToolDefinition,
   type ToolConstraints,

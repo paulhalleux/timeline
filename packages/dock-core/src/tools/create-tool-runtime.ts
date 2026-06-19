@@ -12,6 +12,7 @@ import type {
 import type { ToolPlacement } from "../placements/tool-placement";
 import type { WorkspaceLayoutState } from "../workspaces/workspace-runtime-types";
 import { resolveToolbarItems, type DockToolbars } from "../toolbars/toolbar-model";
+import { resolveToolContextMenu } from "../toolbars/tool-context-menu";
 import type { AnyToolDefinition, ToolDefinition } from "./tool-definition";
 import {
   InvalidPlacementSizeError,
@@ -461,6 +462,10 @@ export const createToolRuntime = (
     get<TState>(definition: ToolDefinition<TState>): ToolHandle<TState> {
       requireDefinition(definition);
       return createHandle(definition);
+    },
+    getContextMenu(definition: AnyToolDefinition) {
+      requireDefinition(definition);
+      return resolveToolContextMenu(definition, requireState(definition.id));
     },
     execute,
     confirmFocus(definition: AnyToolDefinition): void {
