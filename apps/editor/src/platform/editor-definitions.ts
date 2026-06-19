@@ -64,6 +64,5 @@ export const metersTool = createTool({
 /** Primary document editing workspace. */
 export const editorWorkspace = createWorkspace({
   id: "editor.document",
-  title: "Interview · English",
-  createState: () => ({ zoom: 1, playhead: 18.4 }),
+  title: "Editor",
 });

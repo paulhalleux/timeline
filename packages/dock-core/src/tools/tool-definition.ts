@@ -1,5 +1,6 @@
 import type { ToolPlacement } from "../placements/tool-placement";
 import { toolPlacements } from "../placements/tool-placement";
+import type { ActionDefinition } from "@ptl/platform-core";
 import type { DockToolbarSide } from "../toolbars/toolbar-model";
 import { createContextKey, type ContextKey } from "@ptl/platform-core";
 import { InvalidToolDefinitionError } from "./tool-errors";
@@ -39,6 +40,7 @@ export interface ToolDefinitionOptions<TState> {
   readonly toolbarOrder?: number;
   readonly panelOrder?: number;
   readonly defaultPanelVisible?: boolean;
+  readonly headerActions?: readonly ActionDefinition<void, unknown>[];
   readonly createState?: () => TState;
 }
 
@@ -55,6 +57,7 @@ export interface ToolDefinition<TState = unknown> {
   readonly toolbarOrder: number;
   readonly panelOrder: number;
   readonly defaultPanelVisible: boolean;
+  readonly headerActions: readonly ActionDefinition<void, unknown>[];
   readonly context: ToolContextKeys;
   readonly createState: () => TState;
   readonly __state?: TState;
@@ -180,6 +183,7 @@ export const createTool = <TState = undefined>(
     toolbarOrder: options.toolbarOrder ?? 0,
     panelOrder: options.panelOrder ?? 0,
     defaultPanelVisible: options.defaultPanelVisible ?? false,
+    headerActions: Object.freeze([...(options.headerActions ?? [])]),
     context,
     createState: options.createState ?? (() => undefined as TState),
   });

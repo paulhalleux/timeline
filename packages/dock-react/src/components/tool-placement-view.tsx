@@ -1,10 +1,10 @@
 import { useDroppable } from "@dnd-kit/core";
-import { GripHorizontal, PanelTop } from "lucide-react";
 import { ContextMenu, ContextMenuTrigger, cn } from "@ptl/ui";
 import type { ResolvedToolPlacement, ToolHandle, ToolRuntimeService } from "@ptl/dock-core";
 import type { ReactToolRenderer } from "../plugin/renderer-types";
 import type { ToolDropData } from "../dnd/dock-dnd-types";
 import { ResolvedToolContextMenu } from "./resolved-menu";
+import { ToolPanelHeader } from "./tool-panel-header";
 
 /** Renders one explicit semantic placement and its active panel. */
 export const ToolPlacementView = ({
@@ -40,7 +40,6 @@ export const ToolPlacementView = ({
   }
   const renderer = renderers.find((candidate) => candidate.tool === panel.tool);
   const Component = renderer?.component;
-  const Icon = renderer?.icon ?? PanelTop;
   const handle = tools.get(panel.tool) as ToolHandle<unknown>;
   return (
     <ContextMenu>
@@ -63,11 +62,7 @@ export const ToolPlacementView = ({
               }
             }}
           >
-            <header className="flex h-8 shrink-0 items-center gap-2 border-b bg-muted/30 px-2 text-xs font-medium">
-              <Icon className="size-3.5 text-muted-foreground" />
-              <span className="truncate">{panel.tool.title}</span>
-              <GripHorizontal className="ml-auto size-3.5 text-muted-foreground" />
-            </header>
+            <ToolPanelHeader handle={handle} panel={panel} renderer={renderer} />
             <div className="min-h-0 flex-1 overflow-auto overscroll-contain">
               {Component ? (
                 <Component tool={handle} />

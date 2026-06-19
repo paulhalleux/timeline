@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { createAction } from "@ptl/platform-core";
 
 import { toolPlacements } from "../placements/tool-placement";
 import { createTool } from "./tool-definition";
@@ -17,6 +18,11 @@ describe("tool definitions", () => {
   });
 
   test("normalizes placement, constraints, ordering, and local state", () => {
+    const refresh = createAction({
+      id: "subtitle.timeline.refresh",
+      title: "Refresh",
+      handler: () => undefined,
+    });
     const tool = createTool({
       id: "subtitle.timeline",
       title: "Timeline",
@@ -33,6 +39,7 @@ describe("tool definitions", () => {
         maxHeight: 600,
         movable: false,
       },
+      headerActions: [refresh],
       createState: () => ({ zoom: 1 }),
     });
 
@@ -50,6 +57,8 @@ describe("tool definitions", () => {
       toggleable: true,
     });
     expect(tool.createState()).toEqual({ zoom: 1 });
+    expect(tool.headerActions).toEqual([refresh]);
+    expect(Object.isFrozen(tool.headerActions)).toBe(true);
     expect(Object.isFrozen(tool)).toBe(true);
   });
 

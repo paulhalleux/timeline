@@ -10,13 +10,8 @@ import {
 } from "lucide-react";
 
 import { editorPlugin } from "./editor-plugin";
-import { ProjectPanel } from "@/components/tools/project-panel";
-import { HistoryPanel } from "@/components/tools/history-panel";
-import { InspectorPanel } from "@/components/tools/inspector-panel";
-import { ProblemsPanel } from "@/components/tools/problems-panel";
-import { TimelinePanel } from "@/components/tools/timeline-panel";
-import { MetersPanel } from "@/components/tools/meters-panel";
-import { EditorWorkspace } from "@/components/workspaces/editor-workspace";
+import { EmptyToolPanel } from "@/components/tools/empty-tool-panel";
+import { EmptyEditorWorkspace } from "@/components/workspaces/empty-editor-workspace";
 
 /** Connects editor definitions to React renderer contributions. */
 export const editorReactPlugin = createPlugin({
@@ -28,32 +23,32 @@ export const editorReactPlugin = createPlugin({
     const toolRenderers = [
       {
         tool: editor.tools.project,
-        component: ProjectPanel,
+        component: EmptyToolPanel,
         icon: FolderOpen,
       },
       {
         tool: editor.tools.history,
-        component: HistoryPanel,
+        component: EmptyToolPanel,
         icon: History,
       },
       {
         tool: editor.tools.inspector,
-        component: InspectorPanel,
+        component: EmptyToolPanel,
         icon: SlidersHorizontal,
       },
       {
         tool: editor.tools.problems,
-        component: ProblemsPanel,
+        component: EmptyToolPanel,
         icon: CircleAlert,
       },
       {
         tool: editor.tools.timeline,
-        component: TimelinePanel,
+        component: EmptyToolPanel,
         icon: Captions,
       },
       {
         tool: editor.tools.meters,
-        component: MetersPanel,
+        component: EmptyToolPanel,
         icon: AudioLines,
       },
     ] as const;
@@ -62,7 +57,7 @@ export const editorReactPlugin = createPlugin({
     }
     extensions.contribute(dockReact.workspaceRenderers, {
       workspace: editor.workspace,
-      component: EditorWorkspace,
+      component: EmptyEditorWorkspace,
     });
     return { expose: {} };
   },

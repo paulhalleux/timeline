@@ -2,7 +2,6 @@ import { useState } from "react";
 import { DockRoot } from "@ptl/dock-react";
 
 import { EditorMenubar } from "./editor-menubar";
-import { StatusBar } from "./status-bar";
 import { SettingsModal } from "@/components/settings/settings-modal";
 
 /** First complete editor shell composed from platform and Dock adapters. */
@@ -16,10 +15,8 @@ export const App = () => {
           <span className="text-xs font-semibold tracking-tight">Timeline</span>
         </div>
         <EditorMenubar onOpenSettings={() => setSettingsOpen(true)} />
-        <div className="ml-auto text-[10px] text-muted-foreground">interview-en.srt · 100%</div>
       </header>
       <DockRoot className="min-h-0 flex-1" />
-      <StatusBar />
       <SettingsModal open={settingsOpen} onOpenChange={setSettingsOpen} />
     </div>
   );
