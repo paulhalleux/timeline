@@ -13,6 +13,9 @@ import {
 
 import { editorPlugin } from "./editor-plugin";
 import { EmptyToolPanel } from "@/components/tools/empty-tool-panel";
+import { InspectorPanel } from "@/components/tools/inspector-panel";
+import { ProjectPanel } from "@/components/tools/project-panel";
+import { SubtitleTimelinePanel } from "@/components/tools/subtitle-timeline-panel";
 import { EmptyEditorWorkspace } from "@/components/workspaces/empty-editor-workspace";
 
 /** Connects editor definitions to React renderer contributions. */
@@ -25,7 +28,7 @@ export const editorReactPlugin = createPlugin({
     const toolRenderers = [
       {
         tool: editor.tools.project,
-        component: EmptyToolPanel,
+        component: ProjectPanel,
         icon: FolderOpen,
       },
       {
@@ -35,7 +38,7 @@ export const editorReactPlugin = createPlugin({
       },
       {
         tool: editor.tools.inspector,
-        component: EmptyToolPanel,
+        component: InspectorPanel,
         icon: SlidersHorizontal,
       },
       {
@@ -45,7 +48,7 @@ export const editorReactPlugin = createPlugin({
       },
       {
         tool: editor.tools.timeline,
-        component: EmptyToolPanel,
+        component: SubtitleTimelinePanel,
         icon: Captions,
         headerActionIcons: {
           [editor.actions.togglePlayback.id]: Play,

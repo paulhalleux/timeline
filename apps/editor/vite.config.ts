@@ -6,9 +6,13 @@ import path from "path";
 export default defineConfig({
   plugins: [tailwindcss(), react()],
   resolve: {
-    alias: {
-      "@": path.resolve(__dirname, "./src"),
-    },
+    alias: [
+      {
+        find: /^@ptl\/timeline-react$/,
+        replacement: path.resolve(__dirname, "../../packages/timeline-react/src/index.ts"),
+      },
+      { find: "@", replacement: path.resolve(__dirname, "./src") },
+    ],
     dedupe: ["react", "react-dom"],
   },
 });

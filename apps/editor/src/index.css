@@ -2,9 +2,11 @@
 @import "tw-animate-css";
 @import "@fontsource-variable/geist";
 @import "@ptl/ui/theme.css";
+@import "@ptl/timeline-react/index.css";
 
 @source "../../../packages/ui/src";
 @source "../../../packages/dock-react/src";
+@source "../../../packages/timeline-react/src";
 
 html,
 body,

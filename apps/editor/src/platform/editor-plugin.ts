@@ -1,5 +1,6 @@
 import { createPlugin } from "@ptl/platform-core";
 import { dockPlugin } from "@ptl/dock-core";
+import { subtitleEditorPlugin } from "@ptl/subtitle-editor-core";
 
 import {
   editorWorkspace,
@@ -16,13 +17,16 @@ import {
   editorShortcuts,
   togglePlaybackAction,
 } from "./editor-shortcuts";
+import { browserMediaImporter } from "./browser-media-importer";
 
 /** Contributes the first editor workspace and Dock tools. */
 export const editorPlugin = createPlugin({
   id: "editor.features",
-  dependencies: [dockPlugin] as const,
+  dependencies: [dockPlugin, subtitleEditorPlugin] as const,
   setup({ actions, dependencies, extensions, keymap }) {
     const dock = dependencies.get(dockPlugin);
+    const subtitleEditor = dependencies.get(subtitleEditorPlugin);
+    extensions.contribute(subtitleEditor.mediaImporters, browserMediaImporter);
     for (const action of editorActions) actions.register(action);
     for (const shortcut of editorShortcuts) keymap.register(shortcut);
     for (const tool of [
@@ -52,6 +56,7 @@ export const editorPlugin = createPlugin({
           togglePlayback: togglePlaybackAction,
           addCue: addCueAction,
         },
+        subtitleEditor,
       },
     };
   },
