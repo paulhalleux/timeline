@@ -1,5 +1,6 @@
 import type { ToolPlacement } from "../placements/tool-placement";
 import { toolPlacements } from "../placements/tool-placement";
+import { createContextKey, type ContextKey } from "@ptl/platform-core";
 import { InvalidToolDefinitionError } from "./tool-errors";
 
 /** Static movement, presentation, and sizing constraints for one dock tool. */
@@ -14,6 +15,14 @@ export interface ToolConstraints {
   readonly movable?: boolean;
   readonly hideable?: boolean;
   readonly toggleable?: boolean;
+}
+
+/** Typed context keys projected for one contributed tool. */
+export interface ToolContextKeys {
+  readonly panelVisible: ContextKey<boolean>;
+  readonly active: ContextKey<boolean>;
+  readonly focused: ContextKey<boolean>;
+  readonly hidden: ContextKey<boolean>;
 }
 
 /** Authoring options accepted by {@link createTool}. */
@@ -42,6 +51,7 @@ export interface ToolDefinition<TState = unknown> {
   readonly toolbarOrder: number;
   readonly panelOrder: number;
   readonly defaultPanelVisible: boolean;
+  readonly context: ToolContextKeys;
   readonly createState: () => TState;
   readonly __state?: TState;
 }
@@ -127,6 +137,24 @@ export const createTool = <TState = undefined>(
     hideable: input.hideable ?? true,
     toggleable: input.toggleable ?? true,
   });
+  const context: ToolContextKeys = Object.freeze({
+    panelVisible: createContextKey({
+      id: `${options.id}.panelVisible`,
+      defaultValue: false,
+    }),
+    active: createContextKey({
+      id: `${options.id}.active`,
+      defaultValue: false,
+    }),
+    focused: createContextKey({
+      id: `${options.id}.focused`,
+      defaultValue: false,
+    }),
+    hidden: createContextKey({
+      id: `${options.id}.hidden`,
+      defaultValue: false,
+    }),
+  });
 
   return Object.freeze({
     id: options.id,
@@ -138,6 +166,7 @@ export const createTool = <TState = undefined>(
     toolbarOrder: options.toolbarOrder ?? 0,
     panelOrder: options.panelOrder ?? 0,
     defaultPanelVisible: options.defaultPanelVisible ?? false,
+    context,
     createState: options.createState ?? (() => undefined as TState),
   });
 };

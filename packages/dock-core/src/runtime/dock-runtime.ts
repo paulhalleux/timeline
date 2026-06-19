@@ -1,5 +1,6 @@
 import type { ReadonlyStore } from "@ptl/store";
 
+import type { DockFocusAdapter } from "../focus/dock-focus-types";
 import type { ToolDefinition } from "../tools/tool-definition";
 import type { ToolRuntimeService } from "../tools/tool-runtime-types";
 import type { AnyWorkspaceDefinition } from "../workspaces/workspace-definition";
@@ -15,4 +16,6 @@ export interface DockRuntime {
   readonly tools: ToolRuntimeService;
   /** Central workspace instance lifecycle and focus capability. */
   readonly workspaces: WorkspaceRuntimeService;
+  /** Adapter bridge for real focus confirmation and focus reports. */
+  readonly adapter: DockFocusAdapter;
 }

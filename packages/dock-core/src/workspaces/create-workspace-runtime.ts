@@ -273,16 +273,24 @@ export const createWorkspaceRuntime = (
       requireInstance(instanceId);
       return createInstanceHandle(instanceId);
     },
-    confirmFocus(instanceId: string): void {
+    resolveFocusRequest(instanceId: string, success: boolean): void {
       requireInstance(instanceId);
       snapshot.update((value) => {
-        if (value.activeInstanceId !== instanceId) return;
-        for (const instance of value.instances) {
-          instance.focused = instance.instanceId === instanceId;
+        if (success && value.activeInstanceId === instanceId) {
+          for (const instance of value.instances) {
+            instance.focused = instance.instanceId === instanceId;
+          }
         }
         if (value.focusRequest?.instanceId === instanceId) {
           value.focusRequest = undefined;
         }
+      });
+    },
+    reportBlur(instanceId: string): void {
+      requireInstance(instanceId);
+      snapshot.update((value) => {
+        const instance = value.instances.find((candidate) => candidate.instanceId === instanceId);
+        if (instance?.focused) instance.focused = false;
       });
     },
   });

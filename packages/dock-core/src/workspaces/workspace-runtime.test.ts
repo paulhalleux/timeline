@@ -61,7 +61,7 @@ describe("workspace runtime", () => {
       instanceId: "player:singleton",
       revision: 1,
     });
-    workspaces.confirmFocus(first.instanceId);
+    workspaces.resolveFocusRequest(first.instanceId, true);
     expect(first.snapshot.get().focused).toBe(true);
     expect(workspaces.focusRequest.get()).toBeUndefined();
     await platform.dispose();

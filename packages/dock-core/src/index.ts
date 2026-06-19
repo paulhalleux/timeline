@@ -1,5 +1,12 @@
 export { dockPlugin, dockTools, dockWorkspaces, type DockPluginApi } from "./plugin/dock-plugin";
 export type { DockCommandResult, DockToolCommand } from "./commands/dock-command";
+export {
+  activeToolId,
+  activeWorkspaceId,
+  focusedToolId,
+  focusedWorkspaceId,
+} from "./focus/dock-focus-context";
+export type { DockFocusAdapter, DockFocusRequest } from "./focus/dock-focus-types";
 export type {
   DockFocusTarget,
   DockLayoutState,
@@ -33,6 +40,7 @@ export {
   createTool,
   type AnyToolDefinition,
   type ToolConstraints,
+  type ToolContextKeys,
   type ToolDefinition,
   type ToolDefinitionOptions,
 } from "./tools/tool-definition";

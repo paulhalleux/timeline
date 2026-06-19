@@ -307,6 +307,7 @@ export const createToolRuntime = (
             }
             break;
           case "move-tool": {
+            const wasFocused = tool.focused;
             const sourcePlacement = tool.placement;
             const targetPlacement = command.placement;
             const target = value.placements[targetPlacement];
@@ -321,6 +322,14 @@ export const createToolRuntime = (
               target.activeToolId = tool.toolId;
             }
             tool.placement = targetPlacement;
+            if (wasFocused) {
+              tool.focused = false;
+              value.focused = undefined;
+              value.focusRequest = {
+                toolId: tool.toolId,
+                revision: ++focusRevision,
+              };
+            }
             if (command.index !== undefined) tool.toolbarOrder = command.index;
             currentPlacement.size = normalizeSize(
               sourcePlacement,
@@ -468,17 +477,30 @@ export const createToolRuntime = (
       return resolveToolContextMenu(definition, requireState(definition.id));
     },
     execute,
-    confirmFocus(definition: AnyToolDefinition): void {
+    resolveFocusRequest(definition: AnyToolDefinition, success: boolean): void {
       requireDefinition(definition);
       root.update((value) => {
         const tool = findTool(value, definition.id);
-        if (!tool.active || !tool.panelVisible) return;
-        for (const candidate of value.tools) {
-          candidate.focused = candidate.toolId === definition.id;
+        if (success && tool.active && tool.panelVisible) {
+          for (const candidate of value.tools) {
+            candidate.focused = candidate.toolId === definition.id;
+          }
+          value.focused = { type: "tool", toolId: definition.id };
         }
-        value.focused = { type: "tool", toolId: definition.id };
         if (value.focusRequest?.toolId === definition.id) {
           value.focusRequest = undefined;
+        }
+        value.revision += 1;
+      });
+    },
+    reportBlur(definition: AnyToolDefinition): void {
+      requireDefinition(definition);
+      root.update((value) => {
+        const tool = findTool(value, definition.id);
+        if (!tool.focused) return;
+        tool.focused = false;
+        if (value.focused?.type === "tool" && value.focused.toolId === definition.id) {
+          value.focused = undefined;
         }
         value.revision += 1;
       });

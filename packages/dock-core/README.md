@@ -88,3 +88,19 @@ active panels, constrained sizes, stale workspace tabs, and missing focus
 targets. `normalizeDockLayout()` recovers a complete six-placement layout from
 stale persisted state. Toolbar models are derived from runtime state and add a
 single dotted hidden-tools marker per side when needed.
+
+## Focus boundary
+
+`dock.runtime.adapter.request` combines tool and workspace focus requests.
+Rendering adapters focus the mounted root and resolve the request; core marks a
+target focused only after success. Captured focus and blur events can also be
+reported through the adapter bridge.
+
+Hiding or removing a focused tool falls back to the active workspace. Moving a
+focused tool emits a new request after its placement changes. Ephemeral recent
+focus history is exposed for deterministic adapter behavior and is not
+persisted.
+
+Dock projects global context keys for active/focused tools and workspaces. Each
+tool definition also owns typed `panelVisible`, `active`, `focused`, and
+`hidden` context keys for actions and shortcuts.

@@ -191,7 +191,7 @@ describe("tool runtime", () => {
       toolId: "timeline",
       revision: 1,
     });
-    runtime.confirmFocus(timelineTool);
+    runtime.resolveFocusRequest(timelineTool, true);
     expect(timeline.snapshot.get().focused).toBe(true);
     expect(runtime.layout.get().focused).toEqual({
       type: "tool",

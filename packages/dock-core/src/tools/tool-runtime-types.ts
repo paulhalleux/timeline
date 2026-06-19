@@ -50,5 +50,6 @@ export interface ToolRuntimeService {
   get<TState>(definition: ToolDefinition<TState>): ToolHandle<TState>;
   getContextMenu(definition: AnyToolDefinition): readonly ResolvedToolContextMenuItem[];
   execute(command: DockToolCommand): Promise<DockCommandResult>;
-  confirmFocus(tool: AnyToolDefinition): void;
+  resolveFocusRequest(tool: AnyToolDefinition, success: boolean): void;
+  reportBlur(tool: AnyToolDefinition): void;
 }

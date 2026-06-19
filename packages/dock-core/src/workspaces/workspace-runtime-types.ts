@@ -56,5 +56,6 @@ export interface WorkspaceRuntimeService {
     options: { readonly input: TInput },
   ): Promise<WorkspaceInstanceHandle<TState>>;
   getInstance<TState>(instanceId: string): WorkspaceInstanceHandle<TState>;
-  confirmFocus(instanceId: string): void;
+  resolveFocusRequest(instanceId: string, success: boolean): void;
+  reportBlur(instanceId: string): void;
 }
