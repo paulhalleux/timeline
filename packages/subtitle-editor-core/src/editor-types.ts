@@ -1,4 +1,5 @@
-import type { SubtitleDocument, SubtitleFormat } from "@ptl/subtitle-core";
+import type { SubtitleDocument } from "@subtitle/core";
+import type { SubtitleFormat } from "@subtitle/format-api";
 
 /** Imported audio or video metadata consumed by the editor. */
 export interface SubtitleMedia {
@@ -31,6 +32,7 @@ export interface SubtitleEditorState {
   readonly media?: SubtitleMedia;
   readonly selectedCueId?: string;
   readonly playheadMs: number;
+  readonly playing: boolean;
 }
 
 /** Serialized subtitle input routed through format extensions. */

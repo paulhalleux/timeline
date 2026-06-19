@@ -1,0 +1,94 @@
+import { describe, expect, test } from "bun:test";
+
+import {
+  cueContentToPlainText,
+  createSubtitleDocument,
+  createSubtitleExtension,
+  createSubtitleTrack,
+  duration,
+  frames,
+  getSubtitleExtension,
+  milliseconds,
+  seconds,
+  setSubtitleExtension,
+  subtitleCueId,
+  subtitleDocumentId,
+  subtitleStyleId,
+  subtitleTrackId,
+  updateCueTiming,
+  validateSubtitleDocument,
+} from "./index";
+
+describe("subtitle core", () => {
+  const cue = {
+    id: subtitleCueId("cue-1"),
+    timing: { start: seconds(1), end: seconds(3) },
+    payload: {
+      type: "rich-text" as const,
+      content: [{ type: "text" as const, value: "Hello" }],
+    },
+    settings: {},
+    styleIds: [],
+    metadata: {},
+    extensions: [],
+  };
+
+  test("creates and validates canonical multi-track documents", () => {
+    const document = createSubtitleDocument({
+      id: subtitleDocumentId("movie-en"),
+      metadata: { title: "Example" },
+      tracks: [
+        createSubtitleTrack({
+          id: subtitleTrackId("main"),
+          kind: "subtitles",
+          cues: [cue],
+        }),
+        createSubtitleTrack({
+          id: subtitleTrackId("captions"),
+          kind: "captions",
+          cues: [],
+        }),
+      ],
+    });
+    expect(validateSubtitleDocument(document)).toMatchObject({ valid: true });
+    expect(cueContentToPlainText(cue.payload.content)).toBe("Hello");
+  });
+
+  test("uses microseconds and rational frame rates", () => {
+    expect(Number(milliseconds(1))).toBe(1_000);
+    expect(Number(duration({ start: seconds(1), end: seconds(3) }))).toBe(2_000_000);
+    expect(Number(frames(24, { numerator: 24_000, denominator: 1_001 }))).toBe(1_001_000);
+  });
+
+  test("preserves typed extension values", () => {
+    const token = createSubtitleExtension<{ readonly layer: number }>("ass.cue");
+    const map = setSubtitleExtension([], token, { layer: 3 });
+    expect(getSubtitleExtension(map, token)?.layer).toBe(3);
+  });
+
+  test("updates timing immutably", () => {
+    const document = createSubtitleDocument({
+      id: subtitleDocumentId("document"),
+      tracks: [
+        createSubtitleTrack({
+          id: subtitleTrackId("main"),
+          kind: "subtitles",
+          cues: [cue],
+        }),
+      ],
+      styles: [
+        {
+          id: subtitleStyleId("default"),
+          declarations: {},
+          extensions: [],
+        },
+      ],
+    });
+    const updated = updateCueTiming(document, cue.id, {
+      start: seconds(2),
+      end: seconds(4),
+    });
+    expect(document.tracks[0]?.cues[0]?.timing.start).toBe(seconds(1));
+    expect(updated.document.tracks[0]?.cues[0]?.timing.start).toBe(seconds(2));
+  });
+});

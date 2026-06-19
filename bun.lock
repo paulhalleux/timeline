@@ -186,7 +186,7 @@
       ],
     },
     "packages/subtitle-core": {
-      "name": "@ptl/subtitle-core",
+      "name": "@subtitle/core",
       "version": "0.0.0",
       "devDependencies": {
         "@types/bun": "^1.3.14",
@@ -200,7 +200,34 @@
       "dependencies": {
         "@ptl/platform-core": "workspace:*",
         "@ptl/store": "workspace:*",
-        "@ptl/subtitle-core": "workspace:*",
+        "@subtitle/core": "workspace:*",
+        "@subtitle/format-api": "workspace:*",
+        "@subtitle/format-srt": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/bun": "^1.3.14",
+        "tsdown": "^0.22.2",
+        "typescript": "^6.0.3",
+      },
+    },
+    "packages/subtitle-format-api": {
+      "name": "@subtitle/format-api",
+      "version": "0.0.0",
+      "dependencies": {
+        "@subtitle/core": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/bun": "^1.3.14",
+        "tsdown": "^0.22.2",
+        "typescript": "^6.0.3",
+      },
+    },
+    "packages/subtitle-format-srt": {
+      "name": "@subtitle/format-srt",
+      "version": "0.0.0",
+      "dependencies": {
+        "@subtitle/core": "workspace:*",
+        "@subtitle/format-api": "workspace:*",
       },
       "devDependencies": {
         "@types/bun": "^1.3.14",
@@ -697,8 +724,6 @@
 
     "@ptl/store": ["@ptl/store@workspace:packages/store"],
 
-    "@ptl/subtitle-core": ["@ptl/subtitle-core@workspace:packages/subtitle-core"],
-
     "@ptl/subtitle-editor-core": ["@ptl/subtitle-editor-core@workspace:packages/subtitle-editor-core"],
 
     "@ptl/timeline-core": ["@ptl/timeline-core@workspace:packages/timeline-core"],
@@ -844,6 +869,12 @@
     "@sinclair/typebox": ["@sinclair/typebox@0.34.48", "", {}, "sha512-kKJTNuK3AQOrgjjotVxMrCn1sUJwM76wMszfq1kdU4uYVJjvEWuFQ6HgvLt4Xz3fSmZlTOxJ/Ie13KnIcWQXFA=="],
 
     "@sindresorhus/merge-streams": ["@sindresorhus/merge-streams@4.0.0", "", {}, "sha512-tlqY9xq5ukxTUZBmoOp+m61cqwQD5pHJtFY3Mn8CA8ps6yghLH/Hw8UPdqg4OLmFW3IFlcXnQNmo/dh8HzXYIQ=="],
+
+    "@subtitle/core": ["@subtitle/core@workspace:packages/subtitle-core"],
+
+    "@subtitle/format-api": ["@subtitle/format-api@workspace:packages/subtitle-format-api"],
+
+    "@subtitle/format-srt": ["@subtitle/format-srt@workspace:packages/subtitle-format-srt"],
 
     "@tailwindcss/node": ["@tailwindcss/node@4.3.0", "", { "dependencies": { "@jridgewell/remapping": "^2.3.5", "enhanced-resolve": "^5.21.0", "jiti": "^2.6.1", "lightningcss": "1.32.0", "magic-string": "^0.30.21", "source-map-js": "^1.2.1", "tailwindcss": "4.3.0" } }, "sha512-aFb4gUhFOgdh9AXo4IzBEOzBkkAxm9VigwDJnMIYv3lcfXCJVesNfbEaBl4BNgVRyid92AmdviqwBUBRKSeY3g=="],
 

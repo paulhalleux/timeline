@@ -1,7 +1,7 @@
 {
-  "name": "@ptl/subtitle-core",
+  "name": "@subtitle/core",
   "version": "0.0.0",
-  "description": "Platform-independent subtitle documents, codecs, and editing operations",
+  "description": "Canonical platform-independent subtitle document model and operations",
   "files": [
     "dist"
   ],

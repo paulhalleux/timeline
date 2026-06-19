@@ -11,6 +11,14 @@ export default defineConfig({
         find: /^@ptl\/timeline-react$/,
         replacement: path.resolve(__dirname, "../../packages/timeline-react/src/index.ts"),
       },
+      {
+        find: /^@ptl\/subtitle-editor-core$/,
+        replacement: path.resolve(__dirname, "../../packages/subtitle-editor-core/src/index.ts"),
+      },
+      {
+        find: /^@subtitle\/core$/,
+        replacement: path.resolve(__dirname, "../../packages/subtitle-core/src/index.ts"),
+      },
       { find: "@", replacement: path.resolve(__dirname, "./src") },
     ],
     dedupe: ["react", "react-dom"],

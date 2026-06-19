@@ -7,8 +7,9 @@ import {
   srtFormat,
   updateCue,
   type SubtitleCue,
+  type SubtitleDocument,
   type SubtitleFormat,
-} from "@ptl/subtitle-core";
+} from "@subtitle/core";
 
 import type {
   MediaImportInput,
@@ -51,11 +52,12 @@ export const subtitleEditorPlugin = createPlugin({
       }),
       selectedCueId: "cue-1",
       playheadMs: 0,
+      playing: false,
     });
     owner.add(state);
 
     const importSubtitles = actions.register(
-      createAction<SubtitleImportInput>({
+      createAction<SubtitleImportInput, SubtitleDocument>({
         id: "subtitle-editor.import-subtitles",
         title: "Import subtitle document",
         category: "Subtitle",
@@ -73,7 +75,9 @@ export const subtitleEditorPlugin = createPlugin({
             ...state.get(),
             document,
             selectedCueId: document.cues[0]?.id,
+            playheadMs: 0,
           });
+          return document;
         },
       }),
     );
@@ -116,6 +120,23 @@ export const subtitleEditorPlugin = createPlugin({
           state.set({
             ...current,
             document: updateCue(current.document, current.selectedCueId, input),
+          });
+        },
+      }),
+    );
+    const updateCueById = actions.register(
+      createAction<{
+        readonly cueId: string;
+        readonly patch: Partial<Omit<SubtitleCue, "id">>;
+      }>({
+        id: "subtitle-editor.update-cue",
+        title: "Update subtitle cue",
+        handler: ({ input }) => {
+          const current = state.get();
+          if (!current.document) return;
+          state.set({
+            ...current,
+            document: updateCue(current.document, input.cueId, input.patch),
           });
         },
       }),
@@ -170,6 +191,16 @@ export const subtitleEditorPlugin = createPlugin({
         },
       }),
     );
+    const togglePlayback = actions.register(
+      createAction<void>({
+        id: "subtitle-editor.toggle-playback",
+        title: "Play or pause",
+        category: "Playback",
+        handler: () => {
+          state.set({ ...state.get(), playing: !state.get().playing });
+        },
+      }),
+    );
 
     return {
       expose: {
@@ -181,9 +212,11 @@ export const subtitleEditorPlugin = createPlugin({
           importMedia,
           selectCue,
           updateSelectedCue,
+          updateCue: updateCueById,
           addCue,
           deleteSelectedCue,
           setPlayhead,
+          togglePlayback,
         },
       },
     };

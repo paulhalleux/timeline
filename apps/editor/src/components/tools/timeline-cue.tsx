@@ -1,0 +1,123 @@
+import { useRef } from "react";
+import type { PointerEvent } from "react";
+import type { SubtitleCue } from "@subtitle/core";
+import { usePlatform } from "@ptl/platform-react";
+import { subtitleEditorPlugin } from "@ptl/subtitle-editor-core";
+import { useTimeline, ViewportItem } from "@ptl/timeline-react";
+import { cn } from "@ptl/ui";
+
+type DragMode = "move" | "start" | "end";
+
+const formatDuration = (cue: SubtitleCue): string =>
+  `${((cue.endMs - cue.startMs) / 1_000).toFixed(1)}s`;
+
+/** Selectable subtitle cue with move and edge-resize interactions. */
+export const TimelineCue = ({
+  cue,
+  selected,
+}: {
+  readonly cue: SubtitleCue;
+  readonly selected: boolean;
+}) => {
+  const platform = usePlatform();
+  const editor = platform.plugins.get(subtitleEditorPlugin);
+  const timeline = useTimeline();
+  const drag = useRef<
+    | {
+        readonly mode: DragMode;
+        readonly pointerX: number;
+        readonly startMs: number;
+        readonly endMs: number;
+      }
+    | undefined
+  >(undefined);
+
+  const startDrag = (event: PointerEvent<HTMLElement>, mode: DragMode): void => {
+    event.preventDefault();
+    event.stopPropagation();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current = {
+      mode,
+      pointerX: event.clientX,
+      startMs: cue.startMs,
+      endMs: cue.endMs,
+    };
+    void platform.actions.execute(editor.actions.selectCue, { cueId: cue.id });
+  };
+
+  const moveDrag = (event: PointerEvent<HTMLElement>): void => {
+    const current = drag.current;
+    if (!current || !event.currentTarget.hasPointerCapture(event.pointerId)) {
+      return;
+    }
+    const deltaMs = Math.round(timeline.pxToUnit(event.clientX - current.pointerX));
+    const minimumDuration = 100;
+    const patch =
+      current.mode === "move"
+        ? {
+            startMs: Math.max(0, current.startMs + deltaMs),
+            endMs: Math.max(0, current.startMs + deltaMs) + (current.endMs - current.startMs),
+          }
+        : current.mode === "start"
+          ? {
+              startMs: Math.max(
+                0,
+                Math.min(current.startMs + deltaMs, current.endMs - minimumDuration),
+              ),
+            }
+          : {
+              endMs: Math.max(current.startMs + minimumDuration, current.endMs + deltaMs),
+            };
+    void platform.actions.execute(editor.actions.updateCue, {
+      cueId: cue.id,
+      patch,
+    });
+  };
+
+  const endDrag = (event: PointerEvent<HTMLElement>): void => {
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    drag.current = undefined;
+  };
+
+  return (
+    <ViewportItem
+      start={cue.startMs}
+      end={cue.endMs}
+      className={cn(
+        "group top-2 h-14 min-w-6 overflow-hidden rounded border bg-muted text-[10px] shadow-sm",
+        selected && "border-primary bg-primary/20 ring-1 ring-primary/30",
+      )}
+    >
+      <button
+        type="button"
+        className="flex h-full w-full cursor-grab flex-col overflow-hidden px-2 py-1 text-left active:cursor-grabbing"
+        onPointerDown={(event) => startDrag(event, "move")}
+        onPointerMove={moveDrag}
+        onPointerUp={endDrag}
+      >
+        <span className="truncate font-medium">{cue.text || "Empty cue"}</span>
+        <span className="mt-auto font-mono text-[9px] text-muted-foreground">
+          {formatDuration(cue)}
+        </span>
+      </button>
+      <button
+        type="button"
+        aria-label={`Resize start of ${cue.text}`}
+        className="absolute inset-y-0 left-0 w-1.5 cursor-ew-resize bg-primary/0 transition-colors group-hover:bg-primary/50"
+        onPointerDown={(event) => startDrag(event, "start")}
+        onPointerMove={moveDrag}
+        onPointerUp={endDrag}
+      />
+      <button
+        type="button"
+        aria-label={`Resize end of ${cue.text}`}
+        className="absolute inset-y-0 right-0 w-1.5 cursor-ew-resize bg-primary/0 transition-colors group-hover:bg-primary/50"
+        onPointerDown={(event) => startDrag(event, "end")}
+        onPointerMove={moveDrag}
+        onPointerUp={endDrag}
+      />
+    </ViewportItem>
+  );
+};
