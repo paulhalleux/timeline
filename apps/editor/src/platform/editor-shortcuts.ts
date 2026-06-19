@@ -21,21 +21,23 @@ const splitCueAction = createAction({
   handler: () => undefined,
 });
 
-const togglePlaybackAction = createAction({
+/** Toggles playback from shortcuts or a panel-header action toolbar. */
+export const togglePlaybackAction = createAction({
   id: "editor.toggle-playback",
   title: "Play or pause",
   category: "Playback",
   handler: () => undefined,
 });
 
-const addCueAction = createAction({
+/** Adds a cue from shortcuts or a panel-header action toolbar. */
+export const addCueAction = createAction({
   id: "editor.add-cue",
   title: "Add subtitle cue",
   category: "Subtitle",
   handler: () => undefined,
 });
 
-/** Mock editor actions exposed through the platform action registry. */
+/** Editor actions exposed through the platform action registry. */
 export const editorActions = [
   saveAction,
   exportAction,

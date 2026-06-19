@@ -10,7 +10,12 @@ import {
   projectTool,
   timelineTool,
 } from "./editor-definitions";
-import { editorActions, editorShortcuts } from "./editor-shortcuts";
+import {
+  addCueAction,
+  editorActions,
+  editorShortcuts,
+  togglePlaybackAction,
+} from "./editor-shortcuts";
 
 /** Contributes the first editor workspace and Dock tools. */
 export const editorPlugin = createPlugin({
@@ -43,6 +48,10 @@ export const editorPlugin = createPlugin({
         },
         workspace: editorWorkspace,
         shortcuts: editorShortcuts,
+        actions: {
+          togglePlayback: togglePlaybackAction,
+          addCue: addCueAction,
+        },
       },
     };
   },

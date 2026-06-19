@@ -6,6 +6,8 @@ import {
   CircleAlert,
   FolderOpen,
   History,
+  Play,
+  Plus,
   SlidersHorizontal,
 } from "lucide-react";
 
@@ -45,6 +47,10 @@ export const editorReactPlugin = createPlugin({
         tool: editor.tools.timeline,
         component: EmptyToolPanel,
         icon: Captions,
+        headerActionIcons: {
+          [editor.actions.togglePlayback.id]: Play,
+          [editor.actions.addCue.id]: Plus,
+        },
       },
       {
         tool: editor.tools.meters,
