@@ -10,13 +10,16 @@ import {
   projectTool,
   timelineTool,
 } from "./editor-definitions";
+import { editorActions, editorShortcuts } from "./editor-shortcuts";
 
 /** Contributes the first editor workspace and Dock tools. */
 export const editorPlugin = createPlugin({
   id: "editor.features",
   dependencies: [dockPlugin] as const,
-  setup({ dependencies, extensions }) {
+  setup({ actions, dependencies, extensions, keymap }) {
     const dock = dependencies.get(dockPlugin);
+    for (const action of editorActions) actions.register(action);
+    for (const shortcut of editorShortcuts) keymap.register(shortcut);
     for (const tool of [
       projectTool,
       historyTool,
@@ -39,6 +42,7 @@ export const editorPlugin = createPlugin({
           meters: metersTool,
         },
         workspace: editorWorkspace,
+        shortcuts: editorShortcuts,
       },
     };
   },

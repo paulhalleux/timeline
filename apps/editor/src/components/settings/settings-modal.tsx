@@ -1,5 +1,3 @@
-import { useStore } from "@ptl/store/react";
-import { usePlatform } from "@ptl/platform-react";
 import {
   Button,
   Dialog,
@@ -16,6 +14,8 @@ import {
   TabsTrigger,
 } from "@ptl/ui";
 
+import { ShortcutsSettings } from "./shortcuts-settings";
+
 /** First settings surface with appearance, editing, and shortcut views. */
 export const SettingsModal = ({
   open,
@@ -24,8 +24,6 @@ export const SettingsModal = ({
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
 }) => {
-  const platform = usePlatform();
-  const shortcuts = useStore(platform.keymap.shortcuts);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="h-[min(780px,calc(100vh-2rem))] w-[min(1120px,calc(100vw-2rem))] max-w-none grid-rows-[auto_1fr_auto] p-0 sm:max-w-none">
@@ -81,27 +79,8 @@ export const SettingsModal = ({
               </SettingsRow>
             </SettingsSection>
           </TabsContent>
-          <TabsContent value="shortcuts" className="min-w-0 flex-1 overflow-auto p-5">
-            <div className="mb-3 text-sm font-medium">Keyboard shortcuts</div>
-            <div className="space-y-1">
-              {shortcuts.length === 0 ? (
-                <p className="text-xs text-muted-foreground">
-                  No custom shortcuts are registered yet.
-                </p>
-              ) : (
-                shortcuts.map((shortcut) => (
-                  <div
-                    key={shortcut.id}
-                    className="flex items-center justify-between rounded-md border px-3 py-2 text-xs"
-                  >
-                    <span>{shortcut.action.title}</span>
-                    <kbd className="rounded border bg-muted px-2 py-1 font-mono">
-                      {shortcut.displayLabel}
-                    </kbd>
-                  </div>
-                ))
-              )}
-            </div>
+          <TabsContent value="shortcuts" className="min-w-0 flex-1 overflow-hidden p-5">
+            <ShortcutsSettings />
           </TabsContent>
         </Tabs>
         <DialogFooter className="m-0">
