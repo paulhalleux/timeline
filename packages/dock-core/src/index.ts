@@ -5,12 +5,19 @@ export type {
   DockLayoutState,
   ToolPlacementState,
 } from "./layout/dock-layout-types";
+export {
+  DockLayoutValidationError,
+  normalizeDockLayout,
+  validateDockLayout,
+  type ToolLayoutEntry,
+} from "./layout/dock-layout-validation";
 export { isToolPlacement, toolPlacements, type ToolPlacement } from "./placements/tool-placement";
 export type { DockRuntime } from "./runtime/dock-runtime";
 export {
   resolveToolbarItems,
   toolbarSideForPlacement,
   type DockToolbarSide,
+  type DockToolbars,
   type ResolvedHiddenToolsMarker,
   type ResolvedToolButton,
   type ResolvedToolbarItem,

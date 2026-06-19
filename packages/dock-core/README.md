@@ -82,3 +82,9 @@ The canonical layout always contains all six tool placement records and a
 separate central workspace layout. Each placement has at most one active panel.
 Movement, reorder, visibility, active-panel changes, size normalization, and
 revision updates commit through one store notification.
+
+`validateDockLayout()` reports duplicate tools, disallowed placements, invalid
+active panels, constrained sizes, stale workspace tabs, and missing focus
+targets. `normalizeDockLayout()` recovers a complete six-placement layout from
+stale persisted state. Toolbar models are derived from runtime state and add a
+single dotted hidden-tools marker per side when needed.

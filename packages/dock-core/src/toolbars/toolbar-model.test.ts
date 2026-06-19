@@ -53,6 +53,7 @@ describe("toolbar model", () => {
         title: "first",
         placement: "left-top",
         toggled: true,
+        active: false,
         order: 10,
       },
       {
@@ -61,6 +62,7 @@ describe("toolbar model", () => {
         title: "second",
         placement: "bottom-left",
         toggled: true,
+        active: false,
         order: 20,
       },
       {

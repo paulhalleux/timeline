@@ -4,6 +4,7 @@ import type { WritableDraft } from "immer";
 import type { DockCommandResult, DockToolCommand } from "../commands/dock-command";
 import type { DockLayoutState } from "../layout/dock-layout-types";
 import type { ToolPlacement } from "../placements/tool-placement";
+import type { DockToolbars } from "../toolbars/toolbar-model";
 import type { AnyToolDefinition, ToolDefinition } from "./tool-definition";
 
 /** Complete runtime state for one contributed singleton tool. */
@@ -43,6 +44,7 @@ export interface ToolHandle<TState> {
 export interface ToolRuntimeService {
   readonly tools: ReadonlyStore<readonly ToolRuntimeState[]>;
   readonly layout: ReadonlyStore<DockLayoutState>;
+  readonly toolbars: ReadonlyStore<DockToolbars>;
   readonly focusRequest: ReadonlyStore<ToolFocusRequest | undefined>;
   get<TState>(definition: ToolDefinition<TState>): ToolHandle<TState>;
   execute(command: DockToolCommand): Promise<DockCommandResult>;

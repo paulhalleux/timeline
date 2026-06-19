@@ -71,6 +71,35 @@ describe("tool runtime", () => {
     });
 
     await timeline.show();
+    expect(runtime.toolbars.get().left).toEqual([
+      {
+        type: "tool",
+        toolId: "fixed",
+        title: "Fixed",
+        placement: "left-top",
+        toggled: false,
+        active: false,
+        order: 0,
+      },
+      {
+        type: "tool",
+        toolId: "timeline",
+        title: "Timeline",
+        placement: "bottom-left",
+        toggled: true,
+        active: true,
+        order: 10,
+      },
+      {
+        type: "tool",
+        toolId: "problems",
+        title: "Problems",
+        placement: "bottom-left",
+        toggled: false,
+        active: false,
+        order: 20,
+      },
+    ]);
     timeline.updateState((state) => {
       state.zoom = 2;
     });
@@ -90,6 +119,11 @@ describe("tool runtime", () => {
       state: { zoom: 2 },
     });
     expect(runtime.layout.get().tools["bottom-left"].toolIds).not.toContain("timeline");
+    expect(runtime.toolbars.get().left.at(-1)).toEqual({
+      type: "hidden-tools",
+      side: "left",
+      hiddenToolIds: ["timeline"],
+    });
 
     await timeline.restore();
     expect(timeline.snapshot.get()).toMatchObject({

@@ -11,6 +11,7 @@ import type {
 } from "../layout/dock-layout-types";
 import type { ToolPlacement } from "../placements/tool-placement";
 import type { WorkspaceLayoutState } from "../workspaces/workspace-runtime-types";
+import { resolveToolbarItems, type DockToolbars } from "../toolbars/toolbar-model";
 import type { AnyToolDefinition, ToolDefinition } from "./tool-definition";
 import {
   InvalidPlacementSizeError,
@@ -84,6 +85,21 @@ export const createToolRuntime = (
   const focusRequest = createDerivedStore(root, (value) => value.focusRequest, {
     name: "dock.tool-focus-request",
   });
+  const toolbars = createDerivedStore(
+    root,
+    (value): DockToolbars => {
+      const entries = value.tools.map((state) => ({
+        definition: definitionById.get(state.toolId)!,
+        presentation: state,
+        active: state.active,
+      }));
+      return Object.freeze({
+        left: resolveToolbarItems("left", entries),
+        right: resolveToolbarItems("right", entries),
+      });
+    },
+    { name: "dock.toolbars" },
+  );
   const layout = createDerivedStore(
     [root, workspaceLayout] as const,
     (value, workspace): DockLayoutState =>
@@ -440,6 +456,7 @@ export const createToolRuntime = (
   const service: ToolRuntimeService = Object.freeze({
     tools,
     layout,
+    toolbars,
     focusRequest,
     get<TState>(definition: ToolDefinition<TState>): ToolHandle<TState> {
       requireDefinition(definition);
@@ -469,6 +486,7 @@ export const createToolRuntime = (
       definitionSubscription.dispose();
       tools.dispose();
       layout.dispose();
+      toolbars.dispose();
       focusRequest.dispose();
       root.dispose();
     },

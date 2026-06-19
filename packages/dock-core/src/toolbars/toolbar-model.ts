@@ -12,6 +12,7 @@ export interface ResolvedToolButton {
   readonly title: string;
   readonly placement: ToolPlacement;
   readonly toggled: boolean;
+  readonly active: boolean;
   readonly order: number;
 }
 
@@ -29,6 +30,13 @@ export type ResolvedToolbarItem = ResolvedToolButton | ResolvedHiddenToolsMarker
 export interface ToolPresentationEntry {
   readonly definition: ToolDefinition;
   readonly presentation: ToolPresentationState;
+  readonly active?: boolean;
+}
+
+/** Complete resolved launcher model for both toolbar sides. */
+export interface DockToolbars {
+  readonly left: readonly ResolvedToolbarItem[];
+  readonly right: readonly ResolvedToolbarItem[];
 }
 
 /**
@@ -71,13 +79,14 @@ export const resolveToolbarItems = (
         left.presentation.toolbarOrder - right.presentation.toolbarOrder ||
         left.definition.id.localeCompare(right.definition.id),
     )
-    .map(({ definition, presentation }) =>
+    .map(({ definition, presentation, active }) =>
       Object.freeze({
         type: "tool" as const,
         toolId: definition.id,
         title: definition.title,
         placement: presentation.placement,
         toggled: presentation.panelVisible,
+        active: active ?? false,
         order: presentation.toolbarOrder,
       }),
     );
