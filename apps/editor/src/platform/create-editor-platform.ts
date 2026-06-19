@@ -1,7 +1,7 @@
 import { createPlatform } from "@ptl/platform-core";
 import { dockPlugin } from "@ptl/dock-core";
 import { dockReactPlugin } from "@ptl/dock-react";
-import { srtPlugin, subtitlePlugin } from "@subtitle/platform";
+import { srtPlugin, subtitlePlugin, webVttPlugin } from "@subtitle/platform";
 
 import { editorPlugin } from "./editor-plugin";
 import { editorReactPlugin } from "./editor-react-plugin";
@@ -13,6 +13,7 @@ export const createEditorPlatform = async () => {
       editorReactPlugin,
       editorPlugin,
       srtPlugin,
+      webVttPlugin,
       subtitlePlugin,
       dockReactPlugin,
       dockPlugin,

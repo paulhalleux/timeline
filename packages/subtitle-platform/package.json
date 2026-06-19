@@ -29,7 +29,8 @@
     "@subtitle/core": "workspace:*",
     "@subtitle/editor-core": "workspace:*",
     "@subtitle/format-api": "workspace:*",
-    "@subtitle/format-srt": "workspace:*"
+    "@subtitle/format-srt": "workspace:*",
+    "@subtitle/format-webvtt": "workspace:*"
   },
   "devDependencies": {
     "@types/bun": "^1.3.14",

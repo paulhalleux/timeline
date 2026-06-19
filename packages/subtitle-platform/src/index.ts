@@ -1,5 +1,6 @@
 export type { MediaImportInput, SubtitleMedia, SubtitleMediaImporter } from "./media-types";
 export { srtPlugin } from "./srt-plugin";
+export { webVttPlugin } from "./webvtt-plugin";
 export {
   defaultSubtitleFormat,
   snapTimingToFrames,
