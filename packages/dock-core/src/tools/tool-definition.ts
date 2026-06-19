@@ -26,6 +26,7 @@ export interface ToolDefinitionOptions<TState> {
   readonly constraints?: ToolConstraints;
   readonly toolbarOrder?: number;
   readonly panelOrder?: number;
+  readonly defaultPanelVisible?: boolean;
   readonly createState?: () => TState;
 }
 
@@ -40,6 +41,7 @@ export interface ToolDefinition<TState = unknown> {
     Pick<ToolConstraints, "maxWidth" | "maxHeight">;
   readonly toolbarOrder: number;
   readonly panelOrder: number;
+  readonly defaultPanelVisible: boolean;
   readonly createState: () => TState;
   readonly __state?: TState;
 }
@@ -132,6 +134,7 @@ export const createTool = <TState = undefined>(
     constraints,
     toolbarOrder: options.toolbarOrder ?? 0,
     panelOrder: options.panelOrder ?? 0,
+    defaultPanelVisible: options.defaultPanelVisible ?? false,
     createState: options.createState ?? (() => undefined as TState),
   });
 };
