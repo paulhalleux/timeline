@@ -88,19 +88,21 @@ export const TimelineCue = ({
       start={subtitleTimeToMilliseconds(cue.timing.start)}
       end={subtitleTimeToMilliseconds(cue.timing.end)}
       className={cn(
-        "group top-2 h-14 min-w-6 overflow-hidden rounded border bg-muted text-[10px] shadow-sm",
-        selected && "border-primary bg-primary/20 ring-1 ring-primary/30",
+        "group top-1 h-7 min-w-5 overflow-hidden rounded-sm border border-sky-500/40 bg-sky-500/15 text-[9px] shadow-sm",
+        selected && "border-primary bg-primary/25 ring-1 ring-primary/40",
       )}
     >
       <button
         type="button"
-        className="flex h-full w-full cursor-grab flex-col overflow-hidden px-2 py-1 text-left active:cursor-grabbing"
+        className="flex h-full w-full cursor-grab items-center overflow-hidden px-1.5 text-left active:cursor-grabbing"
         onPointerDown={(event) => startDrag(event, "move")}
         onPointerMove={moveDrag}
         onPointerUp={endDrag}
       >
-        <span className="truncate font-medium">{subtitleCueText(cue) || "Empty cue"}</span>
-        <span className="mt-auto font-mono text-[9px] text-muted-foreground">
+        <span className="min-w-0 flex-1 truncate font-medium">
+          {subtitleCueText(cue) || "Empty cue"}
+        </span>
+        <span className="ml-1 shrink-0 font-mono text-[8px] text-muted-foreground">
           {formatDuration(cue)}
         </span>
       </button>

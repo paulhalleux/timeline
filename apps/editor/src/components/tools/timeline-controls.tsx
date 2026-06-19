@@ -20,9 +20,14 @@ export const TimelineControls = () => {
   const zoom = useTimelineStore((current) => current.getZoomLevel());
   const visibleRange = useTimelineStore((current) => current.getVisibleRange());
   const [{ playing, position }] = usePlayhead();
-  const zoomAroundCenter = (nextZoom: number): void => {
-    const center = timeline.getViewport().select((state) => state.widthPx) / 2;
-    timeline.setZoom(Math.max(0, Math.min(1, nextZoom)), center);
+  const zoomAtPlayhead = (nextZoom: number): void => {
+    const bounds = timeline.getBounds();
+    const viewportWidth = timeline.getViewport().select((state) => state.widthPx);
+    const positionRatio = Math.max(
+      0,
+      Math.min(1, (position - bounds.start) / Math.max(1, visibleRange)),
+    );
+    timeline.setZoom(Math.max(0, Math.min(1, nextZoom)), positionRatio * viewportWidth);
   };
 
   return (
@@ -59,7 +64,7 @@ export const TimelineControls = () => {
         variant="ghost"
         size="icon-xs"
         aria-label="Zoom out timeline"
-        onClick={() => zoomAroundCenter(zoom - 0.1)}
+        onClick={() => zoomAtPlayhead(zoom - 0.1)}
       >
         <ZoomOut />
       </Button>
@@ -70,14 +75,14 @@ export const TimelineControls = () => {
         step={0.01}
         value={zoom}
         aria-label="Timeline zoom"
-        className="h-1 w-28 cursor-ew-resize accent-primary"
-        onChange={(event) => zoomAroundCenter(Number(event.currentTarget.value))}
+        className="h-1 w-24 cursor-ew-resize accent-primary"
+        onChange={(event) => zoomAtPlayhead(Number(event.currentTarget.value))}
       />
       <Button
         variant="ghost"
         size="icon-xs"
         aria-label="Zoom in timeline"
-        onClick={() => zoomAroundCenter(zoom + 0.1)}
+        onClick={() => zoomAtPlayhead(zoom + 0.1)}
       >
         <ZoomIn />
       </Button>
@@ -96,8 +101,8 @@ export const TimelineControls = () => {
         {playing ? <Pause /> : <Play />}
       </Button>
       <span className="font-mono text-[10px] text-muted-foreground">{formatTime(position)}</span>
-      <span className="ml-auto text-[10px] text-muted-foreground">
-        Ctrl+wheel to zoom · middle-drag to pan
+      <span className="ml-auto hidden text-[10px] text-muted-foreground xl:inline">
+        Ctrl+wheel zooms at pointer · middle-drag pans
       </span>
     </div>
   );

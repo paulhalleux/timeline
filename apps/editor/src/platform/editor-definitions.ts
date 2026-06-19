@@ -6,7 +6,7 @@ export const projectTool = createTool({
   title: "Project",
   defaultPlacement: "left-top",
   defaultPanelVisible: true,
-  constraints: { minWidth: 220, preferredWidth: 280, maxWidth: 440 },
+  constraints: { minWidth: 180, preferredWidth: 240, maxWidth: 400 },
 });
 
 /** Edit history shown in the lower-left Dock placement. */
@@ -26,6 +26,16 @@ export const inspectorTool = createTool({
   constraints: { minWidth: 240, preferredWidth: 320, maxWidth: 520 },
 });
 
+/** Editable cue list shown as an independent dock panel. */
+export const cueListTool = createTool({
+  id: "editor.cue-list",
+  title: "Cue List",
+  defaultPlacement: "right-top",
+  defaultPanelVisible: true,
+  allowedPlacements: ["left-top", "left-bottom", "right-top", "right-bottom"],
+  constraints: { minWidth: 220, preferredWidth: 400, maxWidth: 720 },
+});
+
 /** Validation and export problems shown in the lower-right placement. */
 export const problemsTool = createTool({
   id: "editor.problems",
@@ -34,21 +44,8 @@ export const problemsTool = createTool({
   constraints: { minWidth: 240, preferredWidth: 320, maxWidth: 520 },
 });
 
-/** Audio and playback meters shown beside the timeline. */
-export const metersTool = createTool({
-  id: "editor.meters",
-  title: "Meters",
-  defaultPlacement: "bottom-right",
-  defaultPanelVisible: true,
-  constraints: {
-    minHeight: 160,
-    preferredHeight: 240,
-    maxHeight: 520,
-  },
-});
-
 /** Primary document editing workspace. */
 export const editorWorkspace = createWorkspace({
   id: "editor.document",
-  title: "Editor",
+  title: "Player",
 });

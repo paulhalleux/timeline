@@ -1,7 +1,6 @@
 import { createPlugin } from "@ptl/platform-core";
 import { dockReactPlugin } from "@ptl/dock-react";
 import {
-  AudioLines,
   Captions,
   CircleAlert,
   FolderOpen,
@@ -9,12 +8,13 @@ import {
   Play,
   Plus,
   SlidersHorizontal,
+  ListVideo,
 } from "lucide-react";
 
 import { editorPlugin } from "./editor-plugin";
 import { HistoryPanel } from "@/components/tools/history-panel";
+import { CueListPanel } from "@/components/tools/cue-list-panel";
 import { InspectorPanel } from "@/components/tools/inspector-panel";
-import { MediaPanel } from "@/components/tools/media-panel";
 import { ProblemsPanel } from "@/components/tools/problems-panel";
 import { ProjectPanel } from "@/components/tools/project-panel";
 import { SubtitleTimelinePanel } from "@/components/tools/subtitle-timeline-panel";
@@ -39,6 +39,11 @@ export const editorReactPlugin = createPlugin({
         icon: History,
       },
       {
+        tool: editor.tools.cueList,
+        component: CueListPanel,
+        icon: ListVideo,
+      },
+      {
         tool: editor.tools.inspector,
         component: InspectorPanel,
         icon: SlidersHorizontal,
@@ -56,11 +61,6 @@ export const editorReactPlugin = createPlugin({
           [editor.actions.togglePlayback.id]: Play,
           [editor.actions.addCue.id]: Plus,
         },
-      },
-      {
-        tool: editor.tools.meters,
-        component: MediaPanel,
-        icon: AudioLines,
       },
     ] as const;
     for (const renderer of toolRenderers) {

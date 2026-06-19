@@ -27,6 +27,33 @@ describe("subtitle platform bridge", () => {
     expect(platform.context.get(subtitleCanUndo)).toBe(true);
     await platform.actions.execute(subtitle.actions.undo);
     expect(subtitle.editor.documentState.get().dirty).toBe(false);
+    subtitle.editor.setSelection([cue.id], cue.id);
+    subtitle.editor.setPlayhead(cue.timing.start);
+    await platform.actions.execute(subtitle.actions.splitCue);
+    expect(subtitle.editor.documentState.get().document!.tracks[0]!.cues).toHaveLength(2);
+    subtitle.editor.setSelection(
+      subtitle.editor.documentState
+        .get()
+        .document!.tracks[0]!.cues.map((candidate) => candidate.id),
+    );
+    await platform.actions.execute(subtitle.actions.mergeCues);
+    expect(subtitle.editor.documentState.get().document!.tracks[0]!.cues).toHaveLength(1);
+    await platform.dispose();
+  });
+
+  test("creates empty documents and exports real bytes", async () => {
+    const platform = createPlatform({
+      plugins: [srtPlugin, subtitlePlugin, dockPlugin],
+    });
+    await platform.start();
+    const subtitle = platform.plugins.get(subtitlePlugin);
+    await platform.actions.execute(subtitle.actions.newSubtitle);
+    expect(subtitle.editor.documentState.get().document).toBeDefined();
+    const result = await platform.actions.execute(subtitle.actions.exportSubtitle, {
+      format: platform.plugins.get(srtPlugin).format,
+    });
+    expect(result.fileExtension).toBe("srt");
+    expect(result.bytes.length).toBeGreaterThan(0);
     await platform.dispose();
   });
 });

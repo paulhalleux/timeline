@@ -3,10 +3,10 @@ import { createTool, dockPlugin } from "@ptl/dock-core";
 import { subtitlePlugin } from "@subtitle/platform";
 
 import {
+  cueListTool,
   editorWorkspace,
   historyTool,
   inspectorTool,
-  metersTool,
   problemsTool,
   projectTool,
 } from "./editor-definitions";
@@ -27,19 +27,19 @@ export const editorPlugin = createPlugin({
       allowedPlacements: ["left-bottom", "right-bottom", "bottom-left", "bottom-right"],
       headerActions: [subtitle.actions.togglePlayback, subtitle.actions.addCue],
       constraints: {
-        minHeight: 160,
-        preferredHeight: 240,
-        maxHeight: 520,
+        minHeight: 110,
+        preferredHeight: 170,
+        maxHeight: 360,
       },
     });
     extensions.contribute(subtitle.mediaImporters, browserMediaImporter);
     for (const tool of [
       projectTool,
       historyTool,
+      cueListTool,
       inspectorTool,
       problemsTool,
       timelineTool,
-      metersTool,
     ]) {
       extensions.contribute(dock.tools, tool);
     }
@@ -49,10 +49,10 @@ export const editorPlugin = createPlugin({
         tools: {
           project: projectTool,
           history: historyTool,
+          cueList: cueListTool,
           inspector: inspectorTool,
           problems: problemsTool,
           timeline: timelineTool,
-          meters: metersTool,
         },
         workspace: editorWorkspace,
         shortcuts: Object.values(subtitle.shortcuts),

@@ -41,9 +41,9 @@ export const SubtitleTimelinePanel = () => {
     () =>
       new TimelineCore({
         minVisibleRange: 1_000,
-        maxVisibleRange: Math.max(duration, 60_000),
-        visibleRange: Math.min(Math.max(duration, 10_000), 60_000),
-        headerOffsetPx: 90,
+        maxVisibleRange: 1_000 * 60 * 2,
+        visibleRange: 10_000,
+        headerOffsetPx: 76,
         modules: [
           new RulerModule(),
           new WaveformModule(),
@@ -51,7 +51,7 @@ export const SubtitleTimelinePanel = () => {
           new ViewportDragModule(),
         ],
       }),
-    [duration],
+    [],
   );
 
   useEffect(() => {
@@ -87,16 +87,16 @@ export const SubtitleTimelinePanel = () => {
     <TimelineProvider timeline={timeline}>
       <Timeline.Root className="bg-background text-xs">
         <Timeline.Layers className="min-h-0">
-          <Timeline.Viewport className="overflow-hidden">
-            <div className="min-w-full">
-              <Ruler.Root className="h-7 border-b bg-muted/20">
-                <Ruler.Header className="border-r px-2 py-1 text-muted-foreground">
+          <Timeline.Viewport className="overflow-hidden bg-muted/5">
+            <div className="min-w-full select-none">
+              <Ruler.Root className="h-6 border-b bg-muted/30">
+                <Ruler.Header className="border-r px-2 py-1 text-[9px] font-medium uppercase tracking-wide text-muted-foreground">
                   Time
                 </Ruler.Header>
                 <Ruler.Ticks>
                   {({ unit, left }) => (
                     <div
-                      className="absolute top-0 h-full border-l px-1 pt-1 font-mono text-[9px] text-muted-foreground"
+                      className="absolute top-0 h-full border-l border-border/60 px-1 pt-1 font-mono text-[8px] text-muted-foreground"
                       style={{ left }}
                     >
                       {formatTime(unit)}
@@ -104,15 +104,19 @@ export const SubtitleTimelinePanel = () => {
                   )}
                 </Ruler.Ticks>
               </Ruler.Root>
-              <Waveform.Root className="h-16 border-b">
-                <Waveform.Header className="border-r p-2 text-muted-foreground">
-                  Waveform
+              <Waveform.Root className="h-7 border-b bg-muted/15">
+                <Waveform.Header className="flex items-center border-r px-2 text-[9px] font-medium uppercase tracking-wide text-muted-foreground">
+                  Audio
                 </Waveform.Header>
-                <Waveform.Canvas height={64} color="rgb(14 165 233 / .65)" />
+                <Waveform.Canvas
+                  height={28}
+                  color="rgb(56 189 248 / .5)"
+                  backgroundColor="transparent"
+                />
               </Waveform.Root>
-              <Track.Root height={72} className="border-b">
-                <Track.Header className="border-r p-2 text-muted-foreground">
-                  Subtitles
+              <Track.Root height={36} className="border-b bg-background/70">
+                <Track.Header className="flex items-center border-r px-2 text-[9px] font-medium uppercase tracking-wide text-muted-foreground">
+                  Cues
                 </Track.Header>
                 <Track.Content>
                   {cues.map((cue) => (

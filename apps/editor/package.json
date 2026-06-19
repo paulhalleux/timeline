@@ -23,6 +23,7 @@
     "@ptl/ui": "workspace:*",
     "@subtitle/core": "workspace:*",
     "@subtitle/editor-core": "workspace:*",
+    "@subtitle/format-api": "workspace:*",
     "@subtitle/platform": "workspace:*",
     "clsx": "^2.1.1",
     "lucide-react": "^1.17.0",

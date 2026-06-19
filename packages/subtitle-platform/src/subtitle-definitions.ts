@@ -61,7 +61,7 @@ export const subtitleFileMenu = createMenuRoot({
   id: "subtitle.file",
   title: "File",
   order: 10,
-  groupOrder: ["open", "save", "export", "close"],
+  groupOrder: ["document"],
 });
 
 /** Dynamic export targets nested under the subtitle file menu. */

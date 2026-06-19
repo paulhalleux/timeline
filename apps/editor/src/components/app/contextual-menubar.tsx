@@ -2,7 +2,6 @@ import type { MenuDefinition, ResolvedMenuItem } from "@ptl/platform-core";
 import { useStore } from "@ptl/store/react";
 import { usePlatform } from "@ptl/platform-react";
 import {
-  Menubar,
   MenubarCheckboxItem,
   MenubarContent,
   MenubarItem,
@@ -14,6 +13,8 @@ import {
   MenubarSubTrigger,
   MenubarTrigger,
 } from "@ptl/ui";
+
+import { downloadMenuExportResult } from "@/platform/browser-download";
 
 const MenuItems = ({ items }: { readonly items: readonly ResolvedMenuItem[] }) => {
   const platform = usePlatform();
@@ -40,7 +41,7 @@ const MenuItems = ({ items }: { readonly items: readonly ResolvedMenuItem[] }) =
         disabled={!item.enabled}
         {...(item.type === "toggle" ? { checked: item.checked ?? false } : {})}
         onClick={() => {
-          void platform.menus.invoke(item.id);
+          void platform.menus.invoke(item.id).then(downloadMenuExportResult);
         }}
       >
         {item.title}
@@ -75,13 +76,4 @@ export const ContextualMenubar = ({
   definition,
 }: {
   readonly definition: ContextualMenubarDefinition;
-}) => (
-  <Menubar
-    data-contextual-menubar={definition.id}
-    className="h-8 rounded-none border-0 border-l bg-transparent p-0 pl-1 shadow-none"
-  >
-    {definition.menus.map((menu) => (
-      <ContextualMenu key={menu.id} menu={menu} />
-    ))}
-  </Menubar>
-);
+}) => definition.menus.map((menu) => <ContextualMenu key={menu.id} menu={menu} />);

@@ -67,7 +67,8 @@ export const subtitlePlugin = createPlugin({
         id: "subtitle.export.submenu",
         menu: subtitleFileMenu,
         submenu: subtitleExportMenu,
-        group: "export",
+        group: "document",
+        order: 20,
       }),
     );
     settings.registerPage(subtitleSettingsPage);
@@ -122,6 +123,19 @@ export const subtitlePlugin = createPlugin({
         title: "Open subtitle document",
         category: "Subtitle",
         handler: ({ input }) => editor.open(input),
+      }),
+    );
+    const newSubtitle = actions.register(
+      createAction<void, SubtitleImportResult<unknown>>({
+        id: "subtitle.new",
+        title: "New subtitle document",
+        category: "Subtitle",
+        handler: () =>
+          editor.open({
+            fileName: "untitled.srt",
+            formatId: "srt",
+            bytes: new Uint8Array(),
+          }),
       }),
     );
     const closeSubtitle = actions.register(
@@ -218,6 +232,47 @@ export const subtitlePlugin = createPlugin({
           }),
       }),
     );
+    const splitCue = actions.register(
+      createAction<void>({
+        id: "subtitle.splitCue",
+        title: "Split cue at playhead",
+        enabled: and(subtitleHasDocument, subtitleHasSelection),
+        handler: () => {
+          const cueId = editor.uiState.get().focusedCueId;
+          if (!cueId) return;
+          const cue = editor.documentState
+            .get()
+            .document?.tracks.flatMap((track) => track.cues)
+            .find((candidate) => candidate.id === cueId);
+          if (!cue) return;
+          const playhead = editor.uiState.get().playhead;
+          const at =
+            playhead > cue.timing.start && playhead < cue.timing.end
+              ? playhead
+              : microseconds((cue.timing.start + cue.timing.end) / 2);
+          editor.execute({
+            type: "split-cue",
+            cueId,
+            at,
+          });
+        },
+      }),
+    );
+    const mergeCues = actions.register(
+      createAction<void>({
+        id: "subtitle.mergeCues",
+        title: "Merge selected cues",
+        enabled: and(subtitleHasDocument, subtitleHasSelection),
+        handler: () => {
+          const cueIds = editor.uiState.get().selectedCueIds;
+          if (cueIds.length < 2) {
+            throw new TypeError("Select at least two cues to merge");
+          }
+          editor.execute({ type: "merge-cues", cueIds });
+          editor.setSelection([cueIds[0]!], cueIds[0]);
+        },
+      }),
+    );
     const selectCue = actions.register(
       createAction<{ readonly cueId?: SubtitleCueId }>({
         id: "subtitle.selectCue",
@@ -282,7 +337,17 @@ export const subtitlePlugin = createPlugin({
         id: "subtitle.close.item",
         menu: subtitleFileMenu,
         action: closeSubtitle,
-        group: "close",
+        group: "document",
+        order: 10,
+      }),
+    );
+    menus.contribute(
+      createActionMenuItem({
+        id: "subtitle.new.item",
+        menu: subtitleFileMenu,
+        action: newSubtitle,
+        group: "document",
+        order: 5,
       }),
     );
     extensions.derive({
@@ -338,12 +403,20 @@ export const subtitlePlugin = createPlugin({
         scope: subtitleEditorScope,
         preventDefault: true,
       }),
+      splitCue: createShortcut({
+        id: "subtitle.splitCue.shortcut",
+        action: splitCue,
+        hotkey: "Mod+K",
+        scope: subtitleEditorScope,
+        preventDefault: true,
+      }),
     };
     keymap.register(shortcuts.togglePlayback);
     keymap.register(shortcuts.addCue);
     keymap.register(shortcuts.deleteCues);
     keymap.register(shortcuts.undo);
     keymap.register(shortcuts.redo);
+    keymap.register(shortcuts.splitCue);
 
     return {
       expose: {
@@ -354,12 +427,15 @@ export const subtitlePlugin = createPlugin({
         mediaImporters: subtitleMediaImporters,
         actions: {
           openSubtitle,
+          newSubtitle,
           closeSubtitle,
           exportSubtitle,
           addCue,
           deleteCues,
           updateCueTiming,
           updateCueContent,
+          splitCue,
+          mergeCues,
           selectCue,
           setPlayhead,
           togglePlayback,

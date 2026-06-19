@@ -114,7 +114,12 @@ export class ViewportDragModule implements TimelineModule<ViewportDragApi> {
         e.preventDefault();
         const zoomFactor = 1 - e.deltaY * 0.0001;
         const nonZeroZoom = Math.max(timeline.getZoomLevel(), 0.01);
-        timeline.setZoom(clamp(nonZeroZoom * zoomFactor, 0, 1));
+        const bounds = viewportElement.getBoundingClientRect();
+        const centerPx = Math.max(
+          0,
+          e.clientX - bounds.left - timeline.getViewport().getHeaderOffsetPx(),
+        );
+        timeline.setZoom(clamp(nonZeroZoom * zoomFactor, 0, 1), centerPx);
       } else if (e.deltaX !== 0) {
         e.preventDefault();
         timeline.panByPx(e.deltaX * -2);

@@ -26,6 +26,7 @@
         "@ptl/ui": "workspace:*",
         "@subtitle/core": "workspace:*",
         "@subtitle/editor-core": "workspace:*",
+        "@subtitle/format-api": "workspace:*",
         "@subtitle/platform": "workspace:*",
         "clsx": "^2.1.1",
         "lucide-react": "^1.17.0",
@@ -275,6 +276,18 @@
         "@subtitle/format-ass": "workspace:*",
         "@subtitle/format-srt": "workspace:*",
         "@subtitle/format-webvtt": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/bun": "^1.3.14",
+        "tsdown": "^0.22.2",
+        "typescript": "^6.0.3",
+      },
+    },
+    "packages/subtitle-render-core": {
+      "name": "@subtitle/render-core",
+      "version": "0.0.0",
+      "dependencies": {
+        "@subtitle/core": "workspace:*",
       },
       "devDependencies": {
         "@types/bun": "^1.3.14",
@@ -928,6 +941,8 @@
     "@subtitle/format-webvtt": ["@subtitle/format-webvtt@workspace:packages/subtitle-format-webvtt"],
 
     "@subtitle/platform": ["@subtitle/platform@workspace:packages/subtitle-platform"],
+
+    "@subtitle/render-core": ["@subtitle/render-core@workspace:packages/subtitle-render-core"],
 
     "@tailwindcss/node": ["@tailwindcss/node@4.3.0", "", { "dependencies": { "@jridgewell/remapping": "^2.3.5", "enhanced-resolve": "^5.21.0", "jiti": "^2.6.1", "lightningcss": "1.32.0", "magic-string": "^0.30.21", "source-map-js": "^1.2.1", "tailwindcss": "4.3.0" } }, "sha512-aFb4gUhFOgdh9AXo4IzBEOzBkkAxm9VigwDJnMIYv3lcfXCJVesNfbEaBl4BNgVRyid92AmdviqwBUBRKSeY3g=="],
 
