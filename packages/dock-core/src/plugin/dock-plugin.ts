@@ -1,5 +1,14 @@
-import { createExtensionPoint, createPlugin, type ExtensionPoint } from "@ptl/platform-core";
-import type { ContextKey } from "@ptl/platform-core";
+import {
+  and,
+  createActionMenuItem,
+  createExtensionPoint,
+  createPlugin,
+  createSubmenuMenuItem,
+  createToggleMenuItem,
+  equals,
+  type ContextKey,
+  type ExtensionPoint,
+} from "@ptl/platform-core";
 
 import { createDockFocusRuntime } from "../focus/create-dock-focus-runtime";
 import {
@@ -8,6 +17,12 @@ import {
   focusedToolId,
   focusedWorkspaceId,
 } from "../focus/dock-focus-context";
+import {
+  hiddenLeftToolsMenu,
+  hiddenRightToolsMenu,
+  panelsMenu,
+  viewMenu,
+} from "../menus/dock-menus";
 import type { DockRuntime } from "../runtime/dock-runtime";
 import { createToolRuntime } from "../tools/create-tool-runtime";
 import type { ToolDefinition } from "../tools/tool-definition";
@@ -41,6 +56,12 @@ export interface DockPluginApi {
     readonly activeWorkspaceId: ContextKey<string | undefined>;
     readonly focusedWorkspaceId: ContextKey<string | undefined>;
   };
+  readonly menus: {
+    readonly view: typeof viewMenu;
+    readonly panels: typeof panelsMenu;
+    readonly hiddenLeft: typeof hiddenLeftToolsMenu;
+    readonly hiddenRight: typeof hiddenRightToolsMenu;
+  };
 }
 
 /**
@@ -52,16 +73,87 @@ export interface DockPluginApi {
  */
 export const dockPlugin = createPlugin({
   id: "platform.dock",
-  setup({ context, extensions, owner }) {
+  setup({ actions, context, extensions, menus, owner }) {
     extensions.register(dockTools);
     extensions.register(dockWorkspaces);
+    extensions.register(viewMenu.items);
+    extensions.register(panelsMenu.items);
+    extensions.register(hiddenLeftToolsMenu.items);
+    extensions.register(hiddenRightToolsMenu.items);
+    menus.register(viewMenu);
+    menus.register(panelsMenu);
+    menus.register(hiddenLeftToolsMenu);
+    menus.register(hiddenRightToolsMenu);
+    menus.contribute(
+      createSubmenuMenuItem({
+        id: "view.panels.item",
+        menu: viewMenu,
+        submenu: panelsMenu,
+      }),
+    );
 
     const workspaceDefinitions = extensions.select(dockWorkspaces);
     const workspaceRuntime = createWorkspaceRuntime(workspaceDefinitions, owner);
     owner.add(workspaceRuntime);
     const toolDefinitions = extensions.select(dockTools);
-    const toolRuntime = createToolRuntime(toolDefinitions, workspaceRuntime.service.layout, owner);
+    const toolRuntime = createToolRuntime(
+      toolDefinitions,
+      workspaceRuntime.service.layout,
+      actions,
+      owner,
+    );
     owner.add(toolRuntime);
+    extensions.derive({
+      id: "dock.panels-menu-items",
+      source: dockTools,
+      target: panelsMenu.items,
+      key: (item) => item.id,
+      derive: (tools) =>
+        tools.map((tool) =>
+          createToggleMenuItem({
+            id: `view.panels.${tool.id}`,
+            menu: panelsMenu,
+            title: tool.title,
+            action: toolRuntime.service.getActions(tool).toggle,
+            checked: tool.context.panelVisible,
+            order: tool.toolbarOrder,
+          }),
+        ),
+    });
+    extensions.derive({
+      id: "dock.hidden-left-menu-items",
+      source: dockTools,
+      target: hiddenLeftToolsMenu.items,
+      key: (item) => item.id,
+      derive: (tools) =>
+        tools.map((tool) =>
+          createActionMenuItem({
+            id: `dock.hidden.left.${tool.id}`,
+            menu: hiddenLeftToolsMenu,
+            title: tool.title,
+            action: toolRuntime.service.getActions(tool).show,
+            when: and(tool.context.hidden, equals(tool.context.toolbarSide, "left")),
+            order: tool.toolbarOrder,
+          }),
+        ),
+    });
+    extensions.derive({
+      id: "dock.hidden-right-menu-items",
+      source: dockTools,
+      target: hiddenRightToolsMenu.items,
+      key: (item) => item.id,
+      derive: (tools) =>
+        tools.map((tool) =>
+          createActionMenuItem({
+            id: `dock.hidden.right.${tool.id}`,
+            menu: hiddenRightToolsMenu,
+            title: tool.title,
+            action: toolRuntime.service.getActions(tool).show,
+            when: and(tool.context.hidden, equals(tool.context.toolbarSide, "right")),
+            order: tool.toolbarOrder,
+          }),
+        ),
+    });
     const focusRuntime = createDockFocusRuntime(
       toolDefinitions,
       toolRuntime.service,
@@ -99,6 +191,16 @@ export const dockPlugin = createPlugin({
           context.set(definition.context.active, state?.active ?? false);
           context.set(definition.context.focused, state?.focused ?? false);
           context.set(definition.context.hidden, state ? !state.toolbarVisible : false);
+          if (state) {
+            context.set(
+              definition.context.toolbarSide,
+              state.placement === "left-top" ||
+                state.placement === "left-bottom" ||
+                state.placement === "bottom-left"
+                ? "left"
+                : "right",
+            );
+          }
         }
       });
     };
@@ -122,6 +224,12 @@ export const dockPlugin = createPlugin({
           focusedToolId,
           activeWorkspaceId,
           focusedWorkspaceId,
+        },
+        menus: {
+          view: viewMenu,
+          panels: panelsMenu,
+          hiddenLeft: hiddenLeftToolsMenu,
+          hiddenRight: hiddenRightToolsMenu,
         },
       },
     };

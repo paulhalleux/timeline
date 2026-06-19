@@ -1,4 +1,5 @@
 export { dockPlugin, dockTools, dockWorkspaces, type DockPluginApi } from "./plugin/dock-plugin";
+export type { ToolActions } from "./actions/tool-actions";
 export type { DockCommandResult, DockToolCommand } from "./commands/dock-command";
 export {
   activeToolId,
@@ -18,6 +19,12 @@ export {
   validateDockLayout,
   type ToolLayoutEntry,
 } from "./layout/dock-layout-validation";
+export {
+  hiddenLeftToolsMenu,
+  hiddenRightToolsMenu,
+  panelsMenu,
+  viewMenu,
+} from "./menus/dock-menus";
 export { isToolPlacement, toolPlacements, type ToolPlacement } from "./placements/tool-placement";
 export type { DockRuntime } from "./runtime/dock-runtime";
 export {

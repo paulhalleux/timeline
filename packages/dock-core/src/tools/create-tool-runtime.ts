@@ -1,7 +1,13 @@
 import { createDerivedStore, createStore, type DerivedStore, type ReadonlyStore } from "@ptl/store";
-import type { ContributionOwner } from "@ptl/platform-core";
+import {
+  createAction,
+  createToggleAction,
+  type ContributionOwner,
+  type OwnedActionService,
+} from "@ptl/platform-core";
 import type { WritableDraft } from "immer";
 
+import type { ToolActions } from "../actions/tool-actions";
 import type { DockCommandResult, DockToolCommand } from "../commands/dock-command";
 import { createEmptyToolPlacements } from "../layout/create-empty-layout";
 import type {
@@ -52,6 +58,7 @@ const unique = <TValue>(values: readonly TValue[]): readonly TValue[] =>
  *
  * @param definitions - Active tool contributions.
  * @param workspaceLayout - Separate central workspace layout.
+ * @param actions - Owned platform action registration capability.
  * @param owner - Dock plugin ownership scope.
  * @returns Tool runtime service and deterministic cleanup.
  * @internal
@@ -59,6 +66,7 @@ const unique = <TValue>(values: readonly TValue[]): readonly TValue[] =>
 export const createToolRuntime = (
   definitions: ReadonlyStore<readonly AnyToolDefinition[]>,
   workspaceLayout: ReadonlyStore<WorkspaceLayoutState>,
+  actions: OwnedActionService,
   owner: ContributionOwner,
 ): ToolRuntime => {
   const root = createStore<ToolRootState>(
@@ -71,6 +79,7 @@ export const createToolRuntime = (
   );
   const definitionById = new Map<string, AnyToolDefinition>();
   const handles = new Map<object, ToolHandle<unknown>>();
+  const actionsByDefinition = new Map<object, ToolActions>();
   const handleStores = new Map<
     object,
     {
@@ -385,6 +394,7 @@ export const createToolRuntime = (
 
     const handle: ToolHandle<TState> = Object.freeze({
       definition,
+      actions: actionsByDefinition.get(definition)!,
       snapshot: toolSnapshot,
       state,
       updateState(updater: Parameters<ToolHandle<TState>["updateState"]>[0]): void {
@@ -419,6 +429,76 @@ export const createToolRuntime = (
     definitionById.clear();
     for (const definition of nextDefinitions) {
       definitionById.set(definition.id, definition);
+      if (actionsByDefinition.has(definition)) continue;
+      const generated: ToolActions = Object.freeze({
+        show: actions.register(
+          createAction({
+            id: `${definition.id}.show`,
+            title: `Show ${definition.title}`,
+            handler: async () => {
+              await execute({ type: "show-tool", tool: definition });
+            },
+          }),
+        ),
+        toggle: actions.register(
+          createToggleAction({
+            id: `${definition.id}.toggle`,
+            title: `Toggle ${definition.title}`,
+            checked: definition.context.panelVisible,
+            handler: async () => {
+              await execute({ type: "toggle-tool", tool: definition });
+            },
+          }),
+        ),
+        hide: actions.register(
+          createAction({
+            id: `${definition.id}.hide`,
+            title: `Hide ${definition.title}`,
+            handler: async () => {
+              await execute({ type: "hide-tool", tool: definition });
+            },
+          }),
+        ),
+        restore: actions.register(
+          createAction({
+            id: `${definition.id}.restore`,
+            title: `Restore ${definition.title}`,
+            handler: async () => {
+              await execute({ type: "restore-tool", tool: definition });
+            },
+          }),
+        ),
+        focus: actions.register(
+          createAction({
+            id: `${definition.id}.focus`,
+            title: `Focus ${definition.title}`,
+            handler: async () => {
+              await execute({ type: "focus-tool", tool: definition });
+            },
+          }),
+        ),
+        move: actions.register(
+          createAction<
+            {
+              placement: ToolPlacement;
+              index?: number;
+              showPanel?: boolean;
+            },
+            void
+          >({
+            id: `${definition.id}.move`,
+            title: `Move ${definition.title}`,
+            handler: async ({ input }) => {
+              await execute({
+                type: "move-tool",
+                tool: definition,
+                ...input,
+              });
+            },
+          }),
+        ),
+      });
+      actionsByDefinition.set(definition, generated);
     }
 
     root.update((value) => {
@@ -471,6 +551,10 @@ export const createToolRuntime = (
     get<TState>(definition: ToolDefinition<TState>): ToolHandle<TState> {
       requireDefinition(definition);
       return createHandle(definition);
+    },
+    getActions(definition: AnyToolDefinition): ToolActions {
+      requireDefinition(definition);
+      return actionsByDefinition.get(definition)!;
     },
     getContextMenu(definition: AnyToolDefinition) {
       requireDefinition(definition);

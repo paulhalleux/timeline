@@ -388,6 +388,81 @@ describe("menu runtime", () => {
     await platform.dispose();
   });
 
+  test("keeps derived menu items reactive to action and context state", async () => {
+    const menu = createMenuRoot({ id: "derived.toggle", title: "Derived" });
+    const checked = createContextKey({
+      id: "derived.checked",
+      defaultValue: false,
+    });
+    const source = createExtensionPoint<{ id: string }>({
+      id: "derived.sources",
+      key: (value) => value.id,
+    });
+    const toggle = createToggleAction({
+      id: "derived.action",
+      title: "Derived toggle",
+      checked,
+      handler() {},
+    });
+    const contracts = createPlugin({
+      id: "derived.contracts",
+      setup({ actions, context, extensions }) {
+        actions.register(toggle);
+        extensions.register(source);
+        extensions.register(menu.items);
+        return {
+          expose: {
+            menu,
+            checked,
+            source,
+            toggle,
+            setChecked(value: boolean) {
+              context.set(checked, value);
+            },
+          },
+        };
+      },
+    });
+    const projection = createPlugin({
+      id: "derived.projection",
+      dependencies: [contracts] as const,
+      setup({ dependencies, extensions, menus }) {
+        const api = dependencies.get(contracts);
+        menus.register(api.menu);
+        extensions.derive({
+          id: "derived.toggle-items",
+          source: api.source,
+          target: api.menu.items,
+          key: (item) => item.id,
+          derive: (values) =>
+            values.map((value) =>
+              createToggleMenuItem({
+                id: `derived.${value.id}`,
+                menu: api.menu,
+                action: api.toggle,
+                checked: api.checked,
+              }),
+            ),
+        });
+        extensions.contribute(api.source, { id: "one" });
+        return { expose: {} };
+      },
+    });
+    const platform = createPlatform({
+      plugins: [projection, contracts],
+    });
+
+    await platform.start();
+    expect(platform.menus.select(menu).get().items[0]).toMatchObject({
+      checked: false,
+    });
+    platform.plugins.get(contracts).setChecked(true);
+    expect(platform.menus.select(menu).get().items[0]).toMatchObject({
+      checked: true,
+    });
+    await platform.dispose();
+  });
+
   test("updates menu labels from the primary formatted shortcut", async () => {
     const menu = createMenuRoot({ id: "file", title: "File" });
     const action = createAction({

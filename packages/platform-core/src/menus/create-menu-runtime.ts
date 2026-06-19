@@ -31,7 +31,8 @@ interface MenuRecord {
   readonly menu: MenuDefinition;
   readonly ownerId: string;
   readonly store: WritableStore<ResolvedMenuModel>;
-  readonly itemSubscription: { dispose(): void };
+  itemSubscription: { dispose(): void };
+  dynamicSubscriptions: { dispose(): void }[];
 }
 
 interface MenuItemRecord {
@@ -252,13 +253,7 @@ export const createMenuRuntime = (
     markDirty();
   };
 
-  const contribute = <TItem extends MenuItemDefinition>(ownerId: string, item: TItem): TItem => {
-    requireMenu(item.menu);
-    const existing = items.get(item.id);
-    if (existing) {
-      throw new DuplicateMenuItemIdError(item.id, existing.ownerId, ownerId);
-    }
-
+  const createItemSubscriptions = (item: MenuItemDefinition): { dispose(): void }[] => {
     const subscriptions: { dispose(): void }[] = [];
     if (item.when) {
       subscriptions.push(context.select(item.when).subscribeNotify(markDirty));
@@ -274,12 +269,21 @@ export const createMenuRuntime = (
       }
       subscriptions.push(keymap.shortcuts.subscribeNotify(markDirty));
     }
+    return subscriptions;
+  };
+
+  const contribute = <TItem extends MenuItemDefinition>(ownerId: string, item: TItem): TItem => {
+    requireMenu(item.menu);
+    const existing = items.get(item.id);
+    if (existing) {
+      throw new DuplicateMenuItemIdError(item.id, existing.ownerId, ownerId);
+    }
 
     const record: MenuItemRecord = {
       item,
       ownerId,
       insertionOrder: insertionOrder++,
-      subscriptions,
+      subscriptions: createItemSubscriptions(item),
       disposed: false,
     };
     items.set(item.id, record);
@@ -294,6 +298,9 @@ export const createMenuRuntime = (
       menus.delete(menu);
       menusById.delete(menu.id);
       record.itemSubscription.dispose();
+      for (const subscription of record.dynamicSubscriptions) {
+        subscription.dispose();
+      }
       record.store.dispose();
       for (const item of items.values()) {
         if (
@@ -318,18 +325,29 @@ export const createMenuRuntime = (
       title: menu.title,
       items: Object.freeze([]) as readonly ResolvedMenuItem[],
     });
-    const itemSubscription = extensions.select(menu.items).subscribeNotify(markDirty);
     const record: MenuRecord = {
       menu,
       ownerId,
-      itemSubscription,
+      itemSubscription: { dispose() {} },
+      dynamicSubscriptions: [],
       store: createStore(initial, {
         equality: sameResolvedMenu,
         name: `menu:${menu.id}`,
       }),
     };
+    const refreshDynamicSubscriptions = (): void => {
+      for (const subscription of record.dynamicSubscriptions) {
+        subscription.dispose();
+      }
+      record.dynamicSubscriptions = extensions.getAll(menu.items).flatMap(createItemSubscriptions);
+      markDirty();
+    };
+    record.itemSubscription = extensions
+      .select(menu.items)
+      .subscribeNotify(refreshDynamicSubscriptions);
     menus.set(menu, record);
     menusById.set(menu.id, record);
+    refreshDynamicSubscriptions();
     owner.add(() => unregisterMenu(menu));
     markDirty();
   };

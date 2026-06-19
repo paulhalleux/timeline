@@ -1,5 +1,6 @@
 import type { ToolPlacement } from "../placements/tool-placement";
 import { toolPlacements } from "../placements/tool-placement";
+import type { DockToolbarSide } from "../toolbars/toolbar-model";
 import { createContextKey, type ContextKey } from "@ptl/platform-core";
 import { InvalidToolDefinitionError } from "./tool-errors";
 
@@ -23,6 +24,7 @@ export interface ToolContextKeys {
   readonly active: ContextKey<boolean>;
   readonly focused: ContextKey<boolean>;
   readonly hidden: ContextKey<boolean>;
+  readonly toolbarSide: ContextKey<DockToolbarSide>;
 }
 
 /** Authoring options accepted by {@link createTool}. */
@@ -153,6 +155,15 @@ export const createTool = <TState = undefined>(
     hidden: createContextKey({
       id: `${options.id}.hidden`,
       defaultValue: false,
+    }),
+    toolbarSide: createContextKey<DockToolbarSide>({
+      id: `${options.id}.toolbarSide`,
+      defaultValue:
+        options.defaultPlacement === "left-top" ||
+        options.defaultPlacement === "left-bottom" ||
+        options.defaultPlacement === "bottom-left"
+          ? "left"
+          : "right",
     }),
   });
 

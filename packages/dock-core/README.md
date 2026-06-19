@@ -104,3 +104,15 @@ persisted.
 Dock projects global context keys for active/focused tools and workspaces. Each
 tool definition also owns typed `panelVisible`, `active`, `focused`, and
 `hidden` context keys for actions and shortcuts.
+
+## Generated actions and menus
+
+Every tool receives per-platform `show`, `toggle`, `hide`, `restore`, `focus`,
+and typed `move` actions through its runtime handle. Dock derives View → Panels
+toggle items automatically; hidden tools stay listed there and invoking one
+restores and shows it.
+
+Left and right hidden-panel menus react to both hidden state and the tool's
+current toolbar side. Generated items and context menus reference the same
+actions and commands used by direct handles, so no interaction surface owns
+private mutation behavior.
