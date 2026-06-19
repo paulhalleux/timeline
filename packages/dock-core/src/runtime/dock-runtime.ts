@@ -1,6 +1,7 @@
 import type { ReadonlyStore } from "@ptl/store";
 
 import type { ToolDefinition } from "../tools/tool-definition";
+import type { ToolRuntimeService } from "../tools/tool-runtime-types";
 import type { AnyWorkspaceDefinition } from "../workspaces/workspace-definition";
 import type { WorkspaceRuntimeService } from "../workspaces/workspace-runtime-types";
 
@@ -10,6 +11,8 @@ export interface DockRuntime {
   readonly toolDefinitions: ReadonlyStore<readonly ToolDefinition[]>;
   /** Reactive installed workspace definitions in resolved contribution order. */
   readonly workspaceDefinitions: ReadonlyStore<readonly AnyWorkspaceDefinition[]>;
+  /** Tool lifecycle, fixed layout, and validated command capability. */
+  readonly tools: ToolRuntimeService;
   /** Central workspace instance lifecycle and focus capability. */
   readonly workspaces: WorkspaceRuntimeService;
 }

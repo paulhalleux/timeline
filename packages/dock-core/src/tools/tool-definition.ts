@@ -46,6 +46,9 @@ export interface ToolDefinition<TState = unknown> {
   readonly __state?: TState;
 }
 
+/** Any tool definition accepted by runtime registries. */
+export type AnyToolDefinition = ToolDefinition<any>;
+
 const validateDimension = (toolId: string, name: string, value: number | undefined): void => {
   if (value !== undefined && (!Number.isFinite(value) || value < 0)) {
     throw new InvalidToolDefinitionError(toolId, `${name} must be a finite non-negative number`);

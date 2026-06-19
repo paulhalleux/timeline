@@ -1,6 +1,7 @@
 import { createExtensionPoint, createPlugin, type ExtensionPoint } from "@ptl/platform-core";
 
 import type { DockRuntime } from "../runtime/dock-runtime";
+import { createToolRuntime } from "../tools/create-tool-runtime";
 import type { ToolDefinition } from "../tools/tool-definition";
 import { createWorkspaceRuntime } from "../workspaces/create-workspace-runtime";
 import type { AnyWorkspaceDefinition } from "../workspaces/workspace-definition";
@@ -44,9 +45,13 @@ export const dockPlugin = createPlugin({
     const workspaceDefinitions = extensions.select(dockWorkspaces);
     const workspaceRuntime = createWorkspaceRuntime(workspaceDefinitions, owner);
     owner.add(workspaceRuntime);
+    const toolDefinitions = extensions.select(dockTools);
+    const toolRuntime = createToolRuntime(toolDefinitions, workspaceRuntime.service.layout, owner);
+    owner.add(toolRuntime);
     const runtime: DockRuntime = Object.freeze({
-      toolDefinitions: extensions.select(dockTools),
+      toolDefinitions,
       workspaceDefinitions,
+      tools: toolRuntime.service,
       workspaces: workspaceRuntime.service,
     });
 

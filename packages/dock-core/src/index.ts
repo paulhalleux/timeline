@@ -1,4 +1,10 @@
 export { dockPlugin, dockTools, dockWorkspaces, type DockPluginApi } from "./plugin/dock-plugin";
+export type { DockCommandResult, DockToolCommand } from "./commands/dock-command";
+export type {
+  DockFocusTarget,
+  DockLayoutState,
+  ToolPlacementState,
+} from "./layout/dock-layout-types";
 export { isToolPlacement, toolPlacements, type ToolPlacement } from "./placements/tool-placement";
 export type { DockRuntime } from "./runtime/dock-runtime";
 export {
@@ -12,17 +18,34 @@ export {
 } from "./toolbars/toolbar-model";
 export {
   createTool,
+  type AnyToolDefinition,
   type ToolConstraints,
   type ToolDefinition,
   type ToolDefinitionOptions,
 } from "./tools/tool-definition";
-export { InvalidToolDefinitionError, ToolPlacementNotAllowedError } from "./tools/tool-errors";
+export {
+  InvalidPlacementSizeError,
+  InvalidToolDefinitionError,
+  InvalidToolOrderError,
+  ToolCannotHideError,
+  ToolCannotMoveError,
+  ToolCannotToggleError,
+  ToolNotInPlacementError,
+  ToolPlacementNotAllowedError,
+  UnknownToolError,
+} from "./tools/tool-errors";
 export {
   createDefaultToolPresentation,
   normalizeToolPresentation,
   type ToolPresentationState,
 } from "./tools/tool-presentation";
 export { assertToolCanMoveTo } from "./tools/tool-validation";
+export type {
+  ToolFocusRequest,
+  ToolHandle,
+  ToolRuntimeService,
+  ToolRuntimeState,
+} from "./tools/tool-runtime-types";
 export {
   createWorkspace,
   type AnyWorkspaceDefinition,

@@ -58,3 +58,27 @@ not arbitrary layout-tree coordinates.
 Static constraints are validated when definitions are created. Runtime commands
 must validate movement, resizing, toggling, and hiding again. React adapters
 render immutable models and issue commands; they never mutate Dock state.
+
+## Runtime commands
+
+Tool handles preserve local state while a panel is toggled off or hidden:
+
+```ts
+const timeline = dock.runtime.tools.get(timelineTool);
+
+await timeline.show();
+await timeline.toggle();
+await timeline.hide();
+await timeline.restore();
+await timeline.move("right-bottom");
+```
+
+All handle methods delegate to the same validated command engine exposed as
+`dock.runtime.tools.execute()`. A hidden tool remains contributed and
+restorable. Focusing first shows and activates a panel, emits an adapter focus
+request, and changes `focused` only after `confirmFocus()`.
+
+The canonical layout always contains all six tool placement records and a
+separate central workspace layout. Each placement has at most one active panel.
+Movement, reorder, visibility, active-panel changes, size normalization, and
+revision updates commit through one store notification.

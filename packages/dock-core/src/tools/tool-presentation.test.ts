@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { createTool } from "./tool-definition";
-import { InvalidToolDefinitionError, ToolPlacementNotAllowedError } from "./tool-errors";
+import { ToolCannotMoveError, ToolPlacementNotAllowedError } from "./tool-errors";
 import { createDefaultToolPresentation, normalizeToolPresentation } from "./tool-presentation";
 import { assertToolCanMoveTo } from "./tool-validation";
 
@@ -53,6 +53,6 @@ describe("tool presentation", () => {
       defaultPlacement: "left-top",
       constraints: { movable: false },
     });
-    expect(() => assertToolCanMoveTo(fixed, "right-top")).toThrow(InvalidToolDefinitionError);
+    expect(() => assertToolCanMoveTo(fixed, "right-top")).toThrow(ToolCannotMoveError);
   });
 });
