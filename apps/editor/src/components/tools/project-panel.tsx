@@ -1,4 +1,5 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
+import { useStore } from "@ptl/store/react";
 import { usePlatform } from "@ptl/platform-react";
 import { Button } from "@ptl/ui";
 import { FileText, Film, Music } from "lucide-react";
@@ -8,14 +9,21 @@ import { subtitleEditorPlugin } from "@ptl/subtitle-editor-core";
 export const ProjectPanel = () => {
   const platform = usePlatform();
   const editor = platform.plugins.get(subtitleEditorPlugin);
+  const state = useStore(editor.state);
   const subtitleInput = useRef<HTMLInputElement>(null);
   const mediaInput = useRef<HTMLInputElement>(null);
+  const [importMessage, setImportMessage] = useState<string>();
 
   const importSubtitle = async (file: File): Promise<void> => {
-    await platform.actions.execute(editor.actions.importSubtitles, {
-      name: file.name,
-      content: await file.text(),
-    });
+    try {
+      await platform.actions.execute(editor.actions.importSubtitles, {
+        name: file.name,
+        content: await file.text(),
+      });
+      setImportMessage(`Imported ${file.name}`);
+    } catch (error) {
+      setImportMessage(error instanceof Error ? error.message : "Subtitle import failed.");
+    }
   };
   const importMedia = async (file: File): Promise<void> => {
     await platform.actions.execute(editor.actions.importMedia, {
@@ -48,6 +56,16 @@ export const ProjectPanel = () => {
         <Music className="size-3" />
         SRT, audio, and video are supported in this first slice.
       </p>
+      {importMessage ? (
+        <output className="rounded border bg-muted/40 px-2 py-1.5 text-[10px] text-muted-foreground">
+          {importMessage}
+        </output>
+      ) : null}
+      {state.document ? (
+        <p className="truncate px-1 text-[10px] text-muted-foreground">
+          Document: {state.document.title} · {state.document.cues.length} cues
+        </p>
+      ) : null}
       <input
         ref={subtitleInput}
         aria-label="Subtitle document file"
@@ -57,6 +75,7 @@ export const ProjectPanel = () => {
         onChange={(event) => {
           const file = event.currentTarget.files?.[0];
           if (file) void importSubtitle(file);
+          event.currentTarget.value = "";
         }}
       />
       <input

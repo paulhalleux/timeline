@@ -3,13 +3,15 @@ import type { SubtitleFormat } from "./subtitle-format";
 import type { SubtitleDocument } from "./subtitle-types";
 
 const parseTime = (value: string): number => {
-  const match = value.trim().match(/^(\d+):(\d{2}):(\d{2})[,.](\d{3})$/);
+  const timestamp = value.trim().split(/\s+/)[0] ?? "";
+  const match = timestamp.match(/^(\d+):(\d{2}):(\d{2})(?:[,.](\d{1,3}))?$/);
   if (!match) throw new TypeError(`Invalid SRT timestamp "${value}"`);
+  const milliseconds = Number((match[4] ?? "0").padEnd(3, "0"));
   return (
     Number(match[1]) * 3_600_000 +
     Number(match[2]) * 60_000 +
     Number(match[3]) * 1_000 +
-    Number(match[4])
+    milliseconds
   );
 };
 
@@ -28,22 +30,34 @@ export const srtFormat: SubtitleFormat = Object.freeze({
   label: "SubRip",
   extensions: Object.freeze(["srt"]),
   parse(input: string, options: { readonly id: string; readonly title: string }) {
-    const cues = input
+    const normalizedInput = input
+      .replace(/^\uFEFF/, "")
       .replaceAll("\r\n", "\n")
+      .replaceAll("\r", "\n")
       .trim()
       .split(/\n{2,}/)
-      .filter(Boolean)
-      .map((block) => {
-        const lines = block.split("\n");
-        const timingIndex = lines.findIndex((line) => line.includes("-->"));
-        if (timingIndex < 0) throw new TypeError("SRT cue is missing timing.");
-        const [start, end] = lines[timingIndex]!.split("-->").map((part) => part.trim());
-        return {
-          startMs: parseTime(start!),
-          endMs: parseTime(end!),
-          text: lines.slice(timingIndex + 1).join("\n"),
-        };
-      });
+      .map((block) => block.trim())
+      .filter((block) => block.length > 0);
+    if (normalizedInput.length === 0) {
+      throw new TypeError("SRT document does not contain any cues.");
+    }
+    const cues = normalizedInput.map((block) => {
+      const lines = block.split("\n");
+      const timingIndex = lines.findIndex((line) => line.includes("-->"));
+      if (timingIndex < 0) throw new TypeError("SRT cue is missing timing.");
+      const [start, end] = lines[timingIndex]!.split("-->", 2).map((part) => part.trim());
+      if (!start || !end) {
+        throw new TypeError("SRT cue has incomplete timing.");
+      }
+      return {
+        startMs: parseTime(start),
+        endMs: parseTime(end),
+        text: lines
+          .slice(timingIndex + 1)
+          .join("\n")
+          .trim(),
+      };
+    });
     return createSubtitleDocument({ ...options, cues });
   },
   serialize(document: SubtitleDocument) {

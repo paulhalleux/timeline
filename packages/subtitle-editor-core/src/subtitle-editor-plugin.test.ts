@@ -11,10 +11,11 @@ describe("subtitle editor plugin", () => {
 
     await platform.actions.execute(editor.actions.importSubtitles, {
       name: "sample.srt",
-      content: "1\n00:00:01,000 --> 00:00:02,000\nHello\n",
+      content: "\uFEFF1\r00:00:01,5 --> 00:00:02.25 align:start position:10%\rHello\r\r",
     });
     const cue = editor.state.get().document?.cues[0];
     expect(cue?.text).toBe("Hello");
+    expect(cue?.startMs).toBe(1_500);
 
     await platform.actions.execute(editor.actions.selectCue, {
       cueId: cue?.id,

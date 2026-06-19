@@ -43,4 +43,16 @@ describe("subtitle document", () => {
     });
     expect(srtFormat.serialize(parsed)).toContain("00:00:01,000 --> 00:00:02,500");
   });
+
+  test("accepts BOM, lone carriage returns, short milliseconds, and cue settings", () => {
+    const parsed = srtFormat.parse(
+      "\uFEFF1\r00:00:01,5 --> 00:00:02.25 align:start position:10%\rHello\r\r",
+      { id: "variant", title: "Variant" },
+    );
+    expect(parsed.cues[0]).toMatchObject({
+      startMs: 1_500,
+      endMs: 2_250,
+      text: "Hello",
+    });
+  });
 });
