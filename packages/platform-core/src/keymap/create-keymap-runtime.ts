@@ -145,6 +145,7 @@ export const createKeymapRuntime = (
       base.map(({ record, hotkey }) =>
         Object.freeze({
           id: record.shortcut.id,
+          definition: record.shortcut,
           action: record.shortcut.action,
           hotkey,
           displayLabel: adapter?.format(hotkey) ?? hotkey,
@@ -192,6 +193,7 @@ export const createKeymapRuntime = (
     actions.getState(shortcut.action);
     const placeholder = Object.freeze({
       id: shortcut.id,
+      definition: shortcut,
       action: shortcut.action,
       hotkey: shortcut.hotkey,
       displayLabel: shortcut.hotkey,

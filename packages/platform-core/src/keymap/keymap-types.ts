@@ -19,6 +19,7 @@ export interface HotkeyAdapter {
 /** Resolved adapter-facing shortcut model. */
 export interface ResolvedShortcut {
   readonly id: string;
+  readonly definition: ShortcutDefinition<any>;
   readonly action: ActionDefinition<any, any>;
   readonly hotkey: string;
   readonly displayLabel: string;
