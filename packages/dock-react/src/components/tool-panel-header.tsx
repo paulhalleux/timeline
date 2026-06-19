@@ -1,4 +1,4 @@
-import { Ellipsis, GripHorizontal, PanelTop } from "lucide-react";
+import { Ellipsis, PanelTop } from "lucide-react";
 import { useStore } from "@ptl/store/react";
 import type { ActionDefinition } from "@ptl/platform-core";
 import { usePlatform } from "@ptl/platform-react";
@@ -46,7 +46,7 @@ const HeaderActionButton = ({
   );
 };
 
-/** Composes a tool title, custom header content, action buttons, and drag affordance. */
+/** Composes a tool title, custom header content, and action buttons. */
 export const ToolPanelHeader = ({
   handle,
   panel,
@@ -75,7 +75,6 @@ export const ToolPanelHeader = ({
           <HeaderActionButton key={action.id} action={action} renderer={renderer} />
         ))}
       </div>
-      <GripHorizontal className="size-3.5 shrink-0 text-muted-foreground" />
     </header>
   );
 };

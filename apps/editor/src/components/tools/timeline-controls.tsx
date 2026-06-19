@@ -1,7 +1,7 @@
 import { Button } from "@ptl/ui";
 import { usePlatform } from "@ptl/platform-react";
 import { subtitlePlugin } from "@subtitle/platform";
-import { ChevronLeft, ChevronRight, Maximize2, Pause, Play, ZoomIn, ZoomOut } from "lucide-react";
+import { Maximize2, Pause, Play, ZoomIn, ZoomOut } from "lucide-react";
 import { usePlayhead, useTimeline, useTimelineStore } from "@ptl/timeline-react";
 
 const formatTime = (milliseconds: number): string => {
@@ -12,7 +12,7 @@ const formatTime = (milliseconds: number): string => {
   return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}.${String(millis).padStart(3, "0")}`;
 };
 
-/** Compact zoom, pan, fit, and playback controls for the subtitle timeline. */
+/** NLE-style transport and anchored zoom controls for the subtitle timeline. */
 export const TimelineControls = () => {
   const timeline = useTimeline();
   const platform = usePlatform();
@@ -31,23 +31,21 @@ export const TimelineControls = () => {
   };
 
   return (
-    <div className="flex h-9 shrink-0 items-center gap-1 border-t bg-muted/20 px-2">
+    <div className="flex h-9 shrink-0 items-center gap-1 border-t border-zinc-700/80 bg-[#181b21] px-2 text-zinc-300">
       <Button
         variant="ghost"
         size="icon-xs"
-        aria-label="Pan timeline left"
-        onClick={() => timeline.panByUnits(-visibleRange * 0.2)}
+        aria-label={playing ? "Pause timeline" : "Play timeline"}
+        onClick={() => {
+          void platform.actions.execute(subtitle.actions.togglePlayback);
+        }}
       >
-        <ChevronLeft />
+        {playing ? <Pause /> : <Play />}
       </Button>
-      <Button
-        variant="ghost"
-        size="icon-xs"
-        aria-label="Pan timeline right"
-        onClick={() => timeline.panByUnits(visibleRange * 0.2)}
-      >
-        <ChevronRight />
-      </Button>
+      <span className="w-24 font-mono text-[10px] tabular-nums text-zinc-300">
+        {formatTime(position)}
+      </span>
+      <div className="mx-1 h-4 w-px bg-zinc-700" />
       <Button
         variant="ghost"
         size="icon-xs"
@@ -59,7 +57,8 @@ export const TimelineControls = () => {
       >
         <Maximize2 />
       </Button>
-      <div className="mx-1 h-4 w-px bg-border" />
+      <span className="text-[9px] text-zinc-500">Fit</span>
+      <div className="ml-auto h-4 w-px bg-zinc-700" />
       <Button
         variant="ghost"
         size="icon-xs"
@@ -75,7 +74,7 @@ export const TimelineControls = () => {
         step={0.01}
         value={zoom}
         aria-label="Timeline zoom"
-        className="h-1 w-24 cursor-ew-resize accent-primary"
+        className="h-1 w-28 cursor-ew-resize accent-violet-400"
         onChange={(event) => zoomAtPlayhead(Number(event.currentTarget.value))}
       />
       <Button
@@ -86,23 +85,8 @@ export const TimelineControls = () => {
       >
         <ZoomIn />
       </Button>
-      <span className="w-10 text-center text-[10px] text-muted-foreground">
+      <span className="w-9 text-right font-mono text-[9px] text-zinc-500">
         {Math.round(zoom * 100)}%
-      </span>
-      <div className="mx-1 h-4 w-px bg-border" />
-      <Button
-        variant="ghost"
-        size="icon-xs"
-        aria-label={playing ? "Pause timeline" : "Play timeline"}
-        onClick={() => {
-          void platform.actions.execute(subtitle.actions.togglePlayback);
-        }}
-      >
-        {playing ? <Pause /> : <Play />}
-      </Button>
-      <span className="font-mono text-[10px] text-muted-foreground">{formatTime(position)}</span>
-      <span className="ml-auto hidden text-[10px] text-muted-foreground xl:inline">
-        Ctrl+wheel zooms at pointer · middle-drag pans
       </span>
     </div>
   );

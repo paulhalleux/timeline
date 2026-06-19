@@ -3,7 +3,6 @@ import { dockReactPlugin } from "@ptl/dock-react";
 import {
   Captions,
   CircleAlert,
-  FolderOpen,
   History,
   Play,
   Plus,
@@ -16,7 +15,6 @@ import { HistoryPanel } from "@/components/tools/history-panel";
 import { CueListPanel } from "@/components/tools/cue-list-panel";
 import { InspectorPanel } from "@/components/tools/inspector-panel";
 import { ProblemsPanel } from "@/components/tools/problems-panel";
-import { ProjectPanel } from "@/components/tools/project-panel";
 import { SubtitleTimelinePanel } from "@/components/tools/subtitle-timeline-panel";
 import { SubtitleEditorWorkspace } from "@/components/workspaces/subtitle-editor-workspace";
 
@@ -28,11 +26,6 @@ export const editorReactPlugin = createPlugin({
     const editor = dependencies.get(editorPlugin);
     const dockReact = dependencies.get(dockReactPlugin);
     const toolRenderers = [
-      {
-        tool: editor.tools.project,
-        component: ProjectPanel,
-        icon: FolderOpen,
-      },
       {
         tool: editor.tools.history,
         component: HistoryPanel,

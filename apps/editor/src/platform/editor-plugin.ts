@@ -8,7 +8,6 @@ import {
   historyTool,
   inspectorTool,
   problemsTool,
-  projectTool,
 } from "./editor-definitions";
 import { browserMediaImporter } from "./browser-media-importer";
 
@@ -27,27 +26,19 @@ export const editorPlugin = createPlugin({
       allowedPlacements: ["left-bottom", "right-bottom", "bottom-left", "bottom-right"],
       headerActions: [subtitle.actions.togglePlayback, subtitle.actions.addCue],
       constraints: {
-        minHeight: 110,
-        preferredHeight: 170,
-        maxHeight: 360,
+        minHeight: 170,
+        preferredHeight: 250,
+        maxHeight: 480,
       },
     });
     extensions.contribute(subtitle.mediaImporters, browserMediaImporter);
-    for (const tool of [
-      projectTool,
-      historyTool,
-      cueListTool,
-      inspectorTool,
-      problemsTool,
-      timelineTool,
-    ]) {
+    for (const tool of [historyTool, cueListTool, inspectorTool, problemsTool, timelineTool]) {
       extensions.contribute(dock.tools, tool);
     }
     extensions.contribute(dock.workspaces, editorWorkspace);
     return {
       expose: {
         tools: {
-          project: projectTool,
           history: historyTool,
           cueList: cueListTool,
           inspector: inspectorTool,

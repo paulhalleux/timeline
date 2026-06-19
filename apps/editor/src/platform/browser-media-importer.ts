@@ -1,5 +1,34 @@
 import type { MediaImportInput, SubtitleMediaImporter } from "@subtitle/platform";
 
+const loadDuration = (url: string, kind: "audio" | "video"): Promise<number> =>
+  new Promise((resolve, reject) => {
+    const media = document.createElement(kind);
+    const timeout = window.setTimeout(() => {
+      cleanup();
+      reject(new TypeError("Timed out while reading media metadata"));
+    }, 15_000);
+    const cleanup = (): void => {
+      window.clearTimeout(timeout);
+      media.removeAttribute("src");
+      media.load();
+    };
+    media.preload = "metadata";
+    media.onloadedmetadata = () => {
+      const duration = media.duration;
+      cleanup();
+      if (!Number.isFinite(duration) || duration <= 0) {
+        reject(new TypeError("Media has no readable duration"));
+        return;
+      }
+      resolve(Math.round(duration * 1_000));
+    };
+    media.onerror = () => {
+      cleanup();
+      reject(new TypeError("Unable to read media metadata"));
+    };
+    media.src = url;
+  });
+
 const extractPeaks = (channels: readonly Float32Array[], length = 2_000): Float32Array => {
   const sampleCount = channels[0]?.length ?? 0;
   if (sampleCount === 0) return new Float32Array();
@@ -19,38 +48,53 @@ const extractPeaks = (channels: readonly Float32Array[], length = 2_000): Float3
   return peaks;
 };
 
-/** Browser media importer with decoded duration and waveform extraction. */
+const decodeAudioPeaks = async (data: ArrayBuffer): Promise<Float32Array | undefined> => {
+  const audioContext = new AudioContext();
+  try {
+    const buffer = await audioContext.decodeAudioData(data.slice(0));
+    return extractPeaks(
+      Array.from({ length: buffer.numberOfChannels }, (_, channel) =>
+        buffer.getChannelData(channel),
+      ),
+    );
+  } catch {
+    return undefined;
+  } finally {
+    await audioContext.close();
+  }
+};
+
+/** Browser media importer using native metadata and optional audio waveform decoding. */
 export const browserMediaImporter: SubtitleMediaImporter = {
   id: "editor.browser-media",
   accepts: ["audio", "video"],
   async import(input: MediaImportInput) {
-    let durationMs = 0;
-    let waveformPeaks: Float32Array | undefined;
+    const kind = input.type.startsWith("video/") ? "video" : "audio";
+    const ownedUrl = input.url
+      ? undefined
+      : URL.createObjectURL(
+          new Blob([Uint8Array.from(new Uint8Array(input.data)).buffer], {
+            type: input.type,
+          }),
+        );
+    const url = input.url ?? ownedUrl;
+    if (!url) throw new TypeError("Media URL could not be created");
+
+    let durationMs: number;
     try {
-      const audioContext = new AudioContext();
-      const buffer = await audioContext.decodeAudioData(input.data.slice(0));
-      durationMs = Math.round(buffer.duration * 1_000);
-      waveformPeaks = extractPeaks(
-        Array.from({ length: buffer.numberOfChannels }, (_, channel) =>
-          buffer.getChannelData(channel),
-        ),
-      );
-      await audioContext.close();
-    } catch {
-      const media = document.createElement(input.type.startsWith("video/") ? "video" : "audio");
-      durationMs = await new Promise<number>((resolve, reject) => {
-        media.preload = "metadata";
-        media.onloadedmetadata = () => resolve(Math.round(media.duration * 1_000));
-        media.onerror = () => reject(new TypeError("Unable to decode media metadata"));
-        media.src = input.url ?? URL.createObjectURL(new Blob([input.data], { type: input.type }));
-      });
+      durationMs = await loadDuration(url, kind);
+    } catch (error) {
+      if (ownedUrl) URL.revokeObjectURL(ownedUrl);
+      throw error;
     }
+    const waveformPeaks = kind === "audio" ? await decodeAudioPeaks(input.data) : undefined;
+
     return {
       id: input.name,
       name: input.name,
-      kind: input.type.startsWith("video/") ? "video" : "audio",
+      kind,
       durationMs,
-      url: input.url,
+      url,
       waveformPeaks,
     };
   },

@@ -78,8 +78,7 @@ export const SubtitleEditorWorkspace = () => {
           </div>
           <p className="text-sm font-medium">No media loaded</p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Import audio or video from the Project panel. Subtitle editing remains available in Cue
-            List and Timeline.
+            Open audio or video from the Cues panel to start editing.
           </p>
         </div>
       )}

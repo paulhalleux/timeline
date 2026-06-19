@@ -16,7 +16,7 @@ import { TimelineCue } from "./timeline-cue";
 import { millisecondsToSubtitleTime, subtitleTimeToMilliseconds } from "@/platform/subtitle-time";
 
 const formatTime = (milliseconds: number): string =>
-  `${Math.floor(Math.max(0, milliseconds) / 60_000)}:${String(
+  `${String(Math.floor(Math.max(0, milliseconds) / 60_000)).padStart(2, "0")}:${String(
     Math.floor((Math.max(0, milliseconds) % 60_000) / 1_000),
   ).padStart(2, "0")}`;
 
@@ -43,7 +43,7 @@ export const SubtitleTimelinePanel = () => {
         minVisibleRange: 1_000,
         maxVisibleRange: 1_000 * 60 * 2,
         visibleRange: 10_000,
-        headerOffsetPx: 76,
+        headerOffsetPx: 112,
         modules: [
           new RulerModule(),
           new WaveformModule(),
@@ -85,18 +85,18 @@ export const SubtitleTimelinePanel = () => {
 
   return (
     <TimelineProvider timeline={timeline}>
-      <Timeline.Root className="bg-background text-xs">
+      <Timeline.Root className="bg-[#111318] text-xs text-zinc-200">
         <Timeline.Layers className="min-h-0">
-          <Timeline.Viewport className="overflow-hidden bg-muted/5">
+          <Timeline.Viewport className="overflow-hidden bg-[#111318]">
             <div className="min-w-full select-none">
-              <Ruler.Root className="h-6 border-b bg-muted/30">
-                <Ruler.Header className="border-r px-2 py-1 text-[9px] font-medium uppercase tracking-wide text-muted-foreground">
-                  Time
+              <Ruler.Root className="h-7 border-b border-zinc-700/80 bg-[#181b21]">
+                <Ruler.Header className="flex items-center border-r border-zinc-700/80 px-2.5 font-mono text-[9px] tabular-nums text-zinc-500">
+                  {formatTime(subtitleTimeToMilliseconds(uiState.playhead))}
                 </Ruler.Header>
                 <Ruler.Ticks>
                   {({ unit, left }) => (
                     <div
-                      className="absolute top-0 h-full border-l border-border/60 px-1 pt-1 font-mono text-[8px] text-muted-foreground"
+                      className="absolute top-0 h-full border-l border-zinc-700/70 px-1.5 pt-1.5 font-mono text-[9px] text-zinc-500"
                       style={{ left }}
                     >
                       {formatTime(unit)}
@@ -104,19 +104,25 @@ export const SubtitleTimelinePanel = () => {
                   )}
                 </Ruler.Ticks>
               </Ruler.Root>
-              <Waveform.Root className="h-7 border-b bg-muted/15">
-                <Waveform.Header className="flex items-center border-r px-2 text-[9px] font-medium uppercase tracking-wide text-muted-foreground">
-                  Audio
+              <Waveform.Root className="h-10 border-b border-zinc-700/80 bg-[#15181d]">
+                <Waveform.Header className="flex items-center gap-2 border-r border-zinc-700/80 px-2">
+                  <span className="grid h-5 w-6 place-items-center rounded-sm bg-emerald-500/15 text-[9px] font-bold text-emerald-400">
+                    A1
+                  </span>
+                  <span className="text-[10px] font-medium text-zinc-400">Waveform</span>
                 </Waveform.Header>
                 <Waveform.Canvas
-                  height={28}
-                  color="rgb(56 189 248 / .5)"
+                  height={40}
+                  color="rgb(52 211 153 / .65)"
                   backgroundColor="transparent"
                 />
               </Waveform.Root>
-              <Track.Root height={36} className="border-b bg-background/70">
-                <Track.Header className="flex items-center border-r px-2 text-[9px] font-medium uppercase tracking-wide text-muted-foreground">
-                  Cues
+              <Track.Root height={58} className="border-b border-zinc-700/80 bg-[#12151a]">
+                <Track.Header className="flex items-center gap-2 border-r border-zinc-700/80 px-2">
+                  <span className="grid h-5 w-6 place-items-center rounded-sm bg-violet-500/20 text-[9px] font-bold text-violet-300">
+                    V1
+                  </span>
+                  <span className="text-[10px] font-medium text-zinc-300">Subtitles</span>
                 </Track.Header>
                 <Track.Content>
                   {cues.map((cue) => (
@@ -132,8 +138,8 @@ export const SubtitleTimelinePanel = () => {
           </Timeline.Viewport>
           <Timeline.Overlay className="overflow-hidden">
             <Playhead.Root>
-              <Playhead.Bar className="bg-red-500" />
-              <Playhead.Head className="-ml-1 h-2 w-2 rotate-45 bg-red-500" />
+              <Playhead.Bar className="w-px bg-rose-500" />
+              <Playhead.Head className="-ml-1.5 h-2.5 w-3 rounded-b-sm bg-rose-500" />
               <Playhead.Handle />
             </Playhead.Root>
           </Timeline.Overlay>
