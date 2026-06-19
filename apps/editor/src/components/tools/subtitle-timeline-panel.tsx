@@ -6,6 +6,7 @@ import {
   PlayheadModule,
   RulerModule,
   Timeline as TimelineCore,
+  ViewportDragModule,
   WaveformModule,
 } from "@ptl/timeline-core";
 import {
@@ -17,6 +18,8 @@ import {
   ViewportItem,
   Waveform,
 } from "@ptl/timeline-react";
+
+import { TimelineControls } from "./timeline-controls";
 
 const formatTime = (milliseconds: number): string =>
   `${Math.floor(Math.max(0, milliseconds) / 60_000)}:${String(
@@ -37,7 +40,12 @@ export const SubtitleTimelinePanel = () => {
         maxVisibleRange: Math.max(duration, 60_000),
         visibleRange: Math.min(Math.max(duration, 10_000), 60_000),
         headerOffsetPx: 90,
-        modules: [new RulerModule(), new WaveformModule(), new PlayheadModule()],
+        modules: [
+          new RulerModule(),
+          new WaveformModule(),
+          new PlayheadModule(),
+          new ViewportDragModule(),
+        ],
       }),
     [duration],
   );
@@ -50,7 +58,7 @@ export const SubtitleTimelinePanel = () => {
   return (
     <TimelineProvider timeline={timeline}>
       <Timeline.Root className="bg-background text-xs">
-        <Timeline.Layers>
+        <Timeline.Layers className="min-h-0">
           <Timeline.Viewport className="overflow-hidden">
             <div className="min-w-full">
               <Ruler.Root className="h-7 border-b bg-muted/20">
@@ -107,13 +115,15 @@ export const SubtitleTimelinePanel = () => {
               </Track.Root>
             </div>
           </Timeline.Viewport>
-          <Timeline.Overlay>
+          <Timeline.Overlay className="overflow-hidden">
             <Playhead.Root>
-              <Playhead.Bar />
-              <Playhead.Head />
+              <Playhead.Bar className="bg-red-500" />
+              <Playhead.Head className="-ml-1 h-2 w-2 rotate-45 bg-red-500" />
+              <Playhead.Handle />
             </Playhead.Root>
           </Timeline.Overlay>
         </Timeline.Layers>
+        <TimelineControls />
       </Timeline.Root>
     </TimelineProvider>
   );
