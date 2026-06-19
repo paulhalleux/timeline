@@ -6,6 +6,7 @@ import { createExtensionRuntime } from "../extensions/create-extension-runtime";
 import { createMenuRuntime } from "../menus/create-menu-runtime";
 import { createKeymapRuntime } from "../keymap/create-keymap-runtime";
 import { createSettingsRuntime } from "../settings/create-settings-runtime";
+import { createDiagnosticsRuntime } from "../diagnostics/create-diagnostics-runtime";
 import { createContributionOwner } from "../ownership/contribution-owner";
 import { buildPluginActivationOrder } from "../plugins/plugin-graph";
 import {
@@ -34,8 +35,6 @@ import type {
   SettingsService,
 } from "./platform-types";
 
-const createEmptyService = <TService extends object>(): TService => Object.freeze({}) as TService;
-
 interface PluginRuntimeRecord {
   readonly definition: AnyPluginDefinition;
   status: PluginRuntimeStatus;
@@ -61,9 +60,21 @@ export const createPlatform = (options: CreatePlatformOptions = {}): Platform =>
 
   const extensionRuntime = createExtensionRuntime();
   const contextRuntime = createContextRuntime();
-  const actionRuntime = createActionRuntime(contextRuntime.reader);
-  const keymapRuntime = createKeymapRuntime(actionRuntime.service, contextRuntime.reader);
-  const settingsRuntime = createSettingsRuntime(contextRuntime.reader, options.settingsPersistence);
+  const diagnosticsRuntime = createDiagnosticsRuntime(options.diagnostics);
+  const actionRuntime = createActionRuntime(
+    contextRuntime.reader,
+    diagnosticsRuntime.systemReporter,
+  );
+  const keymapRuntime = createKeymapRuntime(
+    actionRuntime.service,
+    contextRuntime.reader,
+    diagnosticsRuntime.systemReporter,
+  );
+  const settingsRuntime = createSettingsRuntime(
+    contextRuntime.reader,
+    options.settingsPersistence,
+    diagnosticsRuntime.systemReporter,
+  );
   const menuRuntime = createMenuRuntime(
     actionRuntime.service,
     contextRuntime.reader,
@@ -102,7 +113,7 @@ export const createPlatform = (options: CreatePlatformOptions = {}): Platform =>
   const menus: MenuService = menuRuntime.service;
   const keymap: KeymapService = keymapRuntime.service;
   const settings: SettingsService = settingsRuntime.service;
-  const diagnostics = createEmptyService<DiagnosticsService>();
+  const diagnostics: DiagnosticsService = diagnosticsRuntime.service;
 
   let startPromise: Promise<void> | undefined;
   let disposePromise: Promise<void> | undefined;
@@ -206,12 +217,17 @@ export const createPlatform = (options: CreatePlatformOptions = {}): Platform =>
         const ownedMenus = menuRuntime.createOwnedService(definition.id, record.owner);
         const ownedKeymap = keymapRuntime.createOwnedService(definition.id, record.owner);
         const ownedSettings = settingsRuntime.createOwnedService(definition.id, record.owner);
+        const ownedDiagnostics = diagnosticsRuntime.createOwnedReporter(
+          definition.id,
+          record.owner,
+        );
 
         try {
           const result = await definition[pluginSetup]({
             actions: ownedActions,
             context: ownedContext,
             dependencies,
+            diagnostics: ownedDiagnostics,
             extensions: ownedExtensions,
             keymap: ownedKeymap,
             menus: ownedMenus,
@@ -242,6 +258,16 @@ export const createPlatform = (options: CreatePlatformOptions = {}): Platform =>
           const setupError = new PluginSetupError(definition.id, error, cleanupErrors);
           record.status = { phase: "failed", error: setupError };
           failures.set(definition.id, record.status);
+          diagnosticsRuntime.systemReporter.report({
+            id: `plugin.activation:${definition.id}:${Date.now()}`,
+            code: "plugin-activation-failed",
+            severity: "error",
+            source: "plugins",
+            kind: "event",
+            message: `Plugin "${definition.id}" failed to activate`,
+            pluginId: definition.id,
+            details: { error: setupError },
+          });
         }
       }
 
@@ -331,5 +357,22 @@ export const createPlatform = (options: CreatePlatformOptions = {}): Platform =>
     status: statusStore.readonly(),
     start,
     dispose,
+    inspect() {
+      return Object.freeze({
+        status: Object.freeze({ ...statusStore.get() }),
+        plugins: Object.freeze(
+          [...records.values()].map((record) =>
+            Object.freeze({
+              id: record.definition.id,
+              status: Object.freeze({ ...record.status }),
+              dependencies: Object.freeze(
+                record.definition.dependencies.map((dependency) => dependency.id),
+              ),
+            }),
+          ),
+        ),
+        diagnostics: diagnostics.getAll(),
+      });
+    },
   };
 };

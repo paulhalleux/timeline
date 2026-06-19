@@ -2,6 +2,7 @@ import { createStore, type WritableStore } from "@ptl/store";
 
 import type { ActionService } from "../actions/action-types";
 import type { ContextReader } from "../context/context-types";
+import type { DiagnosticReporter } from "../diagnostics/diagnostic-types";
 import type { ContributionOwner } from "../ownership/contribution-owner";
 import {
   DuplicateShortcutScopeRegistrationError,
@@ -50,6 +51,7 @@ const sameResolvedShortcut = (left: ResolvedShortcut, right: ResolvedShortcut): 
 export const createKeymapRuntime = (
   actions: ActionService,
   context: ContextReader,
+  diagnostics: DiagnosticReporter,
 ): KeymapRuntime => {
   const records = new Map<object, ShortcutRecord>();
   const recordsById = new Map<string, ShortcutRecord>();
@@ -59,6 +61,7 @@ export const createKeymapRuntime = (
     name: "keymap",
   });
   let adapter: HotkeyAdapter | undefined;
+  const conflictDiagnosticIds = new Set<string>();
 
   const requireRecord = <TInput>(shortcut: ShortcutDefinition<TInput>): ShortcutRecord => {
     const record = records.get(shortcut);
@@ -107,6 +110,34 @@ export const createKeymapRuntime = (
         }
       }
     }
+
+    const nextConflictIds = new Set<string>();
+    const conflictGroups = new Map<string, string[]>();
+    for (const entry of base) {
+      if (!conflicts.has(entry.record)) continue;
+      const key = `${normalized(entry.hotkey)}:${entry.record.shortcut.scope.id}`;
+      const ids = conflictGroups.get(key) ?? [];
+      ids.push(entry.record.shortcut.id);
+      conflictGroups.set(key, ids);
+    }
+    for (const [key, bindingIds] of conflictGroups) {
+      const id = `keymap.conflict:${key}`;
+      nextConflictIds.add(id);
+      diagnostics.report({
+        id,
+        code: "keybinding-conflict",
+        severity: "warning",
+        source: "keymap",
+        kind: "active",
+        message: `${key.split(":")[0]} is assigned to multiple active actions`,
+        details: { bindingIds: Object.freeze(bindingIds) },
+      });
+    }
+    for (const id of conflictDiagnosticIds) {
+      if (!nextConflictIds.has(id)) diagnostics.clear(id);
+    }
+    conflictDiagnosticIds.clear();
+    for (const id of nextConflictIds) conflictDiagnosticIds.add(id);
 
     return Object.freeze(
       base.map(({ record, hotkey }) =>

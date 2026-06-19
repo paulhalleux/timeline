@@ -4,6 +4,7 @@ import type { OwnedContextService } from "../context/context-types";
 import type { OwnedMenuService } from "../menus/menu-types";
 import type { OwnedKeymapService } from "../keymap/keymap-types";
 import type { OwnedSettingsService } from "../settings/settings-types";
+import type { DiagnosticReporter } from "../diagnostics/diagnostic-types";
 import type { ContributionOwner } from "../ownership/contribution-owner";
 
 /** @internal */
@@ -42,6 +43,8 @@ export interface PluginSetupContext<TDependencies extends readonly AnyPluginDefi
   readonly keymap: OwnedKeymapService;
   /** Owned typed settings hierarchy registration capability. */
   readonly settings: OwnedSettingsService;
+  /** Owned structured diagnostic reporting capability. */
+  readonly diagnostics: DiagnosticReporter;
   /** Signal aborted when disposal begins during activation. */
   readonly signal: AbortSignal;
 }

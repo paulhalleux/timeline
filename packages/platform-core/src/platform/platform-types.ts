@@ -6,6 +6,11 @@ import type { MenuService } from "../menus/menu-types";
 import type { KeymapService } from "../keymap/keymap-types";
 import type { SettingsPersistenceOptions, SettingsService } from "../settings/settings-types";
 import type {
+  Diagnostic,
+  DiagnosticsOptions,
+  DiagnosticsService,
+} from "../diagnostics/diagnostic-types";
+import type {
   AnyPluginDefinition,
   PluginPublic,
   PluginRuntimeStatus,
@@ -42,11 +47,6 @@ export interface PluginService {
   /** Returns the current runtime status of an installed plugin. */
   getStatus<TPlugin extends AnyPluginDefinition>(plugin: TPlugin): PluginRuntimeStatus | undefined;
 }
-
-/**
- * Public diagnostics and runtime-inspection capability service.
- */
-export interface DiagnosticsService {}
 
 /**
  * Framework-independent root platform runtime.
@@ -91,6 +91,18 @@ export interface Platform {
    * without additional work.
    */
   dispose(): Promise<void>;
+  /** Returns an immutable aggregate runtime inspection snapshot. */
+  inspect(): PlatformInspection;
+}
+
+export interface PlatformInspection {
+  readonly status: PlatformStatus;
+  readonly plugins: readonly {
+    readonly id: string;
+    readonly status: PluginRuntimeStatus;
+    readonly dependencies: readonly string[];
+  }[];
+  readonly diagnostics: readonly Diagnostic[];
 }
 
 export type {
@@ -100,6 +112,7 @@ export type {
   KeymapService,
   MenuService,
   SettingsService,
+  DiagnosticsService,
 };
 
 /**
@@ -116,4 +129,6 @@ export interface CreatePlatformOptions {
   readonly plugins?: readonly AnyPluginDefinition[];
   /** Optional persistence for explicit and dormant settings values. */
   readonly settingsPersistence?: SettingsPersistenceOptions;
+  /** Optional structured diagnostic sinks. */
+  readonly diagnostics?: DiagnosticsOptions;
 }

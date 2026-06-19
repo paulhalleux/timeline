@@ -1,6 +1,7 @@
 import { createStore, type WritableStore } from "@ptl/store";
 
 import type { ContextReader } from "../context/context-types";
+import type { DiagnosticReporter } from "../diagnostics/diagnostic-types";
 import type { ContributionOwner } from "../ownership/contribution-owner";
 import type { AnyPluginDefinition, DependencyAccessor } from "../plugins/plugin-types";
 import {
@@ -42,7 +43,10 @@ interface ActionRuntime {
  * @returns Public execution and setup-owned registration capabilities.
  * @internal
  */
-export const createActionRuntime = (context: ContextReader): ActionRuntime => {
+export const createActionRuntime = (
+  context: ContextReader,
+  diagnostics: DiagnosticReporter,
+): ActionRuntime => {
   const records = new Map<object, ActionRecord<unknown, unknown>>();
   const recordsById = new Map<string, ActionRecord<unknown, unknown>>();
   let executionSequence = 0;
@@ -146,6 +150,24 @@ export const createActionRuntime = (context: ContextReader): ActionRuntime => {
           source,
         }),
       )
+      .catch((error) => {
+        diagnostics.report({
+          id: `action.execution:${id}`,
+          code: "action-execution-failed",
+          severity: "error",
+          source: "actions",
+          kind: "event",
+          message: `Action "${action.id}" execution failed`,
+          pluginId: record.ownerId,
+          details: {
+            actionId: action.id,
+            executionId: id,
+            invocationSource: source,
+            error,
+          },
+        });
+        throw error;
+      })
       .finally(() => {
         record.executions.delete(controller);
       });

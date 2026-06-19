@@ -321,6 +321,31 @@ return, and falls back to defaults without discarding invalid raw data. A page
 with `renderer: "keymap-editor"` hosts the specialized keymap model rather than
 representing shortcuts as ordinary string settings.
 
+## Diagnostics and inspection
+
+Diagnostics are structured active problems or historical events. Plugin setup
+receives an owned reporter; active diagnostics disappear with their owner while
+events remain until cleared.
+
+```ts
+diagnostics.report({
+  id: "subtitle.exporters:missing",
+  code: "missing-exporter",
+  severity: "warning",
+  source: "extensions",
+  kind: "active",
+  message: "No subtitle exporters are installed",
+});
+```
+
+The root service supports immutable selection, source filtering, and explicit
+clearing. Action failures, keymap conflicts, invalid persisted settings, and
+plugin activation failures report diagnostics without swallowing operational
+errors. Optional sinks receive committed diagnostics and are isolated from
+runtime failures. `platform.inspect()` returns immutable platform status,
+plugin dependency/status snapshots, and current diagnostics without exposing
+mutable registries.
+
 ## Non-goals
 
 - UI framework integration

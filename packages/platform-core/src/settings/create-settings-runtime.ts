@@ -1,6 +1,7 @@
 import { createStore, type WritableStore } from "@ptl/store";
 
 import type { ContextReader } from "../context/context-types";
+import type { DiagnosticReporter } from "../diagnostics/diagnostic-types";
 import type { ContributionOwner } from "../ownership/contribution-owner";
 import { DuplicateSettingsDefinitionError, UnknownSettingDefinitionError } from "./settings-errors";
 import type {
@@ -45,6 +46,7 @@ interface SettingsRuntime {
 export const createSettingsRuntime = (
   context: ContextReader,
   persistence?: SettingsPersistenceOptions,
+  diagnostics?: DiagnosticReporter,
 ): SettingsRuntime => {
   const pages = new Map<object, DefinitionRecord<SettingsPageDefinition>>();
   const groups = new Map<object, DefinitionRecord<SettingsGroupDefinition>>();
@@ -184,6 +186,7 @@ export const createSettingsRuntime = (
     const setting = settings.get(definition);
     if (setting) {
       settings.delete(definition);
+      diagnostics?.clear(`settings.persisted-invalid:${id}`);
       for (const subscription of setting.subscriptions) subscription.dispose();
       setting.store.dispose();
     }
@@ -199,7 +202,22 @@ export const createSettingsRuntime = (
     },
     set<TValue>(setting: SettingDefinition<TValue>, input: TValue): void {
       const record = requireSetting(setting);
-      const value = validate(setting, input);
+      let value: TValue;
+      try {
+        value = validate(setting, input);
+      } catch (error) {
+        diagnostics?.report({
+          id: `settings.validation:${setting.id}:${Date.now()}`,
+          code: "setting-validation-failed",
+          severity: "error",
+          source: "settings",
+          kind: "event",
+          message: `Setting "${setting.id}" rejected a value`,
+          pluginId: record.ownerId,
+          details: { settingId: setting.id, error },
+        });
+        throw error;
+      }
       explicitValues.set(setting.id, value);
       dormantValues.delete(setting.id);
       record.store.set(value);
@@ -240,8 +258,19 @@ export const createSettingsRuntime = (
             const validated = validate(known.definition, value);
             explicitValues.set(id, validated);
             known.store.set(validated);
+            diagnostics?.clear(`settings.persisted-invalid:${id}`);
           } catch {
             dormantValues.set(id, value);
+            diagnostics?.report({
+              id: `settings.persisted-invalid:${id}`,
+              code: "invalid-persisted-setting",
+              severity: "warning",
+              source: "settings",
+              kind: "active",
+              message: `Persisted value for setting "${id}" is invalid`,
+              pluginId: known.ownerId,
+              details: { settingId: id },
+            });
           }
         }
         markDirty();

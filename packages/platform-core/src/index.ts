@@ -110,6 +110,17 @@ export type {
   SettingsPersistenceOptions,
   SettingsService,
 } from "./settings/settings-types";
+export type {
+  Diagnostic,
+  DiagnosticHandle,
+  DiagnosticInput,
+  DiagnosticKind,
+  DiagnosticReporter,
+  DiagnosticSeverity,
+  DiagnosticSource,
+  DiagnosticsOptions,
+  DiagnosticsService,
+} from "./diagnostics/diagnostic-types";
 export { DuplicateContextKeyIdError } from "./context/context-errors";
 export {
   and,
@@ -178,8 +189,8 @@ export {
 } from "./ownership/contribution-owner";
 export type {
   CreatePlatformOptions,
-  DiagnosticsService,
   Platform,
+  PlatformInspection,
   PlatformStatus,
   PluginService,
 } from "./platform/platform-types";
