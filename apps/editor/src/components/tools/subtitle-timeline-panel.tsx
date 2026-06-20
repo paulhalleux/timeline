@@ -116,9 +116,9 @@ export const SubtitleTimelinePanel = () => {
 
   useEffect(() => {
     const playhead = PlayheadModule.for(timeline);
-    if (uiState.playing) playhead.play(1);
+    if (uiState.playing && !media) playhead.play(1);
     else playhead.pause();
-  }, [uiState.playing, timeline]);
+  }, [media, uiState.playing, timeline]);
 
   useEffect(() => {
     const playhead = PlayheadModule.for(timeline);

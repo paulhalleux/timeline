@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "@ptl/store/react";
 import { subtitlePlugin } from "@subtitle/platform";
 import { usePlatform } from "@ptl/platform-react";
+import { PlayheadModule } from "@ptl/timeline-core";
 
 import { SubtitlePreviewScene } from "./subtitle-preview-scene";
 import { EditorMediaPlayer } from "./editor-media-player";
@@ -16,6 +17,7 @@ export const SubtitleEditorWorkspace = () => {
   const subtitle = platform.plugins.get(subtitlePlugin);
   const timeline = platform.plugins.get(timelinePlugin);
   const timelineState = useStore(timeline.state);
+  const followPlayhead = useStore(platform.settings.select(timeline.settings.followPlayhead));
   const documentState = useStore(subtitle.editor.documentState);
   const uiState = useStore(subtitle.editor.uiState);
   const media = useStore(subtitle.media);
@@ -31,6 +33,30 @@ export const SubtitleEditorWorkspace = () => {
     () => subtitle.editor.setPlaying(false),
     [subtitle.editor],
   );
+  const publishMediaPosition = useCallback(
+    (nextPositionMs: number): void => {
+      subtitle.editor.setPlayhead(millisecondsToSubtitleTime(nextPositionMs));
+      PlayheadModule.for(timeline.timeline).setPosition(nextPositionMs);
+      if (followPlayhead) {
+        timeline.timeline.setCurrentPosition(
+          Math.max(0, nextPositionMs - timeline.timeline.getVisibleRange() / 2),
+        );
+      }
+    },
+    [followPlayhead, subtitle.editor, timeline.timeline],
+  );
+  const loop = useMemo(
+    () =>
+      timelineState.loopMode === "region" && timelineState.loopRegion
+        ? {
+            startMs: timelineState.loopRegion.start,
+            endMs: timelineState.loopRegion.end,
+          }
+        : timelineState.loopMode === "content" && media
+          ? { startMs: 0, endMs: media.durationMs }
+          : undefined,
+    [media, timelineState.loopMode, timelineState.loopRegion],
+  );
 
   useEffect(() => {
     setMediaError(undefined);
@@ -42,6 +68,8 @@ export const SubtitleEditorWorkspace = () => {
     playing: uiState.playing,
     positionMs,
     seekRevision: timelineState.seekRevision,
+    loop,
+    onPositionChange: publishMediaPosition,
     onPlaybackRejected: stopRejectedPlayback,
   });
 
