@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "@ptl/store/react";
 import { subtitlePlugin } from "@subtitle/platform";
 import { usePlatform } from "@ptl/platform-react";
+import { PlayheadModule } from "@ptl/timeline-core";
 
 import { SubtitlePreviewScene } from "./subtitle-preview-scene";
 import { EditorMediaPlayer } from "./editor-media-player";
@@ -15,28 +16,42 @@ export const SubtitleEditorWorkspace = () => {
   const subtitle = platform.plugins.get(subtitlePlugin);
   const timeline = platform.plugins.get(timelinePlugin);
   const timelineState = useStore(timeline.state);
+  const followPlayhead = useStore(platform.settings.select(timeline.settings.followPlayhead));
   const documentState = useStore(subtitle.editor.documentState);
   const uiState = useStore(subtitle.editor.uiState);
   const media = useStore(subtitle.media);
   const mediaElement = useRef<HTMLMediaElement>(null);
   const lastMediaClockMs = useRef<number>();
+  const pendingMediaSeekMs = useRef<number>();
   const [mediaError, setMediaError] = useState<string>();
   const cues = useMemo(
     () => documentState.document?.tracks.flatMap((track) => track.cues) ?? [],
     [documentState.document],
   );
   const cueTrackUrl = useMemo(() => createCueTrackUrl(cues), [cues]);
-  const synchronizePausedSeek = (element: HTMLMediaElement): void => {
-    if (!uiState.playing) {
-      const position = element.currentTime * 1_000;
+  const publishMediaPosition = useCallback(
+    (position: number): void => {
+      const playhead = PlayheadModule.for(timeline.timeline);
+      playhead.setPosition(position);
+      if (followPlayhead && uiState.playing) {
+        timeline.timeline.setCurrentPosition(
+          Math.max(0, position - timeline.timeline.getVisibleRange() / 2),
+        );
+      }
       lastMediaClockMs.current = position;
       subtitle.editor.setPlayhead(millisecondsToSubtitleTime(position));
-    }
+    },
+    [followPlayhead, subtitle.editor, timeline.timeline, uiState.playing],
+  );
+  const synchronizeSeeked = (element: HTMLMediaElement): void => {
+    pendingMediaSeekMs.current = undefined;
+    publishMediaPosition(element.currentTime * 1_000);
   };
 
   useEffect(() => {
     setMediaError(undefined);
     lastMediaClockMs.current = undefined;
+    pendingMediaSeekMs.current = undefined;
   }, [media?.url]);
 
   useEffect(() => {
@@ -54,6 +69,7 @@ export const SubtitleEditorWorkspace = () => {
     if (Math.abs((lastMediaClockMs.current ?? Infinity) - positionMs) < 1) return;
     const positionSeconds = positionMs / 1_000;
     if (Math.abs(element.currentTime - positionSeconds) > 0.01) {
+      pendingMediaSeekMs.current = positionMs;
       element.currentTime = positionSeconds;
     }
   }, [uiState.playhead, uiState.playing]);
@@ -64,6 +80,7 @@ export const SubtitleEditorWorkspace = () => {
     let animationFrame = 0;
     let videoFrame = 0;
     const synchronize = (): void => {
+      if (pendingMediaSeekMs.current !== undefined) return;
       const duration = Number.isFinite(element.duration) ? element.duration * 1_000 : 0;
       const loop =
         timelineState.loopMode === "region"
@@ -74,10 +91,10 @@ export const SubtitleEditorWorkspace = () => {
       let position = element.currentTime * 1_000;
       if (loop && loop.end > loop.start && position >= loop.end) {
         position = loop.start;
+        pendingMediaSeekMs.current = position;
         element.currentTime = loop.start / 1_000;
       }
-      lastMediaClockMs.current = position;
-      subtitle.editor.setPlayhead(millisecondsToSubtitleTime(position));
+      publishMediaPosition(position);
     };
     const video = element instanceof HTMLVideoElement ? element : undefined;
     if (video?.requestVideoFrameCallback) {
@@ -96,7 +113,10 @@ export const SubtitleEditorWorkspace = () => {
     return () => cancelAnimationFrame(animationFrame);
   }, [
     media?.url,
+    followPlayhead,
+    publishMediaPosition,
     subtitle.editor,
+    timeline.timeline,
     timelineState.loopMode,
     timelineState.loopRegion,
     uiState.playing,
@@ -119,9 +139,9 @@ export const SubtitleEditorWorkspace = () => {
     let disposed = false;
     const seekToLoopStart = (): void => {
       if (disposed) return;
+      pendingMediaSeekMs.current = loop.start;
       element.currentTime = loop.start / 1_000;
-      lastMediaClockMs.current = loop.start;
-      subtitle.editor.setPlayhead(millisecondsToSubtitleTime(loop.start));
+      publishMediaPosition(loop.start);
       schedule();
     };
     const waitForBoundary = (): void => {
@@ -159,7 +179,10 @@ export const SubtitleEditorWorkspace = () => {
     };
   }, [
     media?.url,
+    followPlayhead,
+    publishMediaPosition,
     subtitle.editor,
+    timeline.timeline,
     timelineState.loopMode,
     timelineState.loopRegion,
     uiState.playing,
@@ -183,7 +206,7 @@ export const SubtitleEditorWorkspace = () => {
             ) : undefined
           }
           onPlayingChange={(playing) => subtitle.editor.setPlaying(playing)}
-          onSeeked={synchronizePausedSeek}
+          onSeeked={synchronizeSeeked}
           onError={setMediaError}
         />
       ) : (
