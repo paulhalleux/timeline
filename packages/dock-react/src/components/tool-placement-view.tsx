@@ -1,9 +1,8 @@
 import { useDroppable } from "@dnd-kit/core";
-import { ContextMenu, ContextMenuTrigger, cn } from "@ptl/ui";
+import { cn } from "@ptl/ui";
 import type { ResolvedToolPlacement, ToolHandle, ToolRuntimeService } from "@ptl/dock-core";
 import type { ReactToolRenderer } from "../plugin/renderer-types";
 import type { ToolDropData } from "../dnd/dock-dnd-types";
-import { ResolvedToolContextMenu } from "./resolved-menu";
 import { ToolPanelHeader } from "./tool-panel-header";
 
 /** Renders one explicit semantic placement and its active panel. */
@@ -42,44 +41,32 @@ export const ToolPlacementView = ({
   const Component = renderer?.component;
   const handle = tools.get(panel.tool) as ToolHandle<unknown>;
   return (
-    <ContextMenu>
-      <ContextMenuTrigger
-        render={
-          <section
-            ref={(element) => {
-              droppable.setNodeRef(element);
-              registerElement({ type: "tool", toolId: panel.tool.id }, element);
-            }}
-            tabIndex={-1}
-            className={cn(
-              "flex h-full min-h-0 flex-col overflow-hidden border-border/70 bg-background",
-              droppable.isOver && "ring-2 ring-inset ring-primary/40",
-            )}
-            onFocusCapture={() => tools.resolveFocusRequest(panel.tool, true)}
-            onBlurCapture={(event) => {
-              if (!event.currentTarget.contains(event.relatedTarget)) {
-                tools.reportBlur(panel.tool);
-              }
-            }}
-          >
-            <ToolPanelHeader handle={handle} panel={panel} renderer={renderer} />
-            <div className="min-h-0 flex-1 overflow-auto overscroll-contain">
-              {Component ? (
-                <Component tool={handle} />
-              ) : (
-                <MissingRenderer kind="tool" id={panel.tool.rendererId} />
-              )}
-            </div>
-          </section>
+    <section
+      ref={(element) => {
+        droppable.setNodeRef(element);
+        registerElement({ type: "tool", toolId: panel.tool.id }, element);
+      }}
+      tabIndex={-1}
+      className={cn(
+        "flex h-full min-h-0 flex-col overflow-hidden border-border/70 bg-background",
+        droppable.isOver && "ring-2 ring-inset ring-primary/40",
+      )}
+      onFocusCapture={() => tools.resolveFocusRequest(panel.tool, true)}
+      onBlurCapture={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) {
+          tools.reportBlur(panel.tool);
         }
-      />
-      <ResolvedToolContextMenu
-        items={panel.contextMenu}
-        onCommand={(command) => {
-          void tools.execute(command);
-        }}
-      />
-    </ContextMenu>
+      }}
+    >
+      <ToolPanelHeader handle={handle} panel={panel} renderer={renderer} />
+      <div className="min-h-0 flex-1 overflow-auto overscroll-contain">
+        {Component ? (
+          <Component tool={handle} />
+        ) : (
+          <MissingRenderer kind="tool" id={panel.tool.rendererId} />
+        )}
+      </div>
+    </section>
   );
 };
 

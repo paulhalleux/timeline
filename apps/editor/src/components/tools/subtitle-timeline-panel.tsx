@@ -1,9 +1,10 @@
-import { useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { useStore } from "@ptl/store/react";
 import { usePlatform } from "@ptl/platform-react";
 import { subtitlePlugin } from "@subtitle/platform";
 import { PlayheadModule, SnapTargetsModule, WaveformModule } from "@ptl/timeline-core";
 import { Playhead, Ruler, Timeline, TimelineProvider, Track, Waveform } from "@ptl/timeline-react";
+import { Button } from "@ptl/ui";
 
 import { TimelineControls } from "./timeline-controls";
 import { TimelineCue } from "./timeline-cue";
@@ -67,6 +68,11 @@ export const SubtitleTimelinePanel = () => {
         type: "playhead",
         time: subtitleTimeToMilliseconds(uiState.playhead),
       },
+      ...timelineState.markers.map((marker) => ({
+        id: marker.id,
+        type: "marker",
+        time: marker.position,
+      })),
       ...cues.flatMap((cue) => [
         {
           id: `${cue.id}.start`,
@@ -80,7 +86,28 @@ export const SubtitleTimelinePanel = () => {
         },
       ]),
     ]);
-  }, [cues, timeline, uiState.playhead]);
+  }, [cues, timeline, timelineState.markers, uiState.playhead]);
+
+  const snapPlayheadToMarker = useCallback(
+    (position: number): number => {
+      if (!snappingEnabled) return position;
+      const threshold = Math.abs(timeline.pxToUnit(snapThreshold));
+      const marker = timelineState.markers.reduce<
+        (typeof timelineState.markers)[number] | undefined
+      >(
+        (closest, candidate) =>
+          Math.abs(candidate.position - position) <
+          Math.abs((closest?.position ?? Infinity) - position)
+            ? candidate
+            : closest,
+        undefined,
+      );
+      return marker && Math.abs(marker.position - position) <= threshold
+        ? marker.position
+        : position;
+    },
+    [snapThreshold, snappingEnabled, timeline, timelineState.markers],
+  );
 
   useEffect(() => {
     const playhead = PlayheadModule.for(timeline);
@@ -89,13 +116,14 @@ export const SubtitleTimelinePanel = () => {
 
   useEffect(() => {
     const playhead = PlayheadModule.for(timeline);
-    if (uiState.playing) playhead.play(1);
+    if (uiState.playing && !media) playhead.play(1);
     else playhead.pause();
-  }, [uiState.playing, timeline]);
+  }, [media, uiState.playing, timeline]);
 
   useEffect(() => {
     const playhead = PlayheadModule.for(timeline);
     const subscription = playhead.getStore().subscribeNotify(() => {
+      if (media) return;
       const position = playhead.getPosition();
       const loop =
         timelineState.loopMode === "region"
@@ -117,6 +145,7 @@ export const SubtitleTimelinePanel = () => {
     return () => subscription.dispose();
   }, [
     duration,
+    media,
     platform.actions,
     subtitle.actions.setPlayhead,
     timeline,
@@ -132,6 +161,31 @@ export const SubtitleTimelinePanel = () => {
       playhead.setPosition(position);
     }
   }, [timeline, uiState.playhead]);
+
+  if (!documentState.document) {
+    return (
+      <TimelineProvider timeline={timeline}>
+        <Timeline.Root className="bg-background text-xs text-foreground">
+          <div className="grid min-h-0 flex-1 place-items-center p-4 text-center">
+            <div>
+              <p className="font-medium">No subtitle document</p>
+              <p className="mt-1 text-muted-foreground">
+                Create a document before adding cues to the timeline.
+              </p>
+              <Button
+                size="sm"
+                className="mt-3"
+                onClick={() => void platform.actions.execute(subtitle.actions.newSubtitle)}
+              >
+                Create subtitle document
+              </Button>
+            </div>
+          </div>
+          <TimelineControls />
+        </Timeline.Root>
+      </TimelineProvider>
+    );
+  }
 
   return (
     <TimelineProvider timeline={timeline}>
@@ -152,7 +206,7 @@ export const SubtitleTimelinePanel = () => {
                       </div>
                     )}
                   </Ruler.Ticks>
-                  <TimelineRulerInteraction />
+                  <TimelineRulerInteraction snap={snapPlayheadToMarker} />
                 </div>
               </Ruler.Root>
               <Waveform.Root className="relative h-9 border-b bg-muted/10">
@@ -204,7 +258,7 @@ export const SubtitleTimelinePanel = () => {
             <Playhead.Root>
               <Playhead.Bar className="w-px bg-rose-500" />
               <Playhead.Head className="-ml-1.5 h-2.5 w-3 rounded-b-sm bg-rose-500" />
-              <Playhead.Handle />
+              <Playhead.Handle snap={snapPlayheadToMarker} />
             </Playhead.Root>
           </Timeline.Overlay>
         </Timeline.Layers>

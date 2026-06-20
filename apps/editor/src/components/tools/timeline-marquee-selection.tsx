@@ -103,6 +103,10 @@ export const TimelineMarqueeSelection = ({ cues }: { readonly cues: readonly Sub
     drag.current = undefined;
     setRectangle(undefined);
   };
+  const cancelSelection = (): void => {
+    drag.current = undefined;
+    setRectangle(undefined);
+  };
 
   return (
     <>
@@ -114,6 +118,7 @@ export const TimelineMarqueeSelection = ({ cues }: { readonly cues: readonly Sub
         onPointerMove={handlePointerMove}
         onPointerUp={finishSelection}
         onPointerCancel={finishSelection}
+        onLostPointerCapture={cancelSelection}
       />
       {rectangle ? (
         <div

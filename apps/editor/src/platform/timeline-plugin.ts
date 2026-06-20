@@ -4,6 +4,7 @@ import {
   createContextKey,
   createActionMenuItem,
   createPlugin,
+  createShortcut,
   createToggleMenuItem,
   createToggleAction,
 } from "@ptl/platform-core";
@@ -79,7 +80,7 @@ export interface EditorTimelineState {
 export const timelinePlugin = createPlugin({
   id: "editor.timeline",
   dependencies: [dockPlugin, subtitlePlugin] as const,
-  setup({ actions, context, dependencies, extensions, menus, owner, settings }) {
+  setup({ actions, context, dependencies, extensions, keymap, menus, owner, settings }) {
     const dock = dependencies.get(dockPlugin);
     const subtitle = dependencies.get(subtitlePlugin);
     const timeline = owner.add(
@@ -228,6 +229,18 @@ export const timelinePlugin = createPlugin({
           }),
       }),
     );
+    const clearLoopRegion = actions.register(
+      createAction({
+        id: "timeline.clearLoopRegion",
+        title: "Remove loop region",
+        category: "Timeline",
+        handler: () =>
+          state.update((value) => {
+            value.loopRegion = undefined;
+            if (value.loopMode === "region") value.loopMode = "none";
+          }),
+      }),
+    );
     const addMarker = actions.register(
       createAction<{ readonly position?: number; readonly label?: string } | void>({
         id: "timeline.addMarker",
@@ -257,6 +270,17 @@ export const timelinePlugin = createPlugin({
         handler: () =>
           state.update((value) => {
             value.markers = [];
+          }),
+      }),
+    );
+    const removeMarker = actions.register(
+      createAction<{ readonly markerId: string }>({
+        id: "timeline.removeMarker",
+        title: "Remove marker",
+        category: "Timeline",
+        handler: ({ input }) =>
+          state.update((value) => {
+            value.markers = value.markers.filter((marker) => marker.id !== input.markerId);
           }),
       }),
     );
@@ -336,6 +360,15 @@ export const timelinePlugin = createPlugin({
     );
     menus.contribute(
       createActionMenuItem({
+        id: "timeline.clearLoopRegion.item",
+        menu: timelineMenu,
+        action: clearLoopRegion,
+        group: "playback",
+        order: 40,
+      }),
+    );
+    menus.contribute(
+      createActionMenuItem({
         id: "timeline.addMarker.item",
         menu: timelineMenu,
         action: addMarker,
@@ -377,6 +410,31 @@ export const timelinePlugin = createPlugin({
       }),
     );
 
+    keymap.register(
+      createShortcut({
+        id: "timeline.addMarker.shortcut",
+        action: addMarker,
+        hotkey: "M",
+        preventDefault: true,
+      }),
+    );
+    keymap.register(
+      createShortcut({
+        id: "timeline.toggleRegionLoop.shortcut",
+        action: toggleRegionLoop,
+        hotkey: "Shift+L",
+        preventDefault: true,
+      }),
+    );
+    keymap.register(
+      createShortcut({
+        id: "timeline.toggleContentLoop.shortcut",
+        action: toggleContentLoop,
+        hotkey: "Mod+Shift+L",
+        preventDefault: true,
+      }),
+    );
+
     const timelineTool = createTool({
       id: "editor.timeline",
       title: "Timeline",
@@ -414,8 +472,10 @@ export const timelinePlugin = createPlugin({
           toggleContentLoop,
           toggleRegionLoop,
           setLoopRegion,
+          clearLoopRegion,
           addMarker,
           clearMarkers,
+          removeMarker,
           createCue,
           toggleSnapping,
           toggleGridSnapping,

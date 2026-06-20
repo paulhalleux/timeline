@@ -5,12 +5,15 @@ import { usePlatform } from "@ptl/platform-react";
 
 import { SubtitlePreviewScene } from "./subtitle-preview-scene";
 import { createCueTrackUrl } from "@/platform/subtitle-captions";
+import { timelinePlugin } from "@/platform/timeline-plugin";
 import { millisecondsToSubtitleTime, subtitleTimeToMilliseconds } from "@/platform/subtitle-time";
 
 /** Media player workspace with canonical subtitle preview output. */
 export const SubtitleEditorWorkspace = () => {
   const platform = usePlatform();
   const subtitle = platform.plugins.get(subtitlePlugin);
+  const timeline = platform.plugins.get(timelinePlugin);
+  const timelineState = useStore(timeline.state);
   const documentState = useStore(subtitle.editor.documentState);
   const uiState = useStore(subtitle.editor.uiState);
   const media = useStore(subtitle.media);
@@ -21,27 +24,73 @@ export const SubtitleEditorWorkspace = () => {
     [documentState.document],
   );
   const cueTrackUrl = useMemo(() => createCueTrackUrl(cues), [cues]);
+  const synchronizePausedSeek = (element: HTMLMediaElement): void => {
+    if (!uiState.playing) {
+      subtitle.editor.setPlayhead(millisecondsToSubtitleTime(element.currentTime * 1_000));
+    }
+  };
 
   useEffect(() => setMediaError(undefined), [media?.url]);
 
   useEffect(() => {
     const element = mediaElement.current;
     if (!element) return;
-    if (uiState.playing) void element.play();
-    else element.pause();
-  }, [uiState.playing]);
+    if (uiState.playing) {
+      void element.play().catch(() => subtitle.editor.setPlaying(false));
+    } else element.pause();
+  }, [subtitle.editor, uiState.playing]);
 
   useEffect(() => {
     const element = mediaElement.current;
     if (!element || !Number.isFinite(element.duration)) return;
     const position = subtitleTimeToMilliseconds(uiState.playhead) / 1_000;
-    if (Math.abs(element.currentTime - position) > 0.15) {
+    if (!uiState.playing && Math.abs(element.currentTime - position) > 0.01) {
       element.currentTime = position;
     }
-  }, [uiState.playhead]);
+  }, [uiState.playhead, uiState.playing]);
 
-  const synchronizeTime = (element: HTMLMediaElement): void =>
-    subtitle.editor.setPlayhead(millisecondsToSubtitleTime(element.currentTime * 1_000));
+  useEffect(() => {
+    const element = mediaElement.current;
+    if (!element || !uiState.playing) return;
+    let animationFrame = 0;
+    let videoFrame = 0;
+    const synchronize = (): void => {
+      const duration = Number.isFinite(element.duration) ? element.duration * 1_000 : 0;
+      const loop =
+        timelineState.loopMode === "region"
+          ? timelineState.loopRegion
+          : timelineState.loopMode === "content"
+            ? { start: 0, end: duration }
+            : undefined;
+      let position = element.currentTime * 1_000;
+      if (loop && loop.end > loop.start && position >= loop.end) {
+        position = loop.start;
+        element.currentTime = loop.start / 1_000;
+      }
+      subtitle.editor.setPlayhead(millisecondsToSubtitleTime(position));
+    };
+    const video = element instanceof HTMLVideoElement ? element : undefined;
+    if (video?.requestVideoFrameCallback) {
+      const tick = (): void => {
+        synchronize();
+        videoFrame = video.requestVideoFrameCallback(tick);
+      };
+      videoFrame = video.requestVideoFrameCallback(tick);
+      return () => video.cancelVideoFrameCallback(videoFrame);
+    }
+    const tick = (): void => {
+      synchronize();
+      animationFrame = requestAnimationFrame(tick);
+    };
+    animationFrame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(animationFrame);
+  }, [
+    media?.url,
+    subtitle.editor,
+    timelineState.loopMode,
+    timelineState.loopRegion,
+    uiState.playing,
+  ]);
 
   return (
     <section className="relative flex h-full min-h-0 items-center justify-center overflow-hidden bg-[radial-gradient(circle_at_center,hsl(var(--muted)/0.18),transparent_65%)]">
@@ -55,7 +104,7 @@ export const SubtitleEditorWorkspace = () => {
           className="max-h-full max-w-full bg-black shadow-2xl"
           onPlay={() => subtitle.editor.setPlaying(true)}
           onPause={() => subtitle.editor.setPlaying(false)}
-          onTimeUpdate={(event) => synchronizeTime(event.currentTarget)}
+          onSeeked={(event) => synchronizePausedSeek(event.currentTarget)}
           onError={() => setMediaError("This browser could not decode the imported video.")}
         >
           <track kind="captions" src={cueTrackUrl} srcLang="en" label="Subtitles" />
@@ -71,7 +120,8 @@ export const SubtitleEditorWorkspace = () => {
             className="w-full"
             onPlay={() => subtitle.editor.setPlaying(true)}
             onPause={() => subtitle.editor.setPlaying(false)}
-            onTimeUpdate={(event) => synchronizeTime(event.currentTarget)}
+            onSeeked={(event) => synchronizePausedSeek(event.currentTarget)}
+            onError={() => setMediaError("This browser could not decode the imported audio.")}
           >
             <track kind="captions" src={cueTrackUrl} srcLang="en" label="Subtitles" />
           </audio>

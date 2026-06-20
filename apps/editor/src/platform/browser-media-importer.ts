@@ -40,6 +40,31 @@ const decodeAudio = async (
   }
 };
 
+const extractVideoAudioPeaks = async (
+  input: import("mediabunny").Input,
+  durationMs: number,
+  length = 2_000,
+): Promise<Float32Array | undefined> => {
+  const { AudioBufferSink } = await import("mediabunny");
+  const audioTrack = await input.getPrimaryAudioTrack();
+  if (!audioTrack || !(await audioTrack.canDecode())) return undefined;
+  const peaks = new Float32Array(length);
+  const durationSeconds = Math.max(0.001, durationMs / 1_000);
+  const sink = new AudioBufferSink(audioTrack);
+  for await (const wrapped of sink.buffers()) {
+    const buffer = wrapped.buffer;
+    for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
+      const samples = buffer.getChannelData(channel);
+      for (let sample = 0; sample < samples.length; sample++) {
+        const time = wrapped.timestamp + sample / buffer.sampleRate;
+        const bucket = Math.min(length - 1, Math.floor((time / durationSeconds) * length));
+        peaks[bucket] = Math.max(peaks[bucket] ?? 0, Math.abs(samples[sample] ?? 0));
+      }
+    }
+  }
+  return peaks;
+};
+
 const prepareVideo = async (
   data: ArrayBuffer,
   type: string,
@@ -47,6 +72,7 @@ const prepareVideo = async (
   readonly blob: Blob;
   readonly durationMs: number;
   readonly mimeType: string;
+  readonly peaks?: Float32Array;
 }> => {
   const { ALL_FORMATS, BlobSource, BufferTarget, Conversion, Input, Mp4OutputFormat, Output } =
     await import("mediabunny");
@@ -57,10 +83,11 @@ const prepareVideo = async (
   });
   try {
     const durationMs = Math.round((await input.computeDuration()) * 1_000);
+    const peaks = await extractVideoAudioPeaks(input, durationMs);
     const videoTrack = await input.getPrimaryVideoTrack();
     if (!videoTrack) throw new TypeError("The media has no video track");
     if (await videoTrack.canDecode()) {
-      return { blob: sourceBlob, durationMs, mimeType: type };
+      return { blob: sourceBlob, durationMs, mimeType: type, peaks };
     }
 
     const target = new BufferTarget();
@@ -84,6 +111,7 @@ const prepareVideo = async (
       blob: new Blob([target.buffer], { type: "video/mp4" }),
       durationMs,
       mimeType: "video/mp4",
+      peaks,
     };
   } finally {
     input.dispose();
@@ -114,7 +142,7 @@ export const browserMediaImporter: SubtitleMediaImporter = {
       durationMs: preparedVideo?.durationMs ?? decodedAudio?.durationMs ?? 0,
       url: URL.createObjectURL(blob),
       mimeType: preparedVideo?.mimeType ?? input.type,
-      waveformPeaks: decodedAudio?.peaks,
+      waveformPeaks: preparedVideo?.peaks ?? decodedAudio?.peaks,
     };
   },
 };

@@ -89,6 +89,10 @@ export const TimelineTrackCreate = ({
     drag.current = undefined;
     setPreview(undefined);
   };
+  const cancelCreate = (): void => {
+    drag.current = undefined;
+    setPreview(undefined);
+  };
 
   return (
     <div
@@ -98,6 +102,7 @@ export const TimelineTrackCreate = ({
       onPointerMove={handlePointerMove}
       onPointerUp={finishCreate}
       onPointerCancel={finishCreate}
+      onLostPointerCapture={cancelCreate}
     >
       {preview ? (
         <div

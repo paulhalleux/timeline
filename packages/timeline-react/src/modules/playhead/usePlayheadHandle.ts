@@ -4,8 +4,11 @@ import { useTimeline } from "../../timeline";
 import { shouldApplyHorizontalMouseEvent } from "../../utils/mouse-event.ts";
 import { usePlayheadApi } from "./usePlayhead.ts";
 
-/** Creates pointer handlers for the draggable playhead. */
-export const usePlayheadHandle = () => {
+/**
+ * Creates pointer handlers for the draggable playhead.
+ * @param snap - Optional position resolver applied while dragging.
+ */
+export const usePlayheadHandle = (snap?: (position: number) => number) => {
   const timeline = useTimeline();
   const playheadApi = usePlayheadApi();
   return {
@@ -17,12 +20,12 @@ export const usePlayheadHandle = () => {
         if (!shouldApplyHorizontalMouseEvent(e)) return;
 
         if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-          const delta = timeline.pxToUnit(Math.abs(e.movementX));
-          if (e.movementX < 0) playheadApi.moveBackward(delta);
-          else if (e.movementX > 0) playheadApi.moveForward(delta);
+          const delta = timeline.pxToUnit(e.movementX);
+          const next = Math.max(0, playheadApi.getPosition() + delta);
+          playheadApi.setPosition(snap ? snap(next) : next);
         }
       },
-      [playheadApi, timeline],
+      [playheadApi, snap, timeline],
     ),
     onPointerUp: React.useCallback((e: React.PointerEvent<HTMLDivElement>) => {
       e.currentTarget.releasePointerCapture(e.pointerId);

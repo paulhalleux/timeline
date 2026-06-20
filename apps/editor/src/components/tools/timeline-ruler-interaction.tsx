@@ -18,7 +18,11 @@ interface RegionPreview {
 }
 
 /** Click-to-seek and drag-to-define-loop interaction for the timeline ruler. */
-export const TimelineRulerInteraction = () => {
+export const TimelineRulerInteraction = ({
+  snap,
+}: {
+  readonly snap?: (position: number) => number;
+}) => {
   const platform = usePlatform();
   const subtitle = platform.plugins.get(subtitlePlugin);
   const timelineFeature = platform.plugins.get(timelinePlugin);
@@ -28,7 +32,11 @@ export const TimelineRulerInteraction = () => {
 
   const pointerTime = (event: PointerEvent<HTMLDivElement>): number => {
     const bounds = event.currentTarget.getBoundingClientRect();
-    return Math.max(0, timeline.getBounds().start + timeline.pxToUnit(event.clientX - bounds.left));
+    const position = Math.max(
+      0,
+      timeline.getBounds().start + timeline.pxToUnit(event.clientX - bounds.left),
+    );
+    return snap ? snap(position) : position;
   };
 
   const updatePreview = (start: number, end: number): void => {
@@ -75,6 +83,10 @@ export const TimelineRulerInteraction = () => {
     drag.current = undefined;
     setPreview(undefined);
   };
+  const cancelInteraction = (): void => {
+    drag.current = undefined;
+    setPreview(undefined);
+  };
 
   return (
     <div
@@ -84,6 +96,7 @@ export const TimelineRulerInteraction = () => {
       onPointerMove={handlePointerMove}
       onPointerUp={finishInteraction}
       onPointerCancel={finishInteraction}
+      onLostPointerCapture={cancelInteraction}
     >
       {preview ? (
         <div
