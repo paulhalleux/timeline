@@ -101,6 +101,69 @@ export const SubtitleEditorWorkspace = () => {
     uiState.playing,
   ]);
 
+  useEffect(() => {
+    const element = mediaElement.current;
+    if (!element || !uiState.playing) return;
+    const duration = Number.isFinite(element.duration) ? element.duration * 1_000 : 0;
+    const loop =
+      timelineState.loopMode === "region"
+        ? timelineState.loopRegion
+        : timelineState.loopMode === "content"
+          ? { start: 0, end: duration }
+          : undefined;
+    if (!loop || loop.end <= loop.start) return;
+
+    let timer = 0;
+    let animationFrame = 0;
+    let disposed = false;
+    const seekToLoopStart = (): void => {
+      if (disposed) return;
+      element.currentTime = loop.start / 1_000;
+      lastMediaClockMs.current = loop.start;
+      subtitle.editor.setPlayhead(millisecondsToSubtitleTime(loop.start));
+      schedule();
+    };
+    const waitForBoundary = (): void => {
+      if (disposed) return;
+      if (element.currentTime * 1_000 >= loop.end - 8) {
+        seekToLoopStart();
+        return;
+      }
+      animationFrame = requestAnimationFrame(waitForBoundary);
+    };
+    const schedule = (): void => {
+      window.clearTimeout(timer);
+      cancelAnimationFrame(animationFrame);
+      if (disposed || element.paused) return;
+      const remaining = loop.end - element.currentTime * 1_000;
+      if (remaining <= 8) {
+        seekToLoopStart();
+        return;
+      }
+      const leadTime = 24;
+      timer = window.setTimeout(
+        waitForBoundary,
+        Math.max(0, remaining / Math.max(0.01, element.playbackRate) - leadTime),
+      );
+    };
+    element.addEventListener("seeked", schedule);
+    element.addEventListener("ratechange", schedule);
+    schedule();
+    return () => {
+      disposed = true;
+      window.clearTimeout(timer);
+      cancelAnimationFrame(animationFrame);
+      element.removeEventListener("seeked", schedule);
+      element.removeEventListener("ratechange", schedule);
+    };
+  }, [
+    media?.url,
+    subtitle.editor,
+    timelineState.loopMode,
+    timelineState.loopRegion,
+    uiState.playing,
+  ]);
+
   return (
     <section className="relative flex h-full min-h-0 items-center justify-center overflow-hidden bg-[radial-gradient(circle_at_center,hsl(var(--muted)/0.18),transparent_65%)]">
       {media?.kind === "video" ? (

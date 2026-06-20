@@ -168,7 +168,10 @@ export const SubtitleTimelinePanel = () => {
     if (Math.round(playhead.getPosition()) !== Math.round(position)) {
       playhead.setPosition(position);
     }
-  }, [timeline, uiState.playhead]);
+    if (followPlayhead && uiState.playing) {
+      timeline.setCurrentPosition(Math.max(0, position - timeline.getVisibleRange() / 2));
+    }
+  }, [followPlayhead, timeline, uiState.playhead, uiState.playing]);
 
   if (!documentState.document) {
     return (
