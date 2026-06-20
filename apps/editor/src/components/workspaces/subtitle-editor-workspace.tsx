@@ -1,20 +1,21 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "@ptl/store/react";
 import { subtitlePlugin } from "@subtitle/platform";
 import { usePlatform } from "@ptl/platform-react";
 
 import { SubtitlePreviewScene } from "./subtitle-preview-scene";
 import { EditorMediaPlayer } from "./editor-media-player";
+import { useMediaTimelineSynchronization } from "./use-media-timeline-synchronization";
 import { createCueTrackUrl } from "@/platform/subtitle-captions";
+import { timelinePlugin } from "@/platform/timeline-plugin";
 import { millisecondsToSubtitleTime, subtitleTimeToMilliseconds } from "@/platform/subtitle-time";
-
-const PLAYING_MEDIA_DRIFT_TOLERANCE_SECONDS = 0.1;
-const PAUSED_MEDIA_DRIFT_TOLERANCE_SECONDS = 0.01;
 
 /** Media player workspace with canonical subtitle preview output. */
 export const SubtitleEditorWorkspace = () => {
   const platform = usePlatform();
   const subtitle = platform.plugins.get(subtitlePlugin);
+  const timeline = platform.plugins.get(timelinePlugin);
+  const timelineState = useStore(timeline.state);
   const documentState = useStore(subtitle.editor.documentState);
   const uiState = useStore(subtitle.editor.uiState);
   const media = useStore(subtitle.media);
@@ -25,31 +26,24 @@ export const SubtitleEditorWorkspace = () => {
     [documentState.document],
   );
   const cueTrackUrl = useMemo(() => createCueTrackUrl(cues), [cues]);
+  const positionMs = subtitleTimeToMilliseconds(uiState.playhead);
+  const stopRejectedPlayback = useCallback(
+    () => subtitle.editor.setPlaying(false),
+    [subtitle.editor],
+  );
 
   useEffect(() => {
     setMediaError(undefined);
   }, [media?.url]);
 
-  useEffect(() => {
-    const element = mediaElement.current;
-    if (!element) return;
-    if (uiState.playing) {
-      void element.play().catch(() => subtitle.editor.setPlaying(false));
-    } else element.pause();
-  }, [subtitle.editor, uiState.playing]);
-
-  useEffect(() => {
-    const element = mediaElement.current;
-    if (!element) return;
-    const positionMs = subtitleTimeToMilliseconds(uiState.playhead);
-    const positionSeconds = positionMs / 1_000;
-    const driftTolerance = uiState.playing
-      ? PLAYING_MEDIA_DRIFT_TOLERANCE_SECONDS
-      : PAUSED_MEDIA_DRIFT_TOLERANCE_SECONDS;
-    if (Math.abs(element.currentTime - positionSeconds) > driftTolerance) {
-      element.currentTime = positionSeconds;
-    }
-  }, [media?.url, uiState.playhead, uiState.playing]);
+  useMediaTimelineSynchronization({
+    mediaRef: mediaElement,
+    mediaUrl: media?.url,
+    playing: uiState.playing,
+    positionMs,
+    seekRevision: timelineState.seekRevision,
+    onPlaybackRejected: stopRejectedPlayback,
+  });
 
   return (
     <section className="relative flex h-full min-h-0 items-center justify-center overflow-hidden bg-[radial-gradient(circle_at_center,hsl(var(--muted)/0.18),transparent_65%)]">

@@ -76,8 +76,6 @@ export const EditorMediaPlayer = ({
             aria-label={media.name}
             className="max-h-full max-w-full bg-black shadow-2xl"
             onLoadedMetadata={(event) => synchronizePresentation(event.currentTarget)}
-            onPlay={() => onPlayingChange(true)}
-            onPause={() => onPlayingChange(false)}
             onTimeUpdate={(event) => synchronizePresentation(event.currentTarget)}
             onSeeked={(event) => synchronizePresentation(event.currentTarget)}
             onError={() => onError("This browser could not decode the imported video.")}
@@ -93,8 +91,6 @@ export const EditorMediaPlayer = ({
               aria-label={media.name}
               className="hidden"
               onLoadedMetadata={(event) => synchronizePresentation(event.currentTarget)}
-              onPlay={() => onPlayingChange(true)}
-              onPause={() => onPlayingChange(false)}
               onTimeUpdate={(event) => synchronizePresentation(event.currentTarget)}
               onSeeked={(event) => synchronizePresentation(event.currentTarget)}
               onError={() => onError("This browser could not decode the imported audio.")}

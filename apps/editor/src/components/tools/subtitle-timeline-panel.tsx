@@ -262,7 +262,10 @@ export const SubtitleTimelinePanel = () => {
             <Playhead.Root>
               <Playhead.Bar className="w-px bg-rose-500" />
               <Playhead.Head className="-ml-1.5 h-2.5 w-3 rounded-b-sm bg-rose-500" />
-              <Playhead.Handle snap={snapPlayheadToMarker} />
+              <Playhead.Handle
+                snap={snapPlayheadToMarker}
+                onPositionChange={timelineFeature.notifySeek}
+              />
             </Playhead.Root>
           </Timeline.Overlay>
         </Timeline.Layers>

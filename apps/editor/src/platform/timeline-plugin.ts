@@ -68,6 +68,7 @@ export interface EditorTimelineMarker {
 /** Timeline state owned by the timeline platform plugin. */
 export interface EditorTimelineState {
   readonly snapPosition?: number;
+  readonly seekRevision: number;
   readonly loopMode: "none" | "content" | "region";
   readonly loopRegion?: {
     readonly start: number;
@@ -101,6 +102,7 @@ export const timelinePlugin = createPlugin({
     const state = owner.add(
       createStore<EditorTimelineState>({
         snapPosition: undefined,
+        seekRevision: 0,
         loopMode: "none",
         loopRegion: undefined,
         markers: [],
@@ -465,6 +467,11 @@ export const timelinePlugin = createPlugin({
       expose: {
         timeline,
         state: state.readonly(),
+        /** Signals that an interactive timeline seek should update media immediately. */
+        notifySeek: () =>
+          state.update((value) => {
+            value.seekRevision += 1;
+          }),
         tool: timelineTool,
         actions: {
           fit,

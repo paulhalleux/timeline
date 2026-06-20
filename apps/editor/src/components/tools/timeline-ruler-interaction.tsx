@@ -76,6 +76,7 @@ export const TimelineRulerInteraction = ({
         end,
       });
     } else {
+      timelineFeature.notifySeek();
       void platform.actions.execute(subtitle.actions.setPlayhead, {
         position: millisecondsToSubtitleTime(end),
       });

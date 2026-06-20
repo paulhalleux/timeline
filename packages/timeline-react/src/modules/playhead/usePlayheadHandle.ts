@@ -7,8 +7,12 @@ import { usePlayheadApi } from "./usePlayhead.ts";
 /**
  * Creates pointer handlers for the draggable playhead.
  * @param snap - Optional position resolver applied while dragging.
+ * @param onPositionChange - Optional callback invoked after an interactive move.
  */
-export const usePlayheadHandle = (snap?: (position: number) => number) => {
+export const usePlayheadHandle = (
+  snap?: (position: number) => number,
+  onPositionChange?: (position: number) => void,
+) => {
   const timeline = useTimeline();
   const playheadApi = usePlayheadApi();
   return {
@@ -22,10 +26,12 @@ export const usePlayheadHandle = (snap?: (position: number) => number) => {
         if (e.currentTarget.hasPointerCapture(e.pointerId)) {
           const delta = timeline.pxToUnit(e.movementX);
           const next = Math.max(0, playheadApi.getPosition() + delta);
-          playheadApi.setPosition(snap ? snap(next) : next);
+          const position = snap ? snap(next) : next;
+          playheadApi.setPosition(position);
+          onPositionChange?.(position);
         }
       },
-      [playheadApi, snap, timeline],
+      [onPositionChange, playheadApi, snap, timeline],
     ),
     onPointerUp: React.useCallback((e: React.PointerEvent<HTMLDivElement>) => {
       e.currentTarget.releasePointerCapture(e.pointerId);

@@ -41,8 +41,14 @@ const PlayheadHead = ({ style, className, ...rest }: PlayheadHeadProps) => {
   return <div className={clsx(styles.head, className)} style={style} {...rest} />;
 };
 
-const PlayheadHandle = ({ snap }: { readonly snap?: (position: number) => number }) => {
-  const props = usePlayheadHandle(snap);
+const PlayheadHandle = ({
+  snap,
+  onPositionChange,
+}: {
+  readonly snap?: (position: number) => number;
+  readonly onPositionChange?: (position: number) => void;
+}) => {
+  const props = usePlayheadHandle(snap, onPositionChange);
   return <div className={styles.handle} {...props} />;
 };
 
