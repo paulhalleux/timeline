@@ -78,6 +78,7 @@ export const timelinePlugin = createPlugin({
     settings.register(timelineGridSnapping);
     settings.register(timelineSnapThreshold);
     settings.register(timelineGridSize);
+    extensions.register(timelineMenu.items);
     menus.register(timelineMenu);
 
     context.bind({

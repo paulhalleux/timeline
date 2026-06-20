@@ -1,11 +1,12 @@
 import { Input, Separator } from "@ptl/ui";
 import { usePlatform } from "@ptl/platform-react";
 import { assCueExtension } from "@subtitle/format-ass";
-import { getSubtitleExtension, setSubtitleExtension, type SubtitleCue } from "@subtitle/core";
+import { getSubtitleExtension, setSubtitleExtension } from "@subtitle/core";
 import { subtitlePlugin } from "@subtitle/platform";
+import type { InspectorSectionProps } from "@/platform/inspector-definitions";
 
 /** ASS/SSA-native cue fields retained for lossless same-format export. */
-export const AssCueInspector = ({ cues }: { readonly cues: readonly SubtitleCue[] }) => {
+export const AssCueInspector = ({ cues }: InspectorSectionProps) => {
   const platform = usePlatform();
   const subtitle = platform.plugins.get(subtitlePlugin);
   const cue = cues[0];

@@ -25,6 +25,7 @@
     "@subtitle/editor-core": "workspace:*",
     "@subtitle/format-api": "workspace:*",
     "@subtitle/format-ass": "workspace:*",
+    "@subtitle/format-webvtt": "workspace:*",
     "@subtitle/platform": "workspace:*",
     "@subtitle/render-core": "workspace:*",
     "@subtitle/render-dom": "workspace:*",

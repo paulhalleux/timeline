@@ -10,13 +10,15 @@ import {
   subtitleCueText,
   subtitleTimeToMilliseconds,
 } from "@/platform/subtitle-time";
-import { AssCueInspector } from "./ass-cue-inspector";
 import { BulkCueInspector } from "./bulk-cue-inspector";
+import { inspectorSections, type InspectorSectionProps } from "@/platform/inspector-definitions";
 
 /** Focused cue property editor, separate from cue navigation. */
 export const InspectorPanel = () => {
   const platform = usePlatform();
   const subtitle = platform.plugins.get(subtitlePlugin);
+  const formats = useStore(subtitle.editor.formats);
+  const sections = useStore(platform.extensions.select(inspectorSections));
   const documentState = useStore(subtitle.editor.documentState);
   const uiState = useStore(subtitle.editor.uiState);
   const selectedCueId = uiState.focusedCueId ?? uiState.selectedCueIds[0];
@@ -27,6 +29,13 @@ export const InspectorPanel = () => {
     documentState.document?.tracks
       .flatMap((track) => track.cues)
       .filter((candidate) => uiState.selectedCueIds.includes(candidate.id)) ?? [];
+  const formatId = documentState.source?.formatId;
+  const capabilities = formats.find((format) => format.id === formatId)?.capabilities;
+  const extensionProps: InspectorSectionProps = {
+    cues: selectedCues,
+    formatId,
+    capabilities,
+  };
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
 
@@ -36,7 +45,16 @@ export const InspectorPanel = () => {
   }, [cue]);
 
   if (uiState.selectedCueIds.length > 1) {
-    return <BulkCueInspector cues={selectedCues} formatId={documentState.source?.formatId} />;
+    return (
+      <div className="h-full min-h-0 overflow-auto">
+        <BulkCueInspector cues={selectedCues} capabilities={capabilities} />
+        {sections
+          .filter((section) => section.applies(extensionProps))
+          .map((section) => (
+            <section.component key={section.id} {...extensionProps} />
+          ))}
+      </div>
+    );
   }
   if (!cue) {
     return (
@@ -162,7 +180,7 @@ export const InspectorPanel = () => {
           </dd>
         </dl>
       </section>
-      {documentState.source?.formatId !== "srt" ? (
+      {capabilities?.positioning ? (
         <>
           <Separator />
           <section className="space-y-3 p-3">
@@ -210,6 +228,107 @@ export const InspectorPanel = () => {
                   <option value="top">Top</option>
                   <option value="middle">Middle</option>
                   <option value="bottom">Bottom</option>
+                </select>
+              </label>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <label
+                htmlFor="inspector-cue-x"
+                className="space-y-1 text-[10px] text-muted-foreground"
+              >
+                X %
+                <Input
+                  id="inspector-cue-x"
+                  aria-label="Cue horizontal position"
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={cue.settings.position?.x?.value ?? 5}
+                  className="h-8"
+                  onChange={(event) =>
+                    updatePresentation({
+                      position: {
+                        ...cue.settings.position,
+                        x: {
+                          value: Number(event.currentTarget.value),
+                          unit: "%",
+                        },
+                      },
+                    })
+                  }
+                />
+              </label>
+              <label
+                htmlFor="inspector-cue-y"
+                className="space-y-1 text-[10px] text-muted-foreground"
+              >
+                Y %
+                <Input
+                  id="inspector-cue-y"
+                  aria-label="Cue vertical position"
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={cue.settings.position?.y?.value ?? 75}
+                  className="h-8"
+                  onChange={(event) =>
+                    updatePresentation({
+                      position: {
+                        ...cue.settings.position,
+                        y: {
+                          value: Number(event.currentTarget.value),
+                          unit: "%",
+                        },
+                      },
+                    })
+                  }
+                />
+              </label>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <label
+                htmlFor="inspector-writing-mode"
+                className="space-y-1 text-[10px] text-muted-foreground"
+              >
+                Writing
+                <select
+                  id="inspector-writing-mode"
+                  aria-label="Cue writing mode"
+                  value={cue.settings.writingMode ?? "horizontal"}
+                  className="h-8 w-full rounded-md border bg-background px-2 text-[11px]"
+                  onChange={(event) =>
+                    updatePresentation({
+                      writingMode: event.currentTarget.value as
+                        | "horizontal"
+                        | "vertical-rl"
+                        | "vertical-lr",
+                    })
+                  }
+                >
+                  <option value="horizontal">Horizontal</option>
+                  <option value="vertical-rl">Vertical RL</option>
+                  <option value="vertical-lr">Vertical LR</option>
+                </select>
+              </label>
+              <label
+                htmlFor="inspector-direction"
+                className="space-y-1 text-[10px] text-muted-foreground"
+              >
+                Direction
+                <select
+                  id="inspector-direction"
+                  aria-label="Cue text direction"
+                  value={cue.settings.direction ?? "auto"}
+                  className="h-8 w-full rounded-md border bg-background px-2 text-[11px]"
+                  onChange={(event) =>
+                    updatePresentation({
+                      direction: event.currentTarget.value as "ltr" | "rtl" | "auto",
+                    })
+                  }
+                >
+                  <option value="auto">Auto</option>
+                  <option value="ltr">Left to right</option>
+                  <option value="rtl">Right to left</option>
                 </select>
               </label>
             </div>
@@ -270,7 +389,11 @@ export const InspectorPanel = () => {
           </section>
         </>
       ) : null}
-      {documentState.source?.formatId === "ass" ? <AssCueInspector cues={[cue]} /> : null}
+      {sections
+        .filter((section) => section.applies({ ...extensionProps, cues: [cue] }))
+        .map((section) => (
+          <section.component key={section.id} {...extensionProps} cues={[cue]} />
+        ))}
     </div>
   );
 };
