@@ -2,7 +2,7 @@ import { useEffect, useRef, type RefObject } from "react";
 
 interface MediaLoop {
   readonly startMs: number;
-  readonly endMs: number;
+  readonly endMs?: number;
 }
 
 interface UseMediaTimelineSynchronizationOptions {
@@ -33,10 +33,25 @@ export const useMediaTimelineSynchronization = ({
 }: UseMediaTimelineSynchronizationOptions): void => {
   const requestedPositionMs = useRef(positionMs);
   const appliedSeekRevision = useRef(seekRevision);
+  const loopSeekPending = useRef(false);
 
   useEffect(() => {
     requestedPositionMs.current = positionMs;
   }, [positionMs]);
+
+  useEffect(() => {
+    loopSeekPending.current = false;
+  }, [loop, mediaUrl]);
+
+  useEffect(() => {
+    const element = mediaRef.current;
+    if (!element) return;
+    const nativeContentLoop = loop?.startMs === 0 && loop.endMs === undefined;
+    element.loop = nativeContentLoop;
+    return () => {
+      element.loop = false;
+    };
+  }, [loop, mediaRef, mediaUrl]);
 
   useEffect(() => {
     const element = mediaRef.current;
@@ -70,30 +85,61 @@ export const useMediaTimelineSynchronization = ({
 
     let animationFrame = 0;
     let videoFrame = 0;
-    const publish = (mediaTimeSeconds: number): void => {
-      let nextPositionMs = mediaTimeSeconds * 1_000;
-      if (loop && loop.endMs > loop.startMs && nextPositionMs >= loop.endMs) {
-        nextPositionMs = loop.startMs;
-        element.currentTime = loop.startMs / 1_000;
+    const seekToLoopStart = (): void => {
+      if (!loop || loop.endMs === undefined || loopSeekPending.current) return;
+      loopSeekPending.current = true;
+      element.currentTime = loop.startMs / 1_000;
+      onPositionChange(loop.startMs);
+    };
+    const finishLoopSeek = (): void => {
+      if (!loopSeekPending.current) return;
+      loopSeekPending.current = false;
+      onPositionChange(element.currentTime * 1_000);
+      if (playing && element.paused) {
+        void element.play().catch(onPlaybackRejected);
+      }
+    };
+    const publish = (): void => {
+      if (loopSeekPending.current) return;
+      const nextPositionMs = element.currentTime * 1_000;
+      if (loop?.endMs !== undefined && loop.endMs > loop.startMs) {
+        if (nextPositionMs >= loop.endMs - 4) {
+          seekToLoopStart();
+          return;
+        }
       }
       onPositionChange(nextPositionMs);
     };
+    const handleEnded = (): void => {
+      if (loop?.endMs !== undefined) seekToLoopStart();
+    };
+
+    element.addEventListener("seeked", finishLoopSeek);
+    element.addEventListener("ended", handleEnded);
 
     const video = element instanceof HTMLVideoElement ? element : undefined;
     if (video?.requestVideoFrameCallback) {
-      const tick: VideoFrameRequestCallback = (_now, metadata) => {
-        publish(metadata.mediaTime);
+      const tick: VideoFrameRequestCallback = () => {
+        publish();
         videoFrame = video.requestVideoFrameCallback(tick);
       };
       videoFrame = video.requestVideoFrameCallback(tick);
-      return () => video.cancelVideoFrameCallback(videoFrame);
+      return () => {
+        video.cancelVideoFrameCallback(videoFrame);
+        element.removeEventListener("seeked", finishLoopSeek);
+        element.removeEventListener("ended", handleEnded);
+      };
     }
 
     const tick = (): void => {
-      publish(element.currentTime);
+      publish();
       animationFrame = requestAnimationFrame(tick);
     };
     animationFrame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(animationFrame);
-  }, [loop, mediaRef, mediaUrl, onPositionChange, playing]);
+    return () => {
+      cancelAnimationFrame(animationFrame);
+      element.removeEventListener("seeked", finishLoopSeek);
+      element.removeEventListener("ended", handleEnded);
+    };
+  }, [loop, mediaRef, mediaUrl, onPlaybackRejected, onPositionChange, playing]);
 };

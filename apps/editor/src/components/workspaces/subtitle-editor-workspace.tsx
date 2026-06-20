@@ -53,7 +53,7 @@ export const SubtitleEditorWorkspace = () => {
             endMs: timelineState.loopRegion.end,
           }
         : timelineState.loopMode === "content" && media
-          ? { startMs: 0, endMs: media.durationMs }
+          ? { startMs: 0 }
           : undefined,
     [media, timelineState.loopMode, timelineState.loopRegion],
   );
