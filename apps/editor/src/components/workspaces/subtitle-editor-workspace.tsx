@@ -18,6 +18,7 @@ export const SubtitleEditorWorkspace = () => {
   const uiState = useStore(subtitle.editor.uiState);
   const media = useStore(subtitle.media);
   const mediaElement = useRef<HTMLMediaElement>(null);
+  const lastMediaClockMs = useRef<number>();
   const [mediaError, setMediaError] = useState<string>();
   const cues = useMemo(
     () => documentState.document?.tracks.flatMap((track) => track.cues) ?? [],
@@ -26,11 +27,16 @@ export const SubtitleEditorWorkspace = () => {
   const cueTrackUrl = useMemo(() => createCueTrackUrl(cues), [cues]);
   const synchronizePausedSeek = (element: HTMLMediaElement): void => {
     if (!uiState.playing) {
-      subtitle.editor.setPlayhead(millisecondsToSubtitleTime(element.currentTime * 1_000));
+      const position = element.currentTime * 1_000;
+      lastMediaClockMs.current = position;
+      subtitle.editor.setPlayhead(millisecondsToSubtitleTime(position));
     }
   };
 
-  useEffect(() => setMediaError(undefined), [media?.url]);
+  useEffect(() => {
+    setMediaError(undefined);
+    lastMediaClockMs.current = undefined;
+  }, [media?.url]);
 
   useEffect(() => {
     const element = mediaElement.current;
@@ -43,9 +49,11 @@ export const SubtitleEditorWorkspace = () => {
   useEffect(() => {
     const element = mediaElement.current;
     if (!element || !Number.isFinite(element.duration)) return;
-    const position = subtitleTimeToMilliseconds(uiState.playhead) / 1_000;
-    if (!uiState.playing && Math.abs(element.currentTime - position) > 0.01) {
-      element.currentTime = position;
+    const positionMs = subtitleTimeToMilliseconds(uiState.playhead);
+    if (Math.abs((lastMediaClockMs.current ?? Infinity) - positionMs) < 1) return;
+    const positionSeconds = positionMs / 1_000;
+    if (Math.abs(element.currentTime - positionSeconds) > 0.01) {
+      element.currentTime = positionSeconds;
     }
   }, [uiState.playhead, uiState.playing]);
 
@@ -67,6 +75,7 @@ export const SubtitleEditorWorkspace = () => {
         position = loop.start;
         element.currentTime = loop.start / 1_000;
       }
+      lastMediaClockMs.current = position;
       subtitle.editor.setPlayhead(millisecondsToSubtitleTime(position));
     };
     const video = element instanceof HTMLVideoElement ? element : undefined;
