@@ -5,9 +5,13 @@ import { subtitleEditorScope, subtitleFileMenu } from "@subtitle/platform";
 
 import { EditorMenubar } from "./editor-menubar";
 import { SettingsModal } from "@/components/settings/settings-modal";
+import { usePlatform } from "@ptl/platform-react";
+import { timelinePlugin } from "@/platform/timeline-plugin";
 
 /** First complete editor shell composed from platform and Dock adapters. */
 export const App = () => {
+  const platform = usePlatform();
+  const timeline = platform.plugins.get(timelinePlugin);
   const [settingsOpen, setSettingsOpen] = useState(false);
   return (
     <ShortcutScopeElement
@@ -24,6 +28,10 @@ export const App = () => {
             {
               id: "subtitle",
               menus: [subtitleFileMenu],
+            },
+            {
+              id: "timeline",
+              menus: [timeline.menu],
             },
           ]}
           onOpenSettings={() => setSettingsOpen(true)}

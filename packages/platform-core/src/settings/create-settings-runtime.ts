@@ -317,6 +317,7 @@ export const createSettingsRuntime = (
         return definition;
       };
       return Object.freeze({
+        ...service,
         registerPage(page: SettingsPageDefinition) {
           return add(pages, page);
         },

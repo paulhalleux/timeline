@@ -62,7 +62,7 @@ export interface SettingsService {
 }
 
 /** Setup-scoped owned settings registration capability. */
-export interface OwnedSettingsService {
+export interface OwnedSettingsService extends SettingsService {
   registerPage(page: SettingsPageDefinition): SettingsPageDefinition;
   registerGroup(group: SettingsGroupDefinition): SettingsGroupDefinition;
   register<TValue>(setting: SettingDefinition<TValue>): SettingDefinition<TValue>;

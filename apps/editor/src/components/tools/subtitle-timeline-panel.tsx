@@ -26,6 +26,12 @@ export const SubtitleTimelinePanel = () => {
   const subtitle = platform.plugins.get(subtitlePlugin);
   const timelineFeature = platform.plugins.get(timelinePlugin);
   const timelineState = useStore(timelineFeature.state);
+  const snappingEnabled = useStore(platform.settings.select(timelineFeature.settings.snapping));
+  const gridSnappingEnabled = useStore(
+    platform.settings.select(timelineFeature.settings.gridSnapping),
+  );
+  const snapThreshold = useStore(platform.settings.select(timelineFeature.settings.snapThreshold));
+  const gridSizeMs = useStore(platform.settings.select(timelineFeature.settings.gridSize));
   const documentState = useStore(subtitle.editor.documentState);
   const uiState = useStore(subtitle.editor.uiState);
   const media = useStore(subtitle.media);
@@ -40,32 +46,6 @@ export const SubtitleTimelinePanel = () => {
     ),
   );
   const timeline = timelineFeature.timeline;
-  const snapPlayhead = (position: number): number => {
-    if (!timelineState.snappingEnabled) return Math.max(0, position);
-    const snapDistance = Math.abs(timeline.pxToUnit(8));
-    const target = SnapTargetsModule.for(timeline).getClosestTargetWithin(
-      position,
-      snapDistance,
-      undefined,
-      ["timeline.playhead"],
-    );
-    const gridPosition = Math.round(position / timelineState.gridSizeMs) * timelineState.gridSizeMs;
-    const gridDistance =
-      timelineState.gridSnappingEnabled && Math.abs(gridPosition - position) <= snapDistance
-        ? Math.abs(gridPosition - position)
-        : Infinity;
-    const targetDistance = target ? Math.abs(target.time - position) : Infinity;
-    if (gridDistance < targetDistance) {
-      void platform.actions.execute(timelineFeature.actions.setSnapPosition, {
-        position: undefined,
-      });
-      return Math.max(0, gridPosition);
-    }
-    void platform.actions.execute(timelineFeature.actions.setSnapPosition, {
-      position: target?.time,
-    });
-    return Math.max(0, target?.time ?? position);
-  };
 
   useEffect(() => {
     const waveform = WaveformModule.for(timeline);
@@ -159,9 +139,10 @@ export const SubtitleTimelinePanel = () => {
                       key={cue.id}
                       cue={cue}
                       selected={uiState.selectedCueIds.includes(cue.id)}
-                      snappingEnabled={timelineState.snappingEnabled}
-                      gridSnappingEnabled={timelineState.gridSnappingEnabled}
-                      gridSizeMs={timelineState.gridSizeMs}
+                      snappingEnabled={snappingEnabled}
+                      gridSnappingEnabled={gridSnappingEnabled}
+                      snapThresholdPx={snapThreshold}
+                      gridSizeMs={gridSizeMs}
                       onSnapChange={(position) =>
                         void platform.actions.execute(timelineFeature.actions.setSnapPosition, {
                           position,
@@ -178,14 +159,7 @@ export const SubtitleTimelinePanel = () => {
             <Playhead.Root>
               <Playhead.Bar className="w-px bg-rose-500" />
               <Playhead.Head className="-ml-1.5 h-2.5 w-3 rounded-b-sm bg-rose-500" />
-              <Playhead.Handle
-                transformPosition={snapPlayhead}
-                onDragEnd={() =>
-                  void platform.actions.execute(timelineFeature.actions.setSnapPosition, {
-                    position: undefined,
-                  })
-                }
-              />
+              <Playhead.Handle />
             </Playhead.Root>
           </Timeline.Overlay>
         </Timeline.Layers>

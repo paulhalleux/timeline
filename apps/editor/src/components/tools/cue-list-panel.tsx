@@ -60,18 +60,15 @@ export const CueListPanel = () => {
   };
 
   const openMedia = async (file: File): Promise<void> => {
-    const url = URL.createObjectURL(file);
     setMessage(`Loading ${file.name}…`);
     try {
       await platform.actions.execute(subtitle.actions.importMedia, {
         name: file.name,
         type: inferMediaType(file),
         data: await file.arrayBuffer(),
-        url,
       });
       setMessage(`${file.name} loaded`);
     } catch (error) {
-      URL.revokeObjectURL(url);
       setMessage(error instanceof Error ? error.message : "Unable to open media");
     }
   };

@@ -86,6 +86,10 @@ export const subtitlePlugin = createPlugin({
     });
     owner.add(editor);
     const media = owner.add(createStore<SubtitleMedia | undefined>(undefined));
+    const releaseMedia = (value: SubtitleMedia | undefined): void => {
+      if (value?.url?.startsWith("blob:")) URL.revokeObjectURL(value.url);
+    };
+    owner.add(() => releaseMedia(media.get()));
 
     context.bind({
       key: subtitleHasDocument,
@@ -355,7 +359,9 @@ export const subtitlePlugin = createPlugin({
           if (!importer) {
             throw new TypeError(`No media importer accepts "${input.type}"`);
           }
-          media.set(await importer.import(input));
+          const imported = await importer.import(input);
+          releaseMedia(media.get());
+          media.set(imported);
         },
       }),
     );

@@ -13,7 +13,6 @@ import {
 } from "@/platform/subtitle-time";
 
 type DragMode = "move" | "start" | "end";
-const SNAP_DISTANCE_PX = 8;
 
 const formatDuration = (cue: SubtitleCue): string =>
   `${((subtitleTimeToMilliseconds(cue.timing.end) - subtitleTimeToMilliseconds(cue.timing.start)) / 1_000).toFixed(1)}s`;
@@ -31,6 +30,7 @@ export const TimelineCue = ({
   selected,
   snappingEnabled,
   gridSnappingEnabled,
+  snapThresholdPx,
   gridSizeMs,
   onSnapChange,
 }: {
@@ -38,6 +38,7 @@ export const TimelineCue = ({
   readonly selected: boolean;
   readonly snappingEnabled: boolean;
   readonly gridSnappingEnabled: boolean;
+  readonly snapThresholdPx: number;
   readonly gridSizeMs: number;
   readonly onSnapChange: (position: number | undefined) => void;
 }) => {
@@ -76,7 +77,7 @@ export const TimelineCue = ({
       return;
     }
     const deltaMs = Math.round(timeline.pxToUnit(event.clientX - current.pointerX));
-    const snapDistance = Math.abs(timeline.pxToUnit(SNAP_DISTANCE_PX));
+    const snapDistance = Math.abs(timeline.pxToUnit(snapThresholdPx));
     const snapTargets = SnapTargetsModule.for(timeline);
     const ownTargetIds = [`${cue.id}.start`, `${cue.id}.end`];
     const snapTime = (time: number): { time: number; snapped?: number; guide?: number } => {

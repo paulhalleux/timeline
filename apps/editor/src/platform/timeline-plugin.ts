@@ -2,7 +2,9 @@ import { createStore } from "@ptl/store";
 import {
   createAction,
   createContextKey,
+  createActionMenuItem,
   createPlugin,
+  createToggleMenuItem,
   createToggleAction,
 } from "@ptl/platform-core";
 import { createTool, dockPlugin } from "@ptl/dock-core";
@@ -17,6 +19,15 @@ import {
 import { subtitlePlugin } from "@subtitle/platform";
 
 import { subtitleTimeToMilliseconds } from "./subtitle-time";
+import {
+  timelineGridSize,
+  timelineGridSnapping,
+  timelineMenu,
+  timelineSettingsPage,
+  timelineSnapThreshold,
+  timelineSnapping,
+  timelineSnappingGroup,
+} from "./timeline-definitions";
 
 const timelineSnappingEnabled = createContextKey({
   id: "timeline.snappingEnabled",
@@ -30,9 +41,6 @@ const timelineGridSnappingEnabled = createContextKey({
 
 /** Timeline state owned by the timeline platform plugin. */
 export interface EditorTimelineState {
-  readonly snappingEnabled: boolean;
-  readonly gridSnappingEnabled: boolean;
-  readonly gridSizeMs: number;
   readonly snapPosition?: number;
 }
 
@@ -40,7 +48,7 @@ export interface EditorTimelineState {
 export const timelinePlugin = createPlugin({
   id: "editor.timeline",
   dependencies: [dockPlugin, subtitlePlugin] as const,
-  setup({ actions, context, dependencies, extensions, owner }) {
+  setup({ actions, context, dependencies, extensions, menus, owner, settings }) {
     const dock = dependencies.get(dockPlugin);
     const subtitle = dependencies.get(subtitlePlugin);
     const timeline = owner.add(
@@ -60,22 +68,27 @@ export const timelinePlugin = createPlugin({
     );
     const state = owner.add(
       createStore<EditorTimelineState>({
-        snappingEnabled: true,
-        gridSnappingEnabled: true,
-        gridSizeMs: 100,
         snapPosition: undefined,
       }),
     );
 
+    settings.registerPage(timelineSettingsPage);
+    settings.registerGroup(timelineSnappingGroup);
+    settings.register(timelineSnapping);
+    settings.register(timelineGridSnapping);
+    settings.register(timelineSnapThreshold);
+    settings.register(timelineGridSize);
+    menus.register(timelineMenu);
+
     context.bind({
       key: timelineSnappingEnabled,
-      store: state,
-      select: (value) => value.snappingEnabled,
+      store: settings.select(timelineSnapping),
+      select: (value) => value,
     });
     context.bind({
       key: timelineGridSnappingEnabled,
-      store: state,
-      select: (value) => value.gridSnappingEnabled,
+      store: settings.select(timelineGridSnapping),
+      select: (value) => value,
     });
 
     const fit = actions.register(
@@ -101,10 +114,7 @@ export const timelinePlugin = createPlugin({
         title: "Toggle timeline snapping",
         category: "Timeline",
         checked: timelineSnappingEnabled,
-        handler: () =>
-          state.update((value) => {
-            value.snappingEnabled = !value.snappingEnabled;
-          }),
+        handler: () => settings.set(timelineSnapping, !settings.get(timelineSnapping)),
       }),
     );
     const toggleGridSnapping = actions.register(
@@ -113,10 +123,32 @@ export const timelinePlugin = createPlugin({
         title: "Toggle grid snapping",
         category: "Timeline",
         checked: timelineGridSnappingEnabled,
-        handler: () =>
-          state.update((value) => {
-            value.gridSnappingEnabled = !value.gridSnappingEnabled;
-          }),
+        handler: () => settings.set(timelineGridSnapping, !settings.get(timelineGridSnapping)),
+      }),
+    );
+
+    menus.contribute(
+      createActionMenuItem({
+        id: "timeline.fit.item",
+        menu: timelineMenu,
+        action: fit,
+        group: "view",
+      }),
+    );
+    menus.contribute(
+      createToggleMenuItem({
+        id: "timeline.snapping.item",
+        menu: timelineMenu,
+        action: toggleSnapping,
+        group: "snapping",
+      }),
+    );
+    menus.contribute(
+      createToggleMenuItem({
+        id: "timeline.gridSnapping.item",
+        menu: timelineMenu,
+        action: toggleGridSnapping,
+        group: "snapping",
       }),
     );
     const setSnapPosition = actions.register(
@@ -158,6 +190,13 @@ export const timelinePlugin = createPlugin({
         state: state.readonly(),
         tool: timelineTool,
         actions: { fit, toggleSnapping, toggleGridSnapping, setSnapPosition },
+        menu: timelineMenu,
+        settings: {
+          snapping: timelineSnapping,
+          gridSnapping: timelineGridSnapping,
+          snapThreshold: timelineSnapThreshold,
+          gridSize: timelineGridSize,
+        },
         subtitleActions: {
           togglePlayback: subtitle.actions.togglePlayback,
           addCue: subtitle.actions.addCue,

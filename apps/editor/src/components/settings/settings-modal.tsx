@@ -13,8 +13,11 @@ import {
   TabsList,
   TabsTrigger,
 } from "@ptl/ui";
+import { usePlatform } from "@ptl/platform-react";
+import { useStore } from "@ptl/store/react";
 
 import { ShortcutsSettings } from "./shortcuts-settings";
+import { timelinePlugin } from "@/platform/timeline-plugin";
 
 /** First settings surface with appearance, editing, and shortcut views. */
 export const SettingsModal = ({
@@ -39,6 +42,9 @@ export const SettingsModal = ({
             <TabsTrigger value="editor" className="justify-start">
               Editor
             </TabsTrigger>
+            <TabsTrigger value="timeline" className="justify-start">
+              Timeline
+            </TabsTrigger>
             <TabsTrigger value="shortcuts" className="justify-start">
               Shortcuts
             </TabsTrigger>
@@ -62,6 +68,9 @@ export const SettingsModal = ({
                 </select>
               </SettingsRow>
             </SettingsSection>
+          </TabsContent>
+          <TabsContent value="timeline" className="min-w-0 flex-1 overflow-auto p-5">
+            <TimelineSettings />
           </TabsContent>
           <TabsContent value="editor" className="min-w-0 flex-1 overflow-auto p-5">
             <SettingsSection title="Subtitle editor">
@@ -105,6 +114,76 @@ const SettingsSection = ({
     <div className="space-y-3">{children}</div>
   </section>
 );
+
+const TimelineSettings = () => {
+  const platform = usePlatform();
+  const timeline = platform.plugins.get(timelinePlugin);
+  const snapping = useStore(platform.settings.select(timeline.settings.snapping));
+  const gridSnapping = useStore(platform.settings.select(timeline.settings.gridSnapping));
+  const threshold = useStore(platform.settings.select(timeline.settings.snapThreshold));
+  const gridSize = useStore(platform.settings.select(timeline.settings.gridSize));
+
+  return (
+    <SettingsSection title="Snapping">
+      <SettingsRow
+        label="Snap to edit points"
+        description="Snap cue edges to other cues and the timeline boundary."
+      >
+        <input
+          aria-label="Snap to timeline edit points"
+          type="checkbox"
+          checked={snapping}
+          onChange={(event) =>
+            platform.settings.set(timeline.settings.snapping, event.currentTarget.checked)
+          }
+        />
+      </SettingsRow>
+      <SettingsRow label="Snap to grid" description="Snap cue edits to fixed time intervals.">
+        <input
+          aria-label="Snap to timeline grid"
+          type="checkbox"
+          checked={gridSnapping}
+          onChange={(event) =>
+            platform.settings.set(timeline.settings.gridSnapping, event.currentTarget.checked)
+          }
+        />
+      </SettingsRow>
+      <SettingsRow
+        label="Snap threshold"
+        description="Maximum pointer distance from a snap target."
+      >
+        <Input
+          aria-label="Timeline snap threshold"
+          className="h-8 w-24 text-xs"
+          type="number"
+          min={1}
+          max={32}
+          value={threshold}
+          onChange={(event) =>
+            platform.settings.set(
+              timeline.settings.snapThreshold,
+              Number(event.currentTarget.value),
+            )
+          }
+        />
+      </SettingsRow>
+      <SettingsRow label="Grid interval" description="Timeline grid spacing in milliseconds.">
+        <Input
+          aria-label="Timeline grid interval"
+          className="h-8 w-24 text-xs"
+          type="number"
+          min={10}
+          max={10_000}
+          step={10}
+          value={gridSize}
+          onChange={(event) =>
+            platform.settings.set(timeline.settings.gridSize, Number(event.currentTarget.value))
+          }
+        />
+      </SettingsRow>
+    </SettingsSection>
+  );
+};
 
 const SettingsRow = ({
   label,

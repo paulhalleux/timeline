@@ -5,7 +5,7 @@ import { useTimelineTranslate } from "../../timeline";
 import styles from "./Playhead.module.css";
 import { PlayheadProvider } from "./PlayheadProvider.tsx";
 import { usePlayhead } from "./usePlayhead.ts";
-import { usePlayheadHandle, type PlayheadHandleOptions } from "./usePlayheadHandle.ts";
+import { usePlayheadHandle } from "./usePlayheadHandle.ts";
 
 type PlayheadRootProps = React.ComponentProps<"div">;
 
@@ -41,8 +41,8 @@ const PlayheadHead = ({ style, className, ...rest }: PlayheadHeadProps) => {
   return <div className={clsx(styles.head, className)} style={style} {...rest} />;
 };
 
-const PlayheadHandle = (options: PlayheadHandleOptions) => {
-  const props = usePlayheadHandle(options);
+const PlayheadHandle = () => {
+  const props = usePlayheadHandle();
   return <div className={styles.handle} {...props} />;
 };
 

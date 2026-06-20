@@ -1,34 +1,5 @@
 import type { MediaImportInput, SubtitleMediaImporter } from "@subtitle/platform";
 
-const loadDuration = (url: string, kind: "audio" | "video"): Promise<number> =>
-  new Promise((resolve, reject) => {
-    const media = document.createElement(kind);
-    const timeout = window.setTimeout(() => {
-      cleanup();
-      reject(new TypeError("Timed out while reading media metadata"));
-    }, 15_000);
-    const cleanup = (): void => {
-      window.clearTimeout(timeout);
-      media.removeAttribute("src");
-      media.load();
-    };
-    media.preload = "metadata";
-    media.onloadedmetadata = () => {
-      const duration = media.duration;
-      cleanup();
-      if (!Number.isFinite(duration) || duration <= 0) {
-        reject(new TypeError("Media has no readable duration"));
-        return;
-      }
-      resolve(Math.round(duration * 1_000));
-    };
-    media.onerror = () => {
-      cleanup();
-      reject(new TypeError("Unable to read media metadata"));
-    };
-    media.src = url;
-  });
-
 const extractPeaks = (channels: readonly Float32Array[], length = 2_000): Float32Array => {
   const sampleCount = channels[0]?.length ?? 0;
   if (sampleCount === 0) return new Float32Array();
@@ -69,18 +40,29 @@ const decodeAudio = async (
   }
 };
 
-const normalizeVideo = async (
+const prepareVideo = async (
   data: ArrayBuffer,
   type: string,
-): Promise<{ readonly blob: Blob; readonly durationMs: number } | undefined> => {
+): Promise<{
+  readonly blob: Blob;
+  readonly durationMs: number;
+  readonly mimeType: string;
+}> => {
   const { ALL_FORMATS, BlobSource, BufferTarget, Conversion, Input, Mp4OutputFormat, Output } =
     await import("mediabunny");
+  const sourceBlob = new Blob([Uint8Array.from(new Uint8Array(data)).buffer], { type });
   const input = new Input({
-    source: new BlobSource(new Blob([Uint8Array.from(new Uint8Array(data)).buffer], { type })),
+    source: new BlobSource(sourceBlob),
     formats: ALL_FORMATS,
   });
   try {
     const durationMs = Math.round((await input.computeDuration()) * 1_000);
+    const videoTrack = await input.getPrimaryVideoTrack();
+    if (!videoTrack) throw new TypeError("The media has no video track");
+    if (await videoTrack.canDecode()) {
+      return { blob: sourceBlob, durationMs, mimeType: type };
+    }
+
     const target = new BufferTarget();
     const output = new Output({
       format: new Mp4OutputFormat(),
@@ -93,55 +75,42 @@ const normalizeVideo = async (
       video: { codec: "avc", forceTranscode: true },
       audio: { codec: "aac", forceTranscode: true },
     });
-    if (!conversion.isValid) return undefined;
+    if (!conversion.isValid) {
+      throw new TypeError("This browser cannot decode or convert the video codec");
+    }
     await conversion.execute();
-    if (!target.buffer) return undefined;
+    if (!target.buffer) throw new TypeError("Video conversion produced no output");
     return {
       blob: new Blob([target.buffer], { type: "video/mp4" }),
       durationMs,
+      mimeType: "video/mp4",
     };
-  } catch {
-    return undefined;
   } finally {
     input.dispose();
   }
 };
 
-/** Browser media importer using native metadata and optional audio waveform decoding. */
+/** Imports browser media while retaining sole ownership of its object URL. */
 export const browserMediaImporter: SubtitleMediaImporter = {
   id: "editor.browser-media",
   accepts: ["audio", "video"],
   async import(input: MediaImportInput) {
     const kind = input.type.startsWith("video/") ? "video" : "audio";
-    const normalizedVideo =
-      kind === "video" ? await normalizeVideo(input.data, input.type) : undefined;
-    const normalizedUrl = normalizedVideo ? URL.createObjectURL(normalizedVideo.blob) : undefined;
-    if (normalizedUrl && input.url) URL.revokeObjectURL(input.url);
-    const ownedUrl = input.url
-      ? undefined
-      : URL.createObjectURL(
-          new Blob([Uint8Array.from(new Uint8Array(input.data)).buffer], {
-            type: input.type,
-          }),
-        );
-    const url = normalizedUrl ?? input.url ?? ownedUrl;
-    if (!url) throw new TypeError("Media URL could not be created");
-
     const decodedAudio = kind === "audio" ? await decodeAudio(input.data) : undefined;
-    let durationMs = normalizedVideo?.durationMs ?? decodedAudio?.durationMs ?? 0;
-    try {
-      durationMs = await loadDuration(url, kind);
-    } catch {
-      if (durationMs === 0 && kind === "video") durationMs = 10_000;
-    }
+    const preparedVideo = kind === "video" ? await prepareVideo(input.data, input.type) : undefined;
+    const blob =
+      preparedVideo?.blob ??
+      new Blob([Uint8Array.from(new Uint8Array(input.data)).buffer], {
+        type: input.type,
+      });
 
     return {
       id: input.name,
       name: input.name,
       kind,
-      durationMs,
-      url,
-      mimeType: normalizedVideo ? "video/mp4" : input.type,
+      durationMs: preparedVideo?.durationMs ?? decodedAudio?.durationMs ?? 0,
+      url: URL.createObjectURL(blob),
+      mimeType: preparedVideo?.mimeType ?? input.type,
       waveformPeaks: decodedAudio?.peaks,
     };
   },
