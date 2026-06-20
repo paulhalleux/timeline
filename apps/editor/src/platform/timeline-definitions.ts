@@ -10,7 +10,7 @@ export const timelineMenu = createMenuRoot({
   id: "timeline.menu",
   title: "Timeline",
   order: 20,
-  groupOrder: ["view", "snapping"],
+  groupOrder: ["view", "playback", "snapping"],
 });
 
 /** Timeline configuration page. */
@@ -26,6 +26,24 @@ export const timelineSnappingGroup = createSettingsGroup({
   id: "timeline.snapping",
   title: "Snapping",
   page: timelineSettingsPage,
+});
+
+/** Timeline playback and viewport behavior settings group. */
+export const timelinePlaybackGroup = createSettingsGroup({
+  id: "timeline.playback",
+  title: "Playback",
+  page: timelineSettingsPage,
+  order: 10,
+});
+
+/** Whether playback should keep the playhead near the viewport center. */
+export const timelineFollowPlayhead = createSetting({
+  id: "timeline.playback.followPlayhead",
+  title: "Keep playhead centered",
+  description: "Best-effort viewport following while the timeline is playing.",
+  group: timelinePlaybackGroup,
+  defaultValue: false,
+  control: { type: "boolean" },
 });
 
 /** Whether cue edits snap to timeline targets. */

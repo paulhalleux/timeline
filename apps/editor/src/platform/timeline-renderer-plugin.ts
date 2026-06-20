@@ -1,6 +1,6 @@
 import { createPlugin } from "@ptl/platform-core";
 import { dockReactPlugin } from "@ptl/dock-react";
-import { Captions, Grid2X2, Magnet, Maximize2, Play, Plus } from "lucide-react";
+import { Captions, Focus, Grid2X2, Magnet, Maximize2, Play, Plus } from "lucide-react";
 
 import { SubtitleTimelinePanel } from "@/components/tools/subtitle-timeline-panel";
 import { timelinePlugin } from "./timeline-plugin";
@@ -21,6 +21,7 @@ export const timelineRendererPlugin = createPlugin({
         [timeline.subtitleActions.togglePlayback.id]: Play,
         [timeline.subtitleActions.addCue.id]: Plus,
         [timeline.actions.fit.id]: Maximize2,
+        [timeline.actions.toggleFollowPlayhead.id]: Focus,
         [timeline.actions.toggleSnapping.id]: Magnet,
         [timeline.actions.toggleGridSnapping.id]: Grid2X2,
       },

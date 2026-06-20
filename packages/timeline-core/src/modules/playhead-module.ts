@@ -17,6 +17,8 @@ export type PlayheadApi = {
   getStore(): WritableStore<PlayheadState>;
   setPosition(position: number): void;
   getPosition(): number;
+  setFollowPlayhead(follow: boolean): void;
+  getFollowPlayhead(): boolean;
   moveForward(delta: number): void;
   moveBackward(delta: number): void;
   play(delta: number): void;
@@ -99,6 +101,22 @@ export class PlayheadModule implements TimelineModule<PlayheadApi> {
   getPosition(): number {
     if (!this.timeline) return 0;
     return this.store.select((state) => state.position);
+  }
+
+  /**
+   * Configures whether playback keeps the playhead centered in the visible range.
+   * @param follow - Whether the viewport should follow the playhead.
+   */
+  setFollowPlayhead(follow: boolean): void {
+    this.followPlayhead = follow;
+  }
+
+  /**
+   * Gets whether playback currently follows the playhead.
+   * @returns Whether viewport following is enabled.
+   */
+  getFollowPlayhead(): boolean {
+    return this.followPlayhead;
   }
 
   /**

@@ -7,6 +7,7 @@ import { Playhead, Ruler, Timeline, TimelineProvider, Track, Waveform } from "@p
 
 import { TimelineControls } from "./timeline-controls";
 import { TimelineCue } from "./timeline-cue";
+import { TimelineMarqueeSelection } from "./timeline-marquee-selection";
 import { TimelineSnapGuide } from "./timeline-snap-guide";
 import { timelinePlugin } from "@/platform/timeline-plugin";
 import { millisecondsToSubtitleTime, subtitleTimeToMilliseconds } from "@/platform/subtitle-time";
@@ -32,6 +33,9 @@ export const SubtitleTimelinePanel = () => {
   );
   const snapThreshold = useStore(platform.settings.select(timelineFeature.settings.snapThreshold));
   const gridSizeMs = useStore(platform.settings.select(timelineFeature.settings.gridSize));
+  const followPlayhead = useStore(
+    platform.settings.select(timelineFeature.settings.followPlayhead),
+  );
   const documentState = useStore(subtitle.editor.documentState);
   const uiState = useStore(subtitle.editor.uiState);
   const media = useStore(subtitle.media);
@@ -74,6 +78,11 @@ export const SubtitleTimelinePanel = () => {
       ]),
     ]);
   }, [cues, timeline, uiState.playhead]);
+
+  useEffect(() => {
+    const playhead = PlayheadModule.for(timeline);
+    playhead.setFollowPlayhead(followPlayhead);
+  }, [followPlayhead, timeline]);
 
   useEffect(() => {
     const playhead = PlayheadModule.for(timeline);
@@ -134,6 +143,7 @@ export const SubtitleTimelinePanel = () => {
                   <span className="truncate text-[10px] font-medium">Subtitles</span>
                 </Track.Header>
                 <Track.Content>
+                  <TimelineMarqueeSelection cues={cues} />
                   {cues.map((cue) => (
                     <TimelineCue
                       key={cue.id}

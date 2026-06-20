@@ -22,7 +22,9 @@ import { subtitleTimeToMilliseconds } from "./subtitle-time";
 import {
   timelineGridSize,
   timelineGridSnapping,
+  timelineFollowPlayhead,
   timelineMenu,
+  timelinePlaybackGroup,
   timelineSettingsPage,
   timelineSnapThreshold,
   timelineSnapping,
@@ -37,6 +39,11 @@ const timelineSnappingEnabled = createContextKey({
 const timelineGridSnappingEnabled = createContextKey({
   id: "timeline.gridSnappingEnabled",
   defaultValue: true,
+});
+
+const timelineFollowPlayheadEnabled = createContextKey({
+  id: "timeline.followPlayheadEnabled",
+  defaultValue: false,
 });
 
 /** Timeline state owned by the timeline platform plugin. */
@@ -73,7 +80,9 @@ export const timelinePlugin = createPlugin({
     );
 
     settings.registerPage(timelineSettingsPage);
+    settings.registerGroup(timelinePlaybackGroup);
     settings.registerGroup(timelineSnappingGroup);
+    settings.register(timelineFollowPlayhead);
     settings.register(timelineSnapping);
     settings.register(timelineGridSnapping);
     settings.register(timelineSnapThreshold);
@@ -81,6 +90,11 @@ export const timelinePlugin = createPlugin({
     extensions.register(timelineMenu.items);
     menus.register(timelineMenu);
 
+    context.bind({
+      key: timelineFollowPlayheadEnabled,
+      store: settings.select(timelineFollowPlayhead),
+      select: (value) => value,
+    });
     context.bind({
       key: timelineSnappingEnabled,
       store: settings.select(timelineSnapping),
@@ -118,6 +132,15 @@ export const timelinePlugin = createPlugin({
         handler: () => settings.set(timelineSnapping, !settings.get(timelineSnapping)),
       }),
     );
+    const toggleFollowPlayhead = actions.register(
+      createToggleAction({
+        id: "timeline.toggleFollowPlayhead",
+        title: "Keep playhead centered",
+        category: "Timeline",
+        checked: timelineFollowPlayheadEnabled,
+        handler: () => settings.set(timelineFollowPlayhead, !settings.get(timelineFollowPlayhead)),
+      }),
+    );
     const toggleGridSnapping = actions.register(
       createToggleAction({
         id: "timeline.toggleGridSnapping",
@@ -134,6 +157,14 @@ export const timelinePlugin = createPlugin({
         menu: timelineMenu,
         action: fit,
         group: "view",
+      }),
+    );
+    menus.contribute(
+      createToggleMenuItem({
+        id: "timeline.followPlayhead.item",
+        menu: timelineMenu,
+        action: toggleFollowPlayhead,
+        group: "playback",
       }),
     );
     menus.contribute(
@@ -173,6 +204,7 @@ export const timelinePlugin = createPlugin({
         subtitle.actions.togglePlayback,
         subtitle.actions.addCue,
         fit,
+        toggleFollowPlayhead,
         toggleSnapping,
         toggleGridSnapping,
       ],
@@ -190,9 +222,16 @@ export const timelinePlugin = createPlugin({
         timeline,
         state: state.readonly(),
         tool: timelineTool,
-        actions: { fit, toggleSnapping, toggleGridSnapping, setSnapPosition },
+        actions: {
+          fit,
+          toggleFollowPlayhead,
+          toggleSnapping,
+          toggleGridSnapping,
+          setSnapPosition,
+        },
         menu: timelineMenu,
         settings: {
+          followPlayhead: timelineFollowPlayhead,
           snapping: timelineSnapping,
           gridSnapping: timelineGridSnapping,
           snapThreshold: timelineSnapThreshold,

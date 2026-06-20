@@ -118,70 +118,88 @@ const SettingsSection = ({
 const TimelineSettings = () => {
   const platform = usePlatform();
   const timeline = platform.plugins.get(timelinePlugin);
+  const followPlayhead = useStore(platform.settings.select(timeline.settings.followPlayhead));
   const snapping = useStore(platform.settings.select(timeline.settings.snapping));
   const gridSnapping = useStore(platform.settings.select(timeline.settings.gridSnapping));
   const threshold = useStore(platform.settings.select(timeline.settings.snapThreshold));
   const gridSize = useStore(platform.settings.select(timeline.settings.gridSize));
 
   return (
-    <SettingsSection title="Snapping">
-      <SettingsRow
-        label="Snap to edit points"
-        description="Snap cue edges to other cues and the timeline boundary."
-      >
-        <input
-          aria-label="Snap to timeline edit points"
-          type="checkbox"
-          checked={snapping}
-          onChange={(event) =>
-            platform.settings.set(timeline.settings.snapping, event.currentTarget.checked)
-          }
-        />
-      </SettingsRow>
-      <SettingsRow label="Snap to grid" description="Snap cue edits to fixed time intervals.">
-        <input
-          aria-label="Snap to timeline grid"
-          type="checkbox"
-          checked={gridSnapping}
-          onChange={(event) =>
-            platform.settings.set(timeline.settings.gridSnapping, event.currentTarget.checked)
-          }
-        />
-      </SettingsRow>
-      <SettingsRow
-        label="Snap threshold"
-        description="Maximum pointer distance from a snap target."
-      >
-        <Input
-          aria-label="Timeline snap threshold"
-          className="h-8 w-24 text-xs"
-          type="number"
-          min={1}
-          max={32}
-          value={threshold}
-          onChange={(event) =>
-            platform.settings.set(
-              timeline.settings.snapThreshold,
-              Number(event.currentTarget.value),
-            )
-          }
-        />
-      </SettingsRow>
-      <SettingsRow label="Grid interval" description="Timeline grid spacing in milliseconds.">
-        <Input
-          aria-label="Timeline grid interval"
-          className="h-8 w-24 text-xs"
-          type="number"
-          min={10}
-          max={10_000}
-          step={10}
-          value={gridSize}
-          onChange={(event) =>
-            platform.settings.set(timeline.settings.gridSize, Number(event.currentTarget.value))
-          }
-        />
-      </SettingsRow>
-    </SettingsSection>
+    <div className="space-y-8">
+      <SettingsSection title="Playback">
+        <SettingsRow
+          label="Keep playhead centered"
+          description="Best-effort viewport following while the timeline is playing."
+        >
+          <input
+            aria-label="Keep timeline playhead centered"
+            type="checkbox"
+            checked={followPlayhead}
+            onChange={(event) =>
+              platform.settings.set(timeline.settings.followPlayhead, event.currentTarget.checked)
+            }
+          />
+        </SettingsRow>
+      </SettingsSection>
+      <SettingsSection title="Snapping">
+        <SettingsRow
+          label="Snap to edit points"
+          description="Snap cue edges to other cues and the timeline boundary."
+        >
+          <input
+            aria-label="Snap to timeline edit points"
+            type="checkbox"
+            checked={snapping}
+            onChange={(event) =>
+              platform.settings.set(timeline.settings.snapping, event.currentTarget.checked)
+            }
+          />
+        </SettingsRow>
+        <SettingsRow label="Snap to grid" description="Snap cue edits to fixed time intervals.">
+          <input
+            aria-label="Snap to timeline grid"
+            type="checkbox"
+            checked={gridSnapping}
+            onChange={(event) =>
+              platform.settings.set(timeline.settings.gridSnapping, event.currentTarget.checked)
+            }
+          />
+        </SettingsRow>
+        <SettingsRow
+          label="Snap threshold"
+          description="Maximum pointer distance from a snap target."
+        >
+          <Input
+            aria-label="Timeline snap threshold"
+            className="h-8 w-24 text-xs"
+            type="number"
+            min={1}
+            max={32}
+            value={threshold}
+            onChange={(event) =>
+              platform.settings.set(
+                timeline.settings.snapThreshold,
+                Number(event.currentTarget.value),
+              )
+            }
+          />
+        </SettingsRow>
+        <SettingsRow label="Grid interval" description="Timeline grid spacing in milliseconds.">
+          <Input
+            aria-label="Timeline grid interval"
+            className="h-8 w-24 text-xs"
+            type="number"
+            min={10}
+            max={10_000}
+            step={10}
+            value={gridSize}
+            onChange={(event) =>
+              platform.settings.set(timeline.settings.gridSize, Number(event.currentTarget.value))
+            }
+          />
+        </SettingsRow>
+      </SettingsSection>
+    </div>
   );
 };
 

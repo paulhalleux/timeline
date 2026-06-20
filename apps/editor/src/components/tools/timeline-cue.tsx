@@ -165,11 +165,12 @@ export const TimelineCue = ({
 
   return (
     <ViewportItem
+      data-timeline-cue-id={cue.id}
       start={subtitleTimeToMilliseconds(cue.timing.start)}
       end={subtitleTimeToMilliseconds(cue.timing.end)}
       className={cn(
-        "group top-0 h-full min-w-6 overflow-hidden rounded-sm border border-primary/40 bg-primary/15 text-[9px] shadow-sm",
-        selected && "border-primary bg-primary/25 ring-1 ring-primary/50",
+        "group top-0 z-10 h-full min-w-6 overflow-hidden rounded-sm border border-primary/40 bg-primary/15 text-[9px] shadow-sm",
+        selected && "z-20 border-primary bg-primary/25 ring-1 ring-primary/50",
       )}
     >
       <button
