@@ -3,6 +3,18 @@ import type { SubtitleMedia } from "@subtitle/platform";
 
 import { MediaPlayerControls } from "./media-player-controls";
 
+/** Inputs for the editor-owned media surface and its explicit transport events. */
+interface EditorMediaPlayerProps {
+  readonly media: SubtitleMedia;
+  readonly mediaRef: RefObject<HTMLMediaElement | null>;
+  readonly cueTrackUrl: string;
+  readonly playing: boolean;
+  readonly overlay?: ReactNode;
+  readonly onPlayingChange: (playing: boolean) => void;
+  readonly onSeek: (seconds: number) => void;
+  readonly onError: (message: string) => void;
+}
+
 /** Native-decoded media surface with editor-owned controls. */
 export const EditorMediaPlayer = ({
   media,
@@ -11,18 +23,9 @@ export const EditorMediaPlayer = ({
   playing,
   overlay,
   onPlayingChange,
-  onSeeked,
+  onSeek,
   onError,
-}: {
-  readonly media: SubtitleMedia;
-  readonly mediaRef: RefObject<HTMLMediaElement | null>;
-  readonly cueTrackUrl: string;
-  readonly playing: boolean;
-  readonly overlay?: ReactNode;
-  readonly onPlayingChange: (playing: boolean) => void;
-  readonly onSeeked: (element: HTMLMediaElement) => void;
-  readonly onError: (message: string) => void;
-}) => {
+}: EditorMediaPlayerProps) => {
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(Math.max(0, media.durationMs / 1_000));
   const [muted, setMuted] = useState(false);
@@ -45,6 +48,7 @@ export const EditorMediaPlayer = ({
     if (!element) return;
     element.currentTime = seconds;
     setCurrentTime(seconds);
+    onSeek(seconds);
   };
   const changeMuted = (nextMuted: boolean): void => {
     const element = mediaRef.current;
@@ -75,10 +79,7 @@ export const EditorMediaPlayer = ({
             onPlay={() => onPlayingChange(true)}
             onPause={() => onPlayingChange(false)}
             onTimeUpdate={(event) => synchronizePresentation(event.currentTarget)}
-            onSeeked={(event) => {
-              synchronizePresentation(event.currentTarget);
-              onSeeked(event.currentTarget);
-            }}
+            onSeeked={(event) => synchronizePresentation(event.currentTarget)}
             onError={() => onError("This browser could not decode the imported video.")}
           >
             <track kind="captions" src={cueTrackUrl} srcLang="en" label="Subtitles" />
@@ -95,10 +96,7 @@ export const EditorMediaPlayer = ({
               onPlay={() => onPlayingChange(true)}
               onPause={() => onPlayingChange(false)}
               onTimeUpdate={(event) => synchronizePresentation(event.currentTarget)}
-              onSeeked={(event) => {
-                synchronizePresentation(event.currentTarget);
-                onSeeked(event.currentTarget);
-              }}
+              onSeeked={(event) => synchronizePresentation(event.currentTarget)}
               onError={() => onError("This browser could not decode the imported audio.")}
             >
               <track kind="captions" src={cueTrackUrl} srcLang="en" label="Subtitles" />

@@ -116,9 +116,9 @@ export const SubtitleTimelinePanel = () => {
 
   useEffect(() => {
     const playhead = PlayheadModule.for(timeline);
-    if (uiState.playing && !media) playhead.play(1);
+    if (uiState.playing) playhead.play(1);
     else playhead.pause();
-  }, [media, uiState.playing, timeline]);
+  }, [uiState.playing, timeline]);
 
   useEffect(() => {
     const playhead = PlayheadModule.for(timeline);
@@ -126,12 +126,6 @@ export const SubtitleTimelinePanel = () => {
       const position = playhead.getPosition();
       const editorPosition = subtitleTimeToMilliseconds(subtitle.editor.uiState.get().playhead);
       if (Math.abs(editorPosition - position) < 1) return;
-      if (media) {
-        void platform.actions.execute(subtitle.actions.setPlayhead, {
-          position: millisecondsToSubtitleTime(position),
-        });
-        return;
-      }
       const loop =
         timelineState.loopMode === "region"
           ? timelineState.loopRegion
@@ -152,7 +146,6 @@ export const SubtitleTimelinePanel = () => {
     return () => subscription.dispose();
   }, [
     duration,
-    media,
     platform.actions,
     subtitle.editor.uiState,
     subtitle.actions.setPlayhead,
