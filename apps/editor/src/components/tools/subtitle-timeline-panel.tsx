@@ -7,8 +7,11 @@ import { Playhead, Ruler, Timeline, TimelineProvider, Track, Waveform } from "@p
 
 import { TimelineControls } from "./timeline-controls";
 import { TimelineCue } from "./timeline-cue";
+import { TimelineDecorations } from "./timeline-decorations";
 import { TimelineMarqueeSelection } from "./timeline-marquee-selection";
+import { TimelineRulerInteraction } from "./timeline-ruler-interaction";
 import { TimelineSnapGuide } from "./timeline-snap-guide";
+import { TimelineTrackCreate } from "./timeline-track-create";
 import { timelinePlugin } from "@/platform/timeline-plugin";
 import { millisecondsToSubtitleTime, subtitleTimeToMilliseconds } from "@/platform/subtitle-time";
 
@@ -93,12 +96,34 @@ export const SubtitleTimelinePanel = () => {
   useEffect(() => {
     const playhead = PlayheadModule.for(timeline);
     const subscription = playhead.getStore().subscribeNotify(() => {
+      const position = playhead.getPosition();
+      const loop =
+        timelineState.loopMode === "region"
+          ? timelineState.loopRegion
+          : timelineState.loopMode === "content"
+            ? { start: 0, end: duration }
+            : undefined;
+      if (uiState.playing && loop && loop.end > loop.start && position >= loop.end) {
+        playhead.setPosition(loop.start);
+        void platform.actions.execute(subtitle.actions.setPlayhead, {
+          position: millisecondsToSubtitleTime(loop.start),
+        });
+        return;
+      }
       void platform.actions.execute(subtitle.actions.setPlayhead, {
-        position: millisecondsToSubtitleTime(playhead.getPosition()),
+        position: millisecondsToSubtitleTime(position),
       });
     });
     return () => subscription.dispose();
-  }, [platform.actions, subtitle.actions.setPlayhead, timeline]);
+  }, [
+    duration,
+    platform.actions,
+    subtitle.actions.setPlayhead,
+    timeline,
+    timelineState.loopMode,
+    timelineState.loopRegion,
+    uiState.playing,
+  ]);
 
   useEffect(() => {
     const playhead = PlayheadModule.for(timeline);
@@ -116,24 +141,28 @@ export const SubtitleTimelinePanel = () => {
             <div className="min-w-full select-none">
               <Ruler.Root className="h-7 border-b bg-muted/30">
                 <Ruler.Header className="border-r bg-background" />
-                <Ruler.Ticks>
-                  {({ unit, left }) => (
-                    <div
-                      className="absolute top-0 h-full border-l border-border/70 px-1.5 pt-1.5 font-mono text-[9px] text-muted-foreground"
-                      style={{ left }}
-                    >
-                      {formatTime(unit)}
-                    </div>
-                  )}
-                </Ruler.Ticks>
+                <div className="relative min-w-0 flex-1">
+                  <Ruler.Ticks>
+                    {({ unit, left }) => (
+                      <div
+                        className="absolute top-0 h-full border-l border-border/70 px-1.5 pt-1.5 font-mono text-[9px] text-muted-foreground"
+                        style={{ left }}
+                      >
+                        {formatTime(unit)}
+                      </div>
+                    )}
+                  </Ruler.Ticks>
+                  <TimelineRulerInteraction />
+                </div>
               </Ruler.Root>
-              <Waveform.Root className="h-9 border-b bg-muted/10">
+              <Waveform.Root className="relative h-9 border-b bg-muted/10">
                 <Waveform.Header className="border-r bg-background" />
                 <Waveform.Canvas
                   height={36}
                   color="rgba(127, 127, 127, 0.45)"
                   backgroundColor="transparent"
                 />
+                <TimelineMarqueeSelection cues={cues} />
               </Waveform.Root>
               <Track.Root height={52} className="border-b bg-muted/5">
                 <Track.Header className="flex items-center gap-2 overflow-hidden border-r bg-muted/35 px-2">
@@ -143,7 +172,12 @@ export const SubtitleTimelinePanel = () => {
                   <span className="truncate text-[10px] font-medium">Subtitles</span>
                 </Track.Header>
                 <Track.Content>
-                  <TimelineMarqueeSelection cues={cues} />
+                  <TimelineTrackCreate
+                    snappingEnabled={snappingEnabled}
+                    gridSnappingEnabled={gridSnappingEnabled}
+                    snapThresholdPx={snapThreshold}
+                    gridSizeMs={gridSizeMs}
+                  />
                   {cues.map((cue) => (
                     <TimelineCue
                       key={cue.id}
@@ -165,6 +199,7 @@ export const SubtitleTimelinePanel = () => {
             </div>
           </Timeline.Viewport>
           <Timeline.Overlay className="overflow-hidden">
+            <TimelineDecorations state={timelineState} />
             <TimelineSnapGuide position={timelineState.snapPosition} />
             <Playhead.Root>
               <Playhead.Bar className="w-px bg-rose-500" />

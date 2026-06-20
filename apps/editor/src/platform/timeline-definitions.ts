@@ -10,7 +10,7 @@ export const timelineMenu = createMenuRoot({
   id: "timeline.menu",
   title: "Timeline",
   order: 20,
-  groupOrder: ["view", "playback", "snapping"],
+  groupOrder: ["view", "playback", "markers", "snapping"],
 });
 
 /** Timeline configuration page. */

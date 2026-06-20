@@ -95,6 +95,9 @@ export const browserMediaImporter: SubtitleMediaImporter = {
   id: "editor.browser-media",
   accepts: ["audio", "video"],
   async import(input: MediaImportInput) {
+    if (input.data.byteLength === 0) {
+      throw new TypeError(`"${input.name}" is empty and contains no media data`);
+    }
     const kind = input.type.startsWith("video/") ? "video" : "audio";
     const decodedAudio = kind === "audio" ? await decodeAudio(input.data) : undefined;
     const preparedVideo = kind === "video" ? await prepareVideo(input.data, input.type) : undefined;

@@ -1,4 +1,4 @@
-import { createStore } from "@ptl/store";
+import { createDerivedStore, createStore } from "@ptl/store";
 import {
   createAction,
   createContextKey,
@@ -16,6 +16,7 @@ import {
   ViewportDragModule,
   WaveformModule,
 } from "@ptl/timeline-core";
+import { emptySubtitleExtensions, microseconds, subtitleCueId } from "@subtitle/core";
 import { subtitlePlugin } from "@subtitle/platform";
 
 import { subtitleTimeToMilliseconds } from "./subtitle-time";
@@ -46,9 +47,32 @@ const timelineFollowPlayheadEnabled = createContextKey({
   defaultValue: false,
 });
 
+const timelineContentLoopEnabled = createContextKey({
+  id: "timeline.contentLoopEnabled",
+  defaultValue: false,
+});
+
+const timelineRegionLoopEnabled = createContextKey({
+  id: "timeline.regionLoopEnabled",
+  defaultValue: false,
+});
+
+/** Named point of interest displayed on the timeline. */
+export interface EditorTimelineMarker {
+  readonly id: string;
+  readonly position: number;
+  readonly label: string;
+}
+
 /** Timeline state owned by the timeline platform plugin. */
 export interface EditorTimelineState {
   readonly snapPosition?: number;
+  readonly loopMode: "none" | "content" | "region";
+  readonly loopRegion?: {
+    readonly start: number;
+    readonly end: number;
+  };
+  readonly markers: readonly EditorTimelineMarker[];
 }
 
 /** Owns the editor timeline instance, state, Dock tool, and timeline actions. */
@@ -76,8 +100,13 @@ export const timelinePlugin = createPlugin({
     const state = owner.add(
       createStore<EditorTimelineState>({
         snapPosition: undefined,
+        loopMode: "none",
+        loopRegion: undefined,
+        markers: [],
       }),
     );
+    let markerSequence = 0;
+    let cueSequence = 0;
 
     settings.registerPage(timelineSettingsPage);
     settings.registerGroup(timelinePlaybackGroup);
@@ -103,6 +132,16 @@ export const timelinePlugin = createPlugin({
     context.bind({
       key: timelineGridSnappingEnabled,
       store: settings.select(timelineGridSnapping),
+      select: (value) => value,
+    });
+    context.bind({
+      key: timelineContentLoopEnabled,
+      store: owner.add(createDerivedStore(state, (value) => value.loopMode === "content")),
+      select: (value) => value,
+    });
+    context.bind({
+      key: timelineRegionLoopEnabled,
+      store: owner.add(createDerivedStore(state, (value) => value.loopMode === "region")),
       select: (value) => value,
     });
 
@@ -150,6 +189,116 @@ export const timelinePlugin = createPlugin({
         handler: () => settings.set(timelineGridSnapping, !settings.get(timelineGridSnapping)),
       }),
     );
+    const toggleContentLoop = actions.register(
+      createToggleAction({
+        id: "timeline.toggleContentLoop",
+        title: "Loop full content",
+        category: "Timeline",
+        checked: timelineContentLoopEnabled,
+        handler: () =>
+          state.update((value) => {
+            value.loopMode = value.loopMode === "content" ? "none" : "content";
+          }),
+      }),
+    );
+    const toggleRegionLoop = actions.register(
+      createToggleAction({
+        id: "timeline.toggleRegionLoop",
+        title: "Loop selected region",
+        category: "Timeline",
+        checked: timelineRegionLoopEnabled,
+        handler: () =>
+          state.update((value) => {
+            value.loopMode = value.loopMode === "region" || !value.loopRegion ? "none" : "region";
+          }),
+      }),
+    );
+    const setLoopRegion = actions.register(
+      createAction<{ readonly start: number; readonly end: number }>({
+        id: "timeline.setLoopRegion",
+        title: "Set timeline loop region",
+        category: "Timeline",
+        handler: ({ input }) =>
+          state.update((value) => {
+            value.loopRegion = {
+              start: Math.max(0, Math.min(input.start, input.end)),
+              end: Math.max(input.start, input.end),
+            };
+            value.loopMode = "region";
+          }),
+      }),
+    );
+    const addMarker = actions.register(
+      createAction<{ readonly position?: number; readonly label?: string } | void>({
+        id: "timeline.addMarker",
+        title: "Add marker",
+        category: "Timeline",
+        handler: ({ input }) =>
+          state.update((value) => {
+            const position =
+              input?.position ?? subtitleTimeToMilliseconds(subtitle.editor.uiState.get().playhead);
+            const number = ++markerSequence;
+            value.markers = [
+              ...value.markers,
+              {
+                id: `marker-${number}`,
+                position: Math.max(0, position),
+                label: input?.label?.trim() || `Marker ${number}`,
+              },
+            ];
+          }),
+      }),
+    );
+    const clearMarkers = actions.register(
+      createAction({
+        id: "timeline.clearMarkers",
+        title: "Clear markers",
+        category: "Timeline",
+        handler: () =>
+          state.update((value) => {
+            value.markers = [];
+          }),
+      }),
+    );
+    const createCue = actions.register(
+      createAction<{ readonly start: number; readonly end: number }>({
+        id: "timeline.createCue",
+        title: "Create cue from timeline range",
+        category: "Timeline",
+        handler: ({ input }) => {
+          const document = subtitle.editor.documentState.get().document;
+          if (!document) throw new TypeError("No subtitle document is open");
+          const trackId = subtitle.editor.uiState.get().activeTrackId ?? document.tracks[0]?.id;
+          if (!trackId) throw new TypeError("No subtitle track is available");
+          const start = Math.max(0, Math.min(input.start, input.end));
+          const end = Math.max(start + 100, Math.max(input.start, input.end));
+          const id = subtitleCueId(`timeline-cue-${Date.now()}-${++cueSequence}`);
+          const defaultStyle =
+            document.styles.find((style) => style.name?.toLowerCase() === "default") ??
+            document.styles[0];
+          subtitle.editor.execute({
+            type: "add-cue",
+            trackId,
+            cue: {
+              id,
+              timing: {
+                start: microseconds(start * 1_000),
+                end: microseconds(end * 1_000),
+              },
+              payload: {
+                type: "rich-text",
+                content: [{ type: "text", value: "" }],
+              },
+              settings: {},
+              styleIds: defaultStyle ? [defaultStyle.id] : [],
+              metadata: {},
+              extensions: emptySubtitleExtensions(),
+            },
+          });
+          subtitle.editor.setSelection([id], id);
+        },
+      }),
+    );
 
     menus.contribute(
       createActionMenuItem({
@@ -165,6 +314,40 @@ export const timelinePlugin = createPlugin({
         menu: timelineMenu,
         action: toggleFollowPlayhead,
         group: "playback",
+      }),
+    );
+    menus.contribute(
+      createToggleMenuItem({
+        id: "timeline.loopContent.item",
+        menu: timelineMenu,
+        action: toggleContentLoop,
+        group: "playback",
+        order: 20,
+      }),
+    );
+    menus.contribute(
+      createToggleMenuItem({
+        id: "timeline.loopRegion.item",
+        menu: timelineMenu,
+        action: toggleRegionLoop,
+        group: "playback",
+        order: 30,
+      }),
+    );
+    menus.contribute(
+      createActionMenuItem({
+        id: "timeline.addMarker.item",
+        menu: timelineMenu,
+        action: addMarker,
+        group: "markers",
+      }),
+    );
+    menus.contribute(
+      createActionMenuItem({
+        id: "timeline.clearMarkers.item",
+        menu: timelineMenu,
+        action: clearMarkers,
+        group: "markers",
       }),
     );
     menus.contribute(
@@ -205,6 +388,9 @@ export const timelinePlugin = createPlugin({
         subtitle.actions.addCue,
         fit,
         toggleFollowPlayhead,
+        toggleContentLoop,
+        toggleRegionLoop,
+        addMarker,
         toggleSnapping,
         toggleGridSnapping,
       ],
@@ -225,6 +411,12 @@ export const timelinePlugin = createPlugin({
         actions: {
           fit,
           toggleFollowPlayhead,
+          toggleContentLoop,
+          toggleRegionLoop,
+          setLoopRegion,
+          addMarker,
+          clearMarkers,
+          createCue,
           toggleSnapping,
           toggleGridSnapping,
           setSnapPosition,
