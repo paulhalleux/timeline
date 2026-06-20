@@ -4,6 +4,7 @@ import { subtitlePlugin } from "@subtitle/platform";
 import { usePlatform } from "@ptl/platform-react";
 
 import { SubtitlePreviewScene } from "./subtitle-preview-scene";
+import { EditorMediaPlayer } from "./editor-media-player";
 import { createCueTrackUrl } from "@/platform/subtitle-captions";
 import { timelinePlugin } from "@/platform/timeline-plugin";
 import { millisecondsToSubtitleTime, subtitleTimeToMilliseconds } from "@/platform/subtitle-time";
@@ -166,38 +167,25 @@ export const SubtitleEditorWorkspace = () => {
 
   return (
     <section className="relative flex h-full min-h-0 items-center justify-center overflow-hidden bg-[radial-gradient(circle_at_center,hsl(var(--muted)/0.18),transparent_65%)]">
-      {media?.kind === "video" ? (
-        <video
-          key={media.url}
-          ref={mediaElement as React.RefObject<HTMLVideoElement>}
-          src={media.url}
-          controls
-          aria-label={media.name}
-          className="max-h-full max-w-full bg-black shadow-2xl"
-          onPlay={() => subtitle.editor.setPlaying(true)}
-          onPause={() => subtitle.editor.setPlaying(false)}
-          onSeeked={(event) => synchronizePausedSeek(event.currentTarget)}
-          onError={() => setMediaError("This browser could not decode the imported video.")}
-        >
-          <track kind="captions" src={cueTrackUrl} srcLang="en" label="Subtitles" />
-        </video>
-      ) : media ? (
-        <div className="w-full max-w-xl rounded-lg border bg-card p-6 shadow-lg">
-          <p className="mb-4 truncate text-center text-sm font-medium">{media.name}</p>
-          <audio
-            ref={mediaElement as React.RefObject<HTMLAudioElement>}
-            src={media.url}
-            controls
-            aria-label={media.name}
-            className="w-full"
-            onPlay={() => subtitle.editor.setPlaying(true)}
-            onPause={() => subtitle.editor.setPlaying(false)}
-            onSeeked={(event) => synchronizePausedSeek(event.currentTarget)}
-            onError={() => setMediaError("This browser could not decode the imported audio.")}
-          >
-            <track kind="captions" src={cueTrackUrl} srcLang="en" label="Subtitles" />
-          </audio>
-        </div>
+      {media ? (
+        <EditorMediaPlayer
+          media={media}
+          mediaRef={mediaElement}
+          cueTrackUrl={cueTrackUrl}
+          playing={uiState.playing}
+          overlay={
+            documentState.document ? (
+              <SubtitlePreviewScene
+                document={documentState.document}
+                time={uiState.playhead}
+                onCueClick={(cueId) => subtitle.editor.setSelection([cueId], cueId)}
+              />
+            ) : undefined
+          }
+          onPlayingChange={(playing) => subtitle.editor.setPlaying(playing)}
+          onSeeked={synchronizePausedSeek}
+          onError={setMediaError}
+        />
       ) : (
         <div className="max-w-sm text-center">
           <div className="mx-auto mb-3 grid size-12 place-items-center rounded-full border bg-muted/40 text-xl">
@@ -214,7 +202,7 @@ export const SubtitleEditorWorkspace = () => {
           {mediaError}
         </div>
       ) : null}
-      {documentState.document ? (
+      {!media && documentState.document ? (
         <SubtitlePreviewScene
           document={documentState.document}
           time={uiState.playhead}
