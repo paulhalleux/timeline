@@ -66,6 +66,7 @@ export const SubtitleEditorWorkspace = () => {
     mediaRef: mediaElement,
     mediaUrl: media?.url,
     playing: uiState.playing,
+    playbackRate: timelineState.playbackRate,
     positionMs,
     seekRevision: timelineState.seekRevision,
     loop,

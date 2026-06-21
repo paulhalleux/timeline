@@ -18,10 +18,11 @@ import {
   WaveformModule,
 } from "@ptl/timeline-core";
 import { emptySubtitleExtensions, microseconds, subtitleCueId } from "@subtitle/core";
-import { subtitlePlugin } from "@subtitle/platform";
+import { subtitleEditorScope, subtitlePlugin } from "@subtitle/platform";
 
 import { subtitleTimeToMilliseconds } from "./subtitle-time";
 import {
+  timelineFrameRate,
   timelineGridSize,
   timelineGridSnapping,
   timelineFollowPlayhead,
@@ -69,6 +70,7 @@ export interface EditorTimelineMarker {
 export interface EditorTimelineState {
   readonly snapPosition?: number;
   readonly seekRevision: number;
+  readonly playbackRate: number;
   readonly loopMode: "none" | "content" | "region";
   readonly loopRegion?: {
     readonly start: number;
@@ -103,6 +105,7 @@ export const timelinePlugin = createPlugin({
       createStore<EditorTimelineState>({
         snapPosition: undefined,
         seekRevision: 0,
+        playbackRate: 1,
         loopMode: "none",
         loopRegion: undefined,
         markers: [],
@@ -115,6 +118,7 @@ export const timelinePlugin = createPlugin({
     settings.registerGroup(timelinePlaybackGroup);
     settings.registerGroup(timelineSnappingGroup);
     settings.register(timelineFollowPlayhead);
+    settings.register(timelineFrameRate);
     settings.register(timelineSnapping);
     settings.register(timelineGridSnapping);
     settings.register(timelineSnapThreshold);
@@ -162,6 +166,88 @@ export const timelinePlugin = createPlugin({
             ) ?? []),
           );
           timeline.fitRange(0, Math.max(subtitle.media.get()?.durationMs ?? 0, cueEnd, 1_000));
+        },
+      }),
+    );
+    const seek = (position: number): void => {
+      const nextPosition = Math.max(0, position);
+      PlayheadModule.for(timeline).setPosition(nextPosition);
+      subtitle.editor.setPlayhead(microseconds(nextPosition * 1_000));
+      state.update((value) => {
+        value.seekRevision += 1;
+      });
+    };
+    const getEditPoints = (): readonly number[] => {
+      const document = subtitle.editor.documentState.get().document;
+      const cuePoints =
+        document?.tracks.flatMap((track) =>
+          track.cues.flatMap((cue) => [
+            subtitleTimeToMilliseconds(cue.timing.start),
+            subtitleTimeToMilliseconds(cue.timing.end),
+          ]),
+        ) ?? [];
+      return [
+        ...new Set([0, ...cuePoints, ...state.get().markers.map((marker) => marker.position)]),
+      ]
+        .filter(Number.isFinite)
+        .sort((left, right) => left - right);
+    };
+    const jumpToPreviousEdit = actions.register(
+      createAction({
+        id: "timeline.jumpToPreviousEdit",
+        title: "Previous edit point",
+        category: "Playback",
+        handler: () => {
+          const position = subtitleTimeToMilliseconds(subtitle.editor.uiState.get().playhead);
+          seek(getEditPoints().findLast((candidate) => candidate < position - 1) ?? 0);
+        },
+      }),
+    );
+    const jumpToNextEdit = actions.register(
+      createAction({
+        id: "timeline.jumpToNextEdit",
+        title: "Next edit point",
+        category: "Playback",
+        handler: () => {
+          const position = subtitleTimeToMilliseconds(subtitle.editor.uiState.get().playhead);
+          const target = getEditPoints().find((candidate) => candidate > position + 1);
+          if (target !== undefined) seek(target);
+        },
+      }),
+    );
+    const stepFrame = (direction: -1 | 1): void => {
+      subtitle.editor.setPlaying(false);
+      const position = subtitleTimeToMilliseconds(subtitle.editor.uiState.get().playhead);
+      seek(position + direction * (1_000 / settings.get(timelineFrameRate)));
+    };
+    const stepFrameBackward = actions.register(
+      createAction({
+        id: "timeline.stepFrameBackward",
+        title: "Step one frame backward",
+        category: "Playback",
+        handler: () => stepFrame(-1),
+      }),
+    );
+    const stepFrameForward = actions.register(
+      createAction({
+        id: "timeline.stepFrameForward",
+        title: "Step one frame forward",
+        category: "Playback",
+        handler: () => stepFrame(1),
+      }),
+    );
+    const setPlaybackRate = actions.register(
+      createAction<{ readonly rate: number }>({
+        id: "timeline.setPlaybackRate",
+        title: "Set playback speed",
+        category: "Playback",
+        handler: ({ input }) => {
+          if (!Number.isFinite(input.rate) || input.rate < 0.25 || input.rate > 4) {
+            throw new TypeError("Playback speed must be between 0.25x and 4x");
+          }
+          state.update((value) => {
+            value.playbackRate = input.rate;
+          });
         },
       }),
     );
@@ -343,6 +429,42 @@ export const timelinePlugin = createPlugin({
       }),
     );
     menus.contribute(
+      createActionMenuItem({
+        id: "timeline.previousEdit.item",
+        menu: timelineMenu,
+        action: jumpToPreviousEdit,
+        group: "playback",
+        order: 1,
+      }),
+    );
+    menus.contribute(
+      createActionMenuItem({
+        id: "timeline.nextEdit.item",
+        menu: timelineMenu,
+        action: jumpToNextEdit,
+        group: "playback",
+        order: 2,
+      }),
+    );
+    menus.contribute(
+      createActionMenuItem({
+        id: "timeline.stepBackward.item",
+        menu: timelineMenu,
+        action: stepFrameBackward,
+        group: "playback",
+        order: 3,
+      }),
+    );
+    menus.contribute(
+      createActionMenuItem({
+        id: "timeline.stepForward.item",
+        menu: timelineMenu,
+        action: stepFrameForward,
+        group: "playback",
+        order: 4,
+      }),
+    );
+    menus.contribute(
       createToggleMenuItem({
         id: "timeline.loopContent.item",
         menu: timelineMenu,
@@ -436,6 +558,42 @@ export const timelinePlugin = createPlugin({
         preventDefault: true,
       }),
     );
+    keymap.register(
+      createShortcut({
+        id: "timeline.previousEdit.shortcut",
+        action: jumpToPreviousEdit,
+        hotkey: "ArrowUp",
+        scope: subtitleEditorScope,
+        preventDefault: true,
+      }),
+    );
+    keymap.register(
+      createShortcut({
+        id: "timeline.nextEdit.shortcut",
+        action: jumpToNextEdit,
+        hotkey: "ArrowDown",
+        scope: subtitleEditorScope,
+        preventDefault: true,
+      }),
+    );
+    keymap.register(
+      createShortcut({
+        id: "timeline.stepFrameBackward.shortcut",
+        action: stepFrameBackward,
+        hotkey: "ArrowLeft",
+        scope: subtitleEditorScope,
+        preventDefault: true,
+      }),
+    );
+    keymap.register(
+      createShortcut({
+        id: "timeline.stepFrameForward.shortcut",
+        action: stepFrameForward,
+        hotkey: "ArrowRight",
+        scope: subtitleEditorScope,
+        preventDefault: true,
+      }),
+    );
 
     const timelineTool = createTool({
       id: "editor.timeline",
@@ -475,6 +633,11 @@ export const timelinePlugin = createPlugin({
         tool: timelineTool,
         actions: {
           fit,
+          jumpToPreviousEdit,
+          jumpToNextEdit,
+          stepFrameBackward,
+          stepFrameForward,
+          setPlaybackRate,
           toggleFollowPlayhead,
           toggleContentLoop,
           toggleRegionLoop,
@@ -491,6 +654,7 @@ export const timelinePlugin = createPlugin({
         menu: timelineMenu,
         settings: {
           followPlayhead: timelineFollowPlayhead,
+          frameRate: timelineFrameRate,
           snapping: timelineSnapping,
           gridSnapping: timelineGridSnapping,
           snapThreshold: timelineSnapThreshold,

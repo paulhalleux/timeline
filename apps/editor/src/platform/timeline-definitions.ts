@@ -46,6 +46,23 @@ export const timelineFollowPlayhead = createSetting({
   control: { type: "boolean" },
 });
 
+/** Frame rate used by frame-step transport actions. */
+export const timelineFrameRate = createSetting({
+  id: "timeline.playback.frameRate",
+  title: "Frame rate",
+  description: "Frames per second used when stepping the playhead.",
+  group: timelinePlaybackGroup,
+  defaultValue: 25,
+  control: { type: "number", min: 1, max: 120, step: 1 },
+  validate(value) {
+    const number = Number(value);
+    if (!Number.isFinite(number) || number < 1 || number > 120) {
+      throw new TypeError("Frame rate must be between 1 and 120");
+    }
+    return number;
+  },
+});
+
 /** Whether cue edits snap to timeline targets. */
 export const timelineSnapping = createSetting({
   id: "timeline.snapping.enabled",

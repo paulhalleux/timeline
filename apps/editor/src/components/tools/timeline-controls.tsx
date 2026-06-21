@@ -1,8 +1,20 @@
 import { Button } from "@ptl/ui";
 import { usePlatform } from "@ptl/platform-react";
 import { subtitlePlugin } from "@subtitle/platform";
-import { Pause, Play, ZoomIn, ZoomOut } from "lucide-react";
+import { useStore } from "@ptl/store/react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Pause,
+  Play,
+  SkipBack,
+  SkipForward,
+  ZoomIn,
+  ZoomOut,
+} from "lucide-react";
 import { usePlayhead, useTimeline, useTimelineStore } from "@ptl/timeline-react";
+
+import { timelinePlugin } from "@/platform/timeline-plugin";
 
 const formatTime = (milliseconds: number): string => {
   const value = Math.max(0, Math.round(milliseconds));
@@ -17,6 +29,8 @@ export const TimelineControls = () => {
   const timeline = useTimeline();
   const platform = usePlatform();
   const subtitle = platform.plugins.get(subtitlePlugin);
+  const timelineFeature = platform.plugins.get(timelinePlugin);
+  const timelineState = useStore(timelineFeature.state);
   const zoom = useTimelineStore((current) => current.getZoomLevel());
   const visibleRange = useTimelineStore((current) => current.getVisibleRange());
   const [{ playing, position }] = usePlayhead();
@@ -35,6 +49,22 @@ export const TimelineControls = () => {
       <Button
         variant="ghost"
         size="icon-xs"
+        aria-label="Previous edit point"
+        onClick={() => void platform.actions.execute(timelineFeature.actions.jumpToPreviousEdit)}
+      >
+        <SkipBack />
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon-xs"
+        aria-label="Step one frame backward"
+        onClick={() => void platform.actions.execute(timelineFeature.actions.stepFrameBackward)}
+      >
+        <ChevronLeft />
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon-xs"
         aria-label={playing ? "Pause timeline" : "Play timeline"}
         onClick={() => {
           void platform.actions.execute(subtitle.actions.togglePlayback);
@@ -42,7 +72,39 @@ export const TimelineControls = () => {
       >
         {playing ? <Pause /> : <Play />}
       </Button>
+      <Button
+        variant="ghost"
+        size="icon-xs"
+        aria-label="Step one frame forward"
+        onClick={() => void platform.actions.execute(timelineFeature.actions.stepFrameForward)}
+      >
+        <ChevronRight />
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon-xs"
+        aria-label="Next edit point"
+        onClick={() => void platform.actions.execute(timelineFeature.actions.jumpToNextEdit)}
+      >
+        <SkipForward />
+      </Button>
       <span className="w-24 font-mono text-[10px] tabular-nums">{formatTime(position)}</span>
+      <select
+        aria-label="Playback speed"
+        value={timelineState.playbackRate}
+        className="h-6 rounded border bg-background px-1 font-mono text-[10px]"
+        onChange={(event) =>
+          void platform.actions.execute(timelineFeature.actions.setPlaybackRate, {
+            rate: Number(event.currentTarget.value),
+          })
+        }
+      >
+        {[0.25, 0.5, 0.75, 1, 1.25, 1.5, 2].map((rate) => (
+          <option key={rate} value={rate}>
+            {rate}×
+          </option>
+        ))}
+      </select>
       <div className="ml-auto h-4 w-px bg-border" />
       <Button
         variant="ghost"

@@ -9,6 +9,7 @@ interface UseMediaTimelineSynchronizationOptions {
   readonly mediaRef: RefObject<HTMLMediaElement | null>;
   readonly mediaUrl?: string;
   readonly playing: boolean;
+  readonly playbackRate: number;
   readonly positionMs: number;
   readonly seekRevision: number;
   readonly loop?: MediaLoop;
@@ -25,6 +26,7 @@ export const useMediaTimelineSynchronization = ({
   mediaRef,
   mediaUrl,
   playing,
+  playbackRate,
   positionMs,
   seekRevision,
   loop,
@@ -64,6 +66,12 @@ export const useMediaTimelineSynchronization = ({
       element.currentTime = targetSeconds;
     }
   }, [mediaRef, mediaUrl, playing, positionMs, seekRevision]);
+
+  useEffect(() => {
+    const element = mediaRef.current;
+    if (!element) return;
+    element.playbackRate = playbackRate;
+  }, [mediaRef, mediaUrl, playbackRate]);
 
   useEffect(() => {
     const element = mediaRef.current;

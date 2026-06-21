@@ -30,6 +30,7 @@ export class PlayheadModule implements TimelineModule<PlayheadApi> {
 
   private readonly store: WritableStore<PlayheadState>;
   private rafId: number | null = null;
+  private playbackRate = 1;
 
   private unsubscribers: Array<() => void> = [];
   private timeline?: TimelineApi;
@@ -139,16 +140,16 @@ export class PlayheadModule implements TimelineModule<PlayheadApi> {
 
   /**
    * Start playing the playhead, moving it forward continuously.
-   * @param delta - The amount to move forward in units per frame.
+   * @param rate - Playback rate multiplier.
    */
-  play(delta: number): void {
+  play(rate: number): void {
+    this.playbackRate = rate;
     if (this.rafId !== null) return; // Already playing
     let lastTime: number | null = null;
     const step = (time: number) => {
       if (lastTime !== null) {
         const elapsed = time - lastTime;
-        const d = (1 / delta) * elapsed;
-        this.moveForward(d * delta);
+        this.moveForward(elapsed * this.playbackRate);
         // Auto-follow logic
         if (this.followPlayhead && this.timeline) {
           const visibleRange = this.timeline.getVisibleRange();
