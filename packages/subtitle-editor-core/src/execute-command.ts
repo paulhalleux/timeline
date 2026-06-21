@@ -3,6 +3,7 @@ import {
   applyCueStyle,
   mergeCues,
   moveCues,
+  replaceSubtitleText,
   removeCues,
   shiftCues,
   sortTrackCues,
@@ -40,6 +41,8 @@ export const executeSubtitleCommand = (
       return updateDocumentMetadata(document, command.metadata);
     case "update-track-properties":
       return updateTrackProperties(document, command.trackId, command.properties);
+    case "replace-text":
+      return replaceSubtitleText(document, command.options);
     case "split-cue":
       return splitCue(document, command.cueId, command.at, ids);
     case "merge-cues":

@@ -104,6 +104,24 @@ export interface SubtitleValidationResult {
   readonly diagnostics: readonly SubtitleDiagnostic[];
 }
 
+/** Configurable quality rules applied in addition to canonical document invariants. */
+export interface SubtitleInspectionOptions {
+  readonly detectOverlaps: boolean;
+  readonly detectEmptyCues: boolean;
+  readonly minimumDurationMs: number;
+  readonly maximumCharactersPerSecond: number;
+  readonly maximumLines: number;
+}
+
+/** Default quality thresholds suitable for general-purpose subtitle editing. */
+export const defaultSubtitleInspectionOptions: SubtitleInspectionOptions = Object.freeze({
+  detectOverlaps: true,
+  detectEmptyCues: true,
+  minimumDurationMs: 500,
+  maximumCharactersPerSecond: 25,
+  maximumLines: 2,
+});
+
 const isJsonSerializable = (
   value: unknown,
   ancestors: ReadonlySet<unknown> = new Set(),
@@ -131,8 +149,11 @@ const isJsonSerializable = (
   );
 };
 
-/** Validates canonical subtitle invariants without mutating the document. */
-export const validateSubtitleDocument = (document: SubtitleDocument): SubtitleValidationResult => {
+/** Validates canonical invariants and configured quality rules without mutating the document. */
+export const validateSubtitleDocument = (
+  document: SubtitleDocument,
+  inspection: SubtitleInspectionOptions = defaultSubtitleInspectionOptions,
+): SubtitleValidationResult => {
   const diagnostics: SubtitleDiagnostic[] = [];
   const seen = new Set<string>();
   const styleIds = new Set(document.styles.map((style) => style.id));
@@ -210,7 +231,7 @@ export const validateSubtitleDocument = (document: SubtitleDocument): SubtitleVa
           location: { trackId: track.id, cueId: cue.id },
         });
       }
-      if (cue.timing.start < previousEnd) {
+      if (inspection.detectOverlaps && cue.timing.start < previousEnd) {
         diagnostics.push({
           code: "overlapping-cue",
           severity: "warning",
@@ -222,7 +243,7 @@ export const validateSubtitleDocument = (document: SubtitleDocument): SubtitleVa
       previousEnd = Math.max(previousEnd, cue.timing.end);
       const text = cueContentToPlainText(cue.payload.content);
       const durationSeconds = (cue.timing.end - cue.timing.start) / 1_000_000;
-      if (text.trim().length === 0) {
+      if (inspection.detectEmptyCues && text.trim().length === 0) {
         diagnostics.push({
           code: "empty-cue",
           severity: "info",
@@ -230,31 +251,35 @@ export const validateSubtitleDocument = (document: SubtitleDocument): SubtitleVa
           location: { trackId: track.id, cueId: cue.id },
         });
       }
-      if (durationSeconds < 0.5) {
+      if (
+        inspection.minimumDurationMs > 0 &&
+        durationSeconds < inspection.minimumDurationMs / 1_000
+      ) {
         diagnostics.push({
           code: "short-cue",
           severity: "warning",
-          message: "Cue duration is shorter than 500 ms.",
+          message: `Cue duration is shorter than ${inspection.minimumDurationMs} ms.`,
           location: { trackId: track.id, cueId: cue.id },
         });
       }
       if (
         durationSeconds > 0 &&
         text.trim().length > 0 &&
-        text.trim().length / durationSeconds > 25
+        inspection.maximumCharactersPerSecond > 0 &&
+        text.trim().length / durationSeconds > inspection.maximumCharactersPerSecond
       ) {
         diagnostics.push({
           code: "high-reading-speed",
           severity: "warning",
-          message: "Cue reading speed exceeds 25 characters per second.",
+          message: `Cue reading speed exceeds ${inspection.maximumCharactersPerSecond} characters per second.`,
           location: { trackId: track.id, cueId: cue.id },
         });
       }
-      if (text.split(/\r?\n/).length > 2) {
+      if (inspection.maximumLines > 0 && text.split(/\r?\n/).length > inspection.maximumLines) {
         diagnostics.push({
           code: "too-many-lines",
           severity: "warning",
-          message: "Cue uses more than two text lines.",
+          message: `Cue uses more than ${inspection.maximumLines} text lines.`,
           location: { trackId: track.id, cueId: cue.id },
         });
       }

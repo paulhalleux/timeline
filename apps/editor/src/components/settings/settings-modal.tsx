@@ -15,7 +15,15 @@ import {
 } from "@ptl/ui";
 import { usePlatform } from "@ptl/platform-react";
 import { useStore } from "@ptl/store/react";
-import { defaultSubtitleFormat, subtitlePlugin } from "@subtitle/platform";
+import {
+  defaultSubtitleFormat,
+  inspectEmptyCues,
+  inspectOverlappingCues,
+  inspectionMaximumLines,
+  inspectionMaximumReadingSpeed,
+  inspectionMinimumDuration,
+  subtitlePlugin,
+} from "@subtitle/platform";
 
 import { ShortcutsSettings } from "./shortcuts-settings";
 import { PropertySelect } from "@/components/common/property-select";
@@ -45,6 +53,9 @@ export const SettingsModal = ({
             <TabsTrigger value="timeline" className="justify-start">
               Timeline
             </TabsTrigger>
+            <TabsTrigger value="inspection" className="justify-start">
+              Inspection
+            </TabsTrigger>
             <TabsTrigger value="shortcuts" className="justify-start">
               Shortcuts
             </TabsTrigger>
@@ -54,6 +65,9 @@ export const SettingsModal = ({
           </TabsContent>
           <TabsContent value="timeline" className="min-w-0 flex-1 overflow-auto p-5">
             <TimelineSettings />
+          </TabsContent>
+          <TabsContent value="inspection" className="min-w-0 flex-1 overflow-auto p-5">
+            <InspectionSettings />
           </TabsContent>
           <TabsContent value="shortcuts" className="min-w-0 flex-1 overflow-hidden p-5">
             <ShortcutsSettings />
@@ -209,6 +223,113 @@ const TimelineSettings = () => {
     </div>
   );
 };
+
+const InspectionSettings = () => {
+  const platform = usePlatform();
+  const overlaps = useStore(platform.settings.select(inspectOverlappingCues));
+  const emptyCues = useStore(platform.settings.select(inspectEmptyCues));
+  const minimumDuration = useStore(platform.settings.select(inspectionMinimumDuration));
+  const maximumReadingSpeed = useStore(platform.settings.select(inspectionMaximumReadingSpeed));
+  const maximumLines = useStore(platform.settings.select(inspectionMaximumLines));
+
+  return (
+    <div className="space-y-8">
+      <SettingsSection title="Cue quality">
+        <SettingsRow
+          label="Overlapping cues"
+          description="Report cues that begin before the previous cue ends."
+        >
+          <PropertySwitch
+            ariaLabel="Detect overlapping subtitle cues"
+            checked={overlaps}
+            onCheckedChange={(checked) => platform.settings.set(inspectOverlappingCues, checked)}
+          />
+        </SettingsRow>
+        <SettingsRow label="Empty cues" description="Report cues without visible subtitle text.">
+          <PropertySwitch
+            ariaLabel="Detect empty subtitle cues"
+            checked={emptyCues}
+            onCheckedChange={(checked) => platform.settings.set(inspectEmptyCues, checked)}
+          />
+        </SettingsRow>
+      </SettingsSection>
+      <SettingsSection title="Thresholds">
+        <SettingsRow
+          label="Minimum duration"
+          description="Cues shorter than this are reported. Set to zero to disable."
+        >
+          <NumberSetting
+            ariaLabel="Minimum subtitle cue duration"
+            value={minimumDuration}
+            min={0}
+            max={10_000}
+            step={50}
+            suffix="ms"
+            onValueChange={(value) => platform.settings.set(inspectionMinimumDuration, value)}
+          />
+        </SettingsRow>
+        <SettingsRow
+          label="Maximum reading speed"
+          description="Characters per second before a cue is reported. Zero disables the rule."
+        >
+          <NumberSetting
+            ariaLabel="Maximum subtitle reading speed"
+            value={maximumReadingSpeed}
+            min={0}
+            max={100}
+            suffix="cps"
+            onValueChange={(value) => platform.settings.set(inspectionMaximumReadingSpeed, value)}
+          />
+        </SettingsRow>
+        <SettingsRow
+          label="Maximum lines"
+          description="Visible lines allowed in one cue. Set to zero to disable."
+        >
+          <NumberSetting
+            ariaLabel="Maximum subtitle cue lines"
+            value={maximumLines}
+            min={0}
+            max={20}
+            suffix="lines"
+            onValueChange={(value) => platform.settings.set(inspectionMaximumLines, value)}
+          />
+        </SettingsRow>
+      </SettingsSection>
+    </div>
+  );
+};
+
+const NumberSetting = ({
+  ariaLabel,
+  value,
+  min,
+  max,
+  step = 1,
+  suffix,
+  onValueChange,
+}: {
+  readonly ariaLabel: string;
+  readonly value: number;
+  readonly min: number;
+  readonly max: number;
+  readonly step?: number;
+  readonly suffix: string;
+  readonly onValueChange: (value: number) => void;
+}) => (
+  <div className="flex items-center gap-2">
+    <Input
+      aria-label={ariaLabel}
+      className="h-8 w-24 text-xs"
+      type="number"
+      min={min}
+      max={max}
+      step={step}
+      value={value}
+      onChange={(event) => onValueChange(Number(event.currentTarget.value))}
+    />
+    <span className="w-8 text-[10px] text-muted-foreground">{suffix}</span>
+  </div>
+);
 
 const SettingsRow = ({
   label,

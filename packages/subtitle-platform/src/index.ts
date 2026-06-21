@@ -4,6 +4,11 @@ export { srtPlugin } from "./srt-plugin";
 export { webVttPlugin } from "./webvtt-plugin";
 export {
   defaultSubtitleFormat,
+  inspectEmptyCues,
+  inspectOverlappingCues,
+  inspectionMaximumLines,
+  inspectionMaximumReadingSpeed,
+  inspectionMinimumDuration,
   snapTimingToFrames,
   subtitleActiveFormatId,
   subtitleCanRedo,
@@ -14,6 +19,7 @@ export {
   subtitleFileMenu,
   subtitleFormats,
   subtitleGeneralSettings,
+  subtitleInspectionSettings,
   subtitleHasDocument,
   subtitleHasSelection,
   subtitleSettingsPage,

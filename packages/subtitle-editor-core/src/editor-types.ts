@@ -8,10 +8,12 @@ import type {
   SubtitleDocument,
   SubtitleDocumentMetadata,
   SubtitleIdGenerator,
+  SubtitleInspectionOptions,
   SubtitleStyleId,
   SubtitleTime,
   SubtitleTrack,
   SubtitleTrackId,
+  SubtitleTextSearchOptions,
 } from "@subtitle/core";
 import type {
   SubtitleDetectionResult,
@@ -84,6 +86,13 @@ export type SubtitleEditorCommand =
       readonly type: "update-track-properties";
       readonly trackId: SubtitleTrackId;
       readonly properties: Pick<SubtitleTrack, "kind" | "label" | "language">;
+    }
+  | {
+      readonly type: "replace-text";
+      readonly options: SubtitleTextSearchOptions & {
+        readonly replacement: string;
+        readonly cueIds?: readonly SubtitleCueId[];
+      };
     }
   | {
       readonly type: "split-cue";
@@ -163,5 +172,7 @@ export interface SubtitleEditorService {
   setPlayhead(playhead: SubtitleTime): void;
   setActiveTrack(trackId?: SubtitleTrackId): void;
   setPlaying(playing: boolean): void;
+  /** Re-runs document diagnostics with a new quality-inspection policy. */
+  setInspectionOptions(options: SubtitleInspectionOptions): void;
   dispose(): void;
 }

@@ -13,6 +13,7 @@ import { inspectorPlugin } from "./inspector-plugin";
 import { problemsPlugin } from "./problems-plugin";
 import { assInspectorPlugin } from "./ass-inspector-plugin";
 import { webVttInspectorPlugin } from "./webvtt-inspector-plugin";
+import { searchPlugin } from "./search-plugin";
 
 /** Creates and initializes one isolated editor platform instance. */
 export const createEditorPlatform = async () => {
@@ -24,6 +25,7 @@ export const createEditorPlatform = async () => {
       cueListPlugin,
       historyPlugin,
       problemsPlugin,
+      searchPlugin,
       workspacePlugin,
       mediaPlugin,
       timelineRendererPlugin,

@@ -123,4 +123,32 @@ describe("subtitle editor", () => {
     editor.setPlayhead(microseconds(-1));
     expect(editor.uiState.get().playhead).toBe(microseconds(0));
   });
+
+  test("re-runs quality diagnostics when inspection settings change", async () => {
+    const editor = createEditor();
+    const imported = await editor.open({
+      fileName: "empty.srt",
+      bytes: new TextEncoder().encode("1\n00:00:01,000 --> 00:00:03,000\nText\n"),
+    });
+    const cue = imported.document.tracks[0]!.cues[0]!;
+    editor.execute({
+      type: "update-cue-content",
+      cueId: cue.id,
+      content: [],
+    });
+    expect(editor.documentState.get().diagnostics.map((diagnostic) => diagnostic.code)).toContain(
+      "empty-cue",
+    );
+
+    editor.setInspectionOptions({
+      detectOverlaps: false,
+      detectEmptyCues: false,
+      minimumDurationMs: 0,
+      maximumCharactersPerSecond: 0,
+      maximumLines: 0,
+    });
+    expect(editor.documentState.get().diagnostics).toEqual([]);
+    editor.undo();
+    expect(editor.documentState.get().diagnostics).toEqual([]);
+  });
 });

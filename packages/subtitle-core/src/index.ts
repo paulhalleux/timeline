@@ -4,5 +4,6 @@ export * from "./document";
 export * from "./extensions";
 export * from "./ids";
 export * from "./operations";
+export * from "./search";
 export * from "./styles";
 export * from "./time";

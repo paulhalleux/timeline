@@ -1,9 +1,11 @@
 import { createStore } from "@ptl/store";
 import {
   microseconds,
+  defaultSubtitleInspectionOptions,
   validateSubtitleDocument,
   type SubtitleDiagnostic,
   type SubtitleDocument,
+  type SubtitleInspectionOptions,
 } from "@subtitle/core";
 import { subtitleFileExtension } from "@subtitle/format-api";
 
@@ -22,7 +24,7 @@ import { executeSubtitleCommand } from "./execute-command";
 
 interface HistoryEntry {
   readonly document: SubtitleDocument;
-  readonly diagnostics: SubtitleEditorDocumentState["diagnostics"];
+  readonly operationDiagnostics: readonly SubtitleDiagnostic[];
   readonly revision: number;
   readonly groupId?: string;
 }
@@ -47,11 +49,16 @@ export const createSubtitleEditor = (options: SubtitleEditorOptions): SubtitleEd
   const redoStack: HistoryEntry[] = [];
   let savedRevision = 0;
   let disposed = false;
+  let inspectionOptions = defaultSubtitleInspectionOptions;
+  let operationDiagnostics: readonly SubtitleDiagnostic[] = [];
   const diagnose = (
     document: SubtitleDocument,
     diagnostics: readonly SubtitleDiagnostic[],
   ): readonly SubtitleDiagnostic[] => {
-    const combined = [...diagnostics, ...validateSubtitleDocument(document).diagnostics];
+    const combined = [
+      ...diagnostics,
+      ...validateSubtitleDocument(document, inspectionOptions).diagnostics,
+    ];
     return Object.freeze(
       combined.filter(
         (diagnostic, index) =>
@@ -80,15 +87,16 @@ export const createSubtitleEditor = (options: SubtitleEditorOptions): SubtitleEd
     if (!state.document) throw new TypeError("No subtitle document is open");
     return {
       document: state.document,
-      diagnostics: state.diagnostics,
+      operationDiagnostics,
       revision: state.revision,
     };
   };
   const restore = (entry: HistoryEntry): void => {
+    operationDiagnostics = entry.operationDiagnostics;
     documentState.set({
       ...documentState.get(),
       document: entry.document,
-      diagnostics: entry.diagnostics,
+      diagnostics: diagnose(entry.document, operationDiagnostics),
       revision: entry.revision,
       dirty: entry.revision !== savedRevision,
     });
@@ -138,13 +146,14 @@ export const createSubtitleEditor = (options: SubtitleEditorOptions): SubtitleEd
         );
       }
       const imported = await format.parse(input, input.options);
+      operationDiagnostics = imported.diagnostics;
       undoStack.length = 0;
       redoStack.length = 0;
       savedRevision = 0;
       documentState.set({
         document: imported.document,
         source: imported.source,
-        diagnostics: diagnose(imported.document, imported.diagnostics),
+        diagnostics: diagnose(imported.document, operationDiagnostics),
         dirty: false,
         revision: 0,
       });
@@ -163,6 +172,7 @@ export const createSubtitleEditor = (options: SubtitleEditorOptions): SubtitleEd
       undoStack.length = 0;
       redoStack.length = 0;
       savedRevision = 0;
+      operationDiagnostics = [];
       documentState.set({ diagnostics: [], dirty: false, revision: 0 });
       uiState.set({
         selectedCueIds: [],
@@ -176,6 +186,7 @@ export const createSubtitleEditor = (options: SubtitleEditorOptions): SubtitleEd
       const before = snapshot();
       const operation = executeSubtitleCommand(before.document, command, options.ids);
       if (operation.document === before.document) return;
+      operationDiagnostics = operation.diagnostics;
       const previous = undoStack[undoStack.length - 1];
       if (!groupId || previous?.groupId !== groupId) {
         undoStack.push({ ...before, groupId });
@@ -185,7 +196,7 @@ export const createSubtitleEditor = (options: SubtitleEditorOptions): SubtitleEd
       documentState.set({
         ...documentState.get(),
         document: operation.document,
-        diagnostics: diagnose(operation.document, operation.diagnostics),
+        diagnostics: diagnose(operation.document, operationDiagnostics),
         revision,
         dirty: revision !== savedRevision,
       });
@@ -256,6 +267,16 @@ export const createSubtitleEditor = (options: SubtitleEditorOptions): SubtitleEd
     setPlaying(playing) {
       assertActive();
       uiState.set({ ...uiState.get(), playing });
+    },
+    setInspectionOptions(options: SubtitleInspectionOptions) {
+      assertActive();
+      inspectionOptions = Object.freeze({ ...options });
+      const state = documentState.get();
+      if (!state.document) return;
+      documentState.set({
+        ...state,
+        diagnostics: diagnose(state.document, operationDiagnostics),
+      });
     },
     dispose() {
       if (disposed) return;

@@ -11,6 +11,11 @@ import type { SubtitleCueId, SubtitleStyleId, SubtitleTrackId } from "./ids";
 import type { CuePresentationSettings } from "./styles";
 import type { CueTiming, SubtitleTime } from "./time";
 import { shiftTiming } from "./time";
+import {
+  countSubtitleContentMatches,
+  replaceSubtitleTextContent,
+  type SubtitleTextSearchOptions,
+} from "./search";
 
 /** Explicit source of new cue identifiers for deterministic operations. */
 export interface SubtitleIdGenerator {
@@ -167,6 +172,39 @@ export const updateCueContent = (
     })),
     [cueId],
   );
+};
+
+/** Replaces matching cue text across a document as one immutable operation. */
+export const replaceSubtitleText = (
+  document: SubtitleDocument,
+  options: SubtitleTextSearchOptions & {
+    readonly replacement: string;
+    readonly cueIds?: readonly SubtitleCueId[];
+  },
+): SubtitleOperationResult => {
+  const limitedCueIds = options.cueIds ? new Set(options.cueIds) : undefined;
+  const affectedCueIds: SubtitleCueId[] = [];
+  const tracks = document.tracks.map((track) => ({
+    ...track,
+    cues: Object.freeze(
+      track.cues.map((cue) => {
+        if (limitedCueIds && !limitedCueIds.has(cue.id)) return cue;
+        if (countSubtitleContentMatches(cue.payload.content, options) === 0) {
+          return cue;
+        }
+        affectedCueIds.push(cue.id);
+        return {
+          ...cue,
+          payload: {
+            type: "rich-text" as const,
+            content: replaceSubtitleTextContent(cue.payload.content, options, options.replacement),
+          },
+        };
+      }),
+    ),
+  }));
+  if (affectedCueIds.length === 0) return result(document, []);
+  return result({ ...document, tracks: Object.freeze(tracks) }, affectedCueIds);
 };
 
 /** Replaces editable cue presentation and format-extension properties. */

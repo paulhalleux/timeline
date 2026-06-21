@@ -7,6 +7,7 @@ import {
   createSubtitleTrack,
   duration,
   frames,
+  findSubtitleText,
   getSubtitleExtension,
   milliseconds,
   seconds,
@@ -20,6 +21,7 @@ import {
   updateDocumentMetadata,
   updateTrackProperties,
   validateSubtitleDocument,
+  replaceSubtitleText,
 } from "./index";
 
 describe("subtitle core", () => {
@@ -179,5 +181,57 @@ describe("subtitle core", () => {
       "empty-cue",
       "short-cue",
     ]);
+    expect(
+      validateSubtitleDocument(document, {
+        detectOverlaps: false,
+        detectEmptyCues: false,
+        minimumDurationMs: 0,
+        maximumCharactersPerSecond: 0,
+        maximumLines: 0,
+      }).diagnostics,
+    ).toEqual([]);
+  });
+
+  test("finds and replaces subtitle text without flattening rich content", () => {
+    const richCue = {
+      ...cue,
+      payload: {
+        type: "rich-text" as const,
+        content: [
+          { type: "text" as const, value: "Hello " },
+          {
+            type: "span" as const,
+            style: {},
+            styleIds: [],
+            children: [{ type: "text" as const, value: "world" }],
+          },
+        ],
+      },
+    };
+    const document = createSubtitleDocument({
+      id: subtitleDocumentId("search"),
+      tracks: [
+        createSubtitleTrack({
+          id: subtitleTrackId("main"),
+          kind: "subtitles",
+          cues: [richCue],
+        }),
+      ],
+    });
+
+    expect(findSubtitleText(document, { query: "WORLD" })[0]).toMatchObject({
+      cueId: cue.id,
+      matchCount: 1,
+    });
+    const replaced = replaceSubtitleText(document, {
+      query: "world",
+      replacement: "there",
+    });
+    const content = replaced.document.tracks[0]!.cues[0]!.payload.content;
+    expect(content[1]).toMatchObject({
+      type: "span",
+      children: [{ type: "text", value: "there" }],
+    });
+    expect(cueContentToPlainText(content)).toBe("Hello there");
   });
 });

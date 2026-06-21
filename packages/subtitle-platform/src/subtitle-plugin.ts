@@ -11,6 +11,7 @@ import {
 import { dockPlugin } from "@ptl/dock-core";
 import {
   emptySubtitleExtensions,
+  findSubtitleText,
   microseconds,
   subtitleCueId,
   type CueContentNode,
@@ -19,6 +20,7 @@ import {
   type SubtitleCueId,
   type SubtitleDocumentMetadata,
   type SubtitleTime,
+  type SubtitleTextSearchOptions,
   type SubtitleTrack,
   type SubtitleTrackId,
 } from "@subtitle/core";
@@ -32,6 +34,11 @@ import type { SubtitleExportResult, SubtitleImportResult } from "@subtitle/forma
 import type { MediaImportInput, SubtitleMedia, SubtitleMediaImporter } from "./media-types";
 import {
   defaultSubtitleFormat,
+  inspectEmptyCues,
+  inspectOverlappingCues,
+  inspectionMaximumLines,
+  inspectionMaximumReadingSpeed,
+  inspectionMinimumDuration,
   snapTimingToFrames,
   subtitleActiveFormatId,
   subtitleCanRedo,
@@ -42,6 +49,7 @@ import {
   subtitleFileMenu,
   subtitleFormats,
   subtitleGeneralSettings,
+  subtitleInspectionSettings,
   subtitleHasDocument,
   subtitleHasSelection,
   subtitleSettingsPage,
@@ -77,8 +85,14 @@ export const subtitlePlugin = createPlugin({
     );
     settings.registerPage(subtitleSettingsPage);
     settings.registerGroup(subtitleGeneralSettings);
+    settings.registerGroup(subtitleInspectionSettings);
     settings.register(defaultSubtitleFormat);
     settings.register(snapTimingToFrames);
+    settings.register(inspectOverlappingCues);
+    settings.register(inspectEmptyCues);
+    settings.register(inspectionMinimumDuration);
+    settings.register(inspectionMaximumReadingSpeed);
+    settings.register(inspectionMaximumLines);
 
     let cueSequence = 0;
     const editor = createSubtitleEditor({
@@ -88,6 +102,24 @@ export const subtitlePlugin = createPlugin({
       },
     });
     owner.add(editor);
+    const refreshInspection = (): void =>
+      editor.setInspectionOptions({
+        detectOverlaps: settings.get(inspectOverlappingCues),
+        detectEmptyCues: settings.get(inspectEmptyCues),
+        minimumDurationMs: settings.get(inspectionMinimumDuration),
+        maximumCharactersPerSecond: settings.get(inspectionMaximumReadingSpeed),
+        maximumLines: settings.get(inspectionMaximumLines),
+      });
+    refreshInspection();
+    for (const definition of [
+      inspectOverlappingCues,
+      inspectEmptyCues,
+      inspectionMinimumDuration,
+      inspectionMaximumReadingSpeed,
+      inspectionMaximumLines,
+    ] as const) {
+      owner.add(settings.select(definition).subscribeNotify(refreshInspection));
+    }
     const media = owner.add(createStore<SubtitleMedia | undefined>(undefined));
     const releaseMedia = (value: SubtitleMedia | undefined): void => {
       if (value?.url?.startsWith("blob:")) URL.revokeObjectURL(value.url);
@@ -302,6 +334,29 @@ export const subtitlePlugin = createPlugin({
           ),
       }),
     );
+    const replaceText = actions.register(
+      createAction<
+        SubtitleTextSearchOptions & {
+          readonly replacement: string;
+          readonly cueIds?: readonly SubtitleCueId[];
+        },
+        number
+      >({
+        id: "subtitle.replaceText",
+        title: "Replace subtitle text",
+        enabled: subtitleHasDocument,
+        handler: ({ input }) => {
+          const document = editor.documentState.get().document;
+          if (!document) return 0;
+          const matches = findSubtitleText(document, input).filter(
+            (match) => !input.cueIds || input.cueIds.includes(match.cueId),
+          );
+          if (matches.length === 0) return 0;
+          editor.execute({ type: "replace-text", options: input });
+          return matches.reduce((count, match) => count + match.matchCount, 0);
+        },
+      }),
+    );
     const splitCue = actions.register(
       createAction<void>({
         id: "subtitle.splitCue",
@@ -509,6 +564,7 @@ export const subtitlePlugin = createPlugin({
           updateCueProperties,
           updateDocumentMetadata,
           updateTrackProperties,
+          replaceText,
           splitCue,
           mergeCues,
           selectCue,

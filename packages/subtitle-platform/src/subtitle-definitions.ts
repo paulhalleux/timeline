@@ -84,6 +84,14 @@ export const subtitleGeneralSettings = createSettingsGroup({
   page: subtitleSettingsPage,
 });
 
+/** Quality inspection settings shown by subtitle editor hosts. */
+export const subtitleInspectionSettings = createSettingsGroup({
+  id: "subtitle.inspection",
+  title: "Inspection",
+  page: subtitleSettingsPage,
+  order: 20,
+});
+
 /** Preferred format selected for generic save/export commands. */
 export const defaultSubtitleFormat = createSetting({
   id: "subtitle.defaultFormat",
@@ -100,4 +108,67 @@ export const snapTimingToFrames = createSetting({
   group: subtitleGeneralSettings,
   defaultValue: false,
   control: { type: "boolean" },
+});
+
+/** Whether overlapping cues should be reported. */
+export const inspectOverlappingCues = createSetting({
+  id: "subtitle.inspection.overlaps",
+  title: "Detect overlapping cues",
+  group: subtitleInspectionSettings,
+  defaultValue: true,
+  control: { type: "boolean" },
+});
+
+/** Whether cues without visible text should be reported. */
+export const inspectEmptyCues = createSetting({
+  id: "subtitle.inspection.emptyCues",
+  title: "Detect empty cues",
+  group: subtitleInspectionSettings,
+  defaultValue: true,
+  control: { type: "boolean" },
+});
+
+/** Minimum acceptable cue duration in milliseconds; zero disables the rule. */
+export const inspectionMinimumDuration = createSetting({
+  id: "subtitle.inspection.minimumDuration",
+  title: "Minimum cue duration",
+  group: subtitleInspectionSettings,
+  defaultValue: 500,
+  control: { type: "number", min: 0, max: 10_000, step: 50 },
+  validate(value) {
+    if (!Number.isFinite(value) || value < 0 || value > 10_000) {
+      throw new TypeError("Minimum cue duration must be between 0 and 10000 milliseconds");
+    }
+    return value;
+  },
+});
+
+/** Maximum recommended reading speed; zero disables the rule. */
+export const inspectionMaximumReadingSpeed = createSetting({
+  id: "subtitle.inspection.maximumReadingSpeed",
+  title: "Maximum reading speed",
+  group: subtitleInspectionSettings,
+  defaultValue: 25,
+  control: { type: "number", min: 0, max: 100, step: 1 },
+  validate(value) {
+    if (!Number.isFinite(value) || value < 0 || value > 100) {
+      throw new TypeError("Maximum reading speed must be between 0 and 100");
+    }
+    return value;
+  },
+});
+
+/** Maximum recommended visible lines per cue; zero disables the rule. */
+export const inspectionMaximumLines = createSetting({
+  id: "subtitle.inspection.maximumLines",
+  title: "Maximum lines per cue",
+  group: subtitleInspectionSettings,
+  defaultValue: 2,
+  control: { type: "number", min: 0, max: 20, step: 1 },
+  validate(value) {
+    if (!Number.isInteger(value) || value < 0 || value > 20) {
+      throw new TypeError("Maximum lines must be an integer between 0 and 20");
+    }
+    return value;
+  },
 });
