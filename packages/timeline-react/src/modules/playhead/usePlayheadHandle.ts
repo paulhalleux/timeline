@@ -17,6 +17,7 @@ export const usePlayheadHandle = (
   const playheadApi = usePlayheadApi();
   return {
     onPointerDown: React.useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+      if (e.button !== 0) return;
       e.currentTarget.setPointerCapture(e.pointerId);
     }, []),
     onPointerMove: React.useCallback(

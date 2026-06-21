@@ -57,6 +57,7 @@ export const TimelineCue = ({
   >(undefined);
 
   const startDrag = (event: PointerEvent<HTMLElement>, mode: DragMode): void => {
+    if (event.button !== 0) return;
     event.preventDefault();
     event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);

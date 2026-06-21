@@ -21,6 +21,7 @@ export const useMinimapResizeHandle = ({ position, ...args }: UseMinimapResizeHa
 
   const onMouseDown = React.useCallback(
     (event: React.MouseEvent<HTMLDivElement>) => {
+      if (event.button !== 0) return;
       event.stopPropagation();
       args.onMouseDown?.(event);
     },
@@ -29,6 +30,7 @@ export const useMinimapResizeHandle = ({ position, ...args }: UseMinimapResizeHa
 
   const onPointerDown = React.useCallback(
     (event: React.PointerEvent<HTMLDivElement>) => {
+      if (event.button !== 0) return;
       event.stopPropagation();
       event.currentTarget.setPointerCapture(event.pointerId);
       args.onPointerDown?.(event);

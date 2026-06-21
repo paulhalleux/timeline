@@ -14,6 +14,7 @@ import { problemsPlugin } from "./problems-plugin";
 import { assInspectorPlugin } from "./ass-inspector-plugin";
 import { webVttInspectorPlugin } from "./webvtt-inspector-plugin";
 import { searchPlugin } from "./search-plugin";
+import { modalHostPlugin } from "./modal-host-plugin";
 
 /** Creates and initializes one isolated editor platform instance. */
 export const createEditorPlatform = async () => {
@@ -26,6 +27,7 @@ export const createEditorPlatform = async () => {
       historyPlugin,
       problemsPlugin,
       searchPlugin,
+      modalHostPlugin,
       workspacePlugin,
       mediaPlugin,
       timelineRendererPlugin,

@@ -111,15 +111,11 @@ export const subtitlePlugin = createPlugin({
         maximumLines: settings.get(inspectionMaximumLines),
       });
     refreshInspection();
-    for (const definition of [
-      inspectOverlappingCues,
-      inspectEmptyCues,
-      inspectionMinimumDuration,
-      inspectionMaximumReadingSpeed,
-      inspectionMaximumLines,
-    ] as const) {
-      owner.add(settings.select(definition).subscribeNotify(refreshInspection));
-    }
+    owner.add(settings.select(inspectOverlappingCues).subscribeNotify(refreshInspection));
+    owner.add(settings.select(inspectEmptyCues).subscribeNotify(refreshInspection));
+    owner.add(settings.select(inspectionMinimumDuration).subscribeNotify(refreshInspection));
+    owner.add(settings.select(inspectionMaximumReadingSpeed).subscribeNotify(refreshInspection));
+    owner.add(settings.select(inspectionMaximumLines).subscribeNotify(refreshInspection));
     const media = owner.add(createStore<SubtitleMedia | undefined>(undefined));
     const releaseMedia = (value: SubtitleMedia | undefined): void => {
       if (value?.url?.startsWith("blob:")) URL.revokeObjectURL(value.url);
@@ -436,26 +432,27 @@ export const subtitlePlugin = createPlugin({
         handler: () => editor.redo(),
       }),
     );
+    const importMediaInput = async (input: MediaImportInput): Promise<void> => {
+      const importer = extensions
+        .select(subtitleMediaImporters)
+        .get()
+        .find((candidate) =>
+          candidate.accepts.some(
+            (accepted) => input.type === accepted || input.type.startsWith(`${accepted}/`),
+          ),
+        );
+      if (!importer) {
+        throw new TypeError(`No media importer accepts "${input.type}"`);
+      }
+      const imported = await importer.import(input);
+      releaseMedia(media.get());
+      media.set(imported);
+    };
     const importMedia = actions.register(
       createAction<MediaImportInput>({
         id: "subtitle.importMedia",
         title: "Import audio or video",
-        handler: async ({ input }) => {
-          const importer = extensions
-            .select(subtitleMediaImporters)
-            .get()
-            .find((candidate) =>
-              candidate.accepts.some(
-                (accepted) => input.type === accepted || input.type.startsWith(`${accepted}/`),
-              ),
-            );
-          if (!importer) {
-            throw new TypeError(`No media importer accepts "${input.type}"`);
-          }
-          const imported = await importer.import(input);
-          releaseMedia(media.get());
-          media.set(imported);
-        },
+        handler: ({ input }) => importMediaInput(input),
       }),
     );
 
@@ -551,6 +548,7 @@ export const subtitlePlugin = createPlugin({
         dock,
         formats: subtitleFormats,
         media: media.readonly(),
+        importMedia: importMediaInput,
         mediaImporters: subtitleMediaImporters,
         actions: {
           openSubtitle,

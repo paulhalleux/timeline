@@ -27,11 +27,12 @@ const TimelineMarker = ({ marker }: { readonly marker: EditorTimelineMarker }) =
             aria-label={`${marker.label} at ${Math.round(marker.position)} milliseconds`}
             className="pointer-events-auto absolute inset-y-0 z-20 w-px bg-amber-500"
             style={{ left }}
-            onClick={() =>
+            onClick={(event) => {
+              if (event.button !== 0) return;
               void platform.actions.execute(subtitle.actions.setPlayhead, {
                 position: millisecondsToSubtitleTime(marker.position),
-              })
-            }
+              });
+            }}
           >
             <span className="absolute -left-1 top-0 size-0 border-x-4 border-t-6 border-x-transparent border-t-amber-500" />
           </button>

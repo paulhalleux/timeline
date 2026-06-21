@@ -43,7 +43,7 @@ export const TimelineMarqueeSelection = ({ cues }: { readonly cues: readonly Sub
   const platform = usePlatform();
   const subtitle = platform.plugins.get(subtitlePlugin);
   const headerOffset = useTimelineStore((timeline) => timeline.getViewport().getHeaderOffsetPx());
-  const drag = useRef<MarqueeDrag>();
+  const drag = useRef<MarqueeDrag | undefined>(undefined);
   const [rectangle, setRectangle] = useState<MarqueeRectangle>();
 
   const updateSelection = (selection: TimelineSelectionBounds, current: MarqueeDrag): void => {
@@ -117,7 +117,7 @@ export const TimelineMarqueeSelection = ({ cues }: { readonly cues: readonly Sub
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={finishSelection}
-        onPointerCancel={finishSelection}
+        onPointerCancel={cancelSelection}
         onLostPointerCapture={cancelSelection}
       />
       {rectangle ? (

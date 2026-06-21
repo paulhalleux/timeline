@@ -27,7 +27,7 @@ export const TimelineRulerInteraction = ({
   const subtitle = platform.plugins.get(subtitlePlugin);
   const timelineFeature = platform.plugins.get(timelinePlugin);
   const timeline = useTimeline();
-  const drag = useRef<RulerDrag>();
+  const drag = useRef<RulerDrag | undefined>(undefined);
   const [preview, setPreview] = useState<RegionPreview>();
 
   const pointerTime = (event: PointerEvent<HTMLDivElement>): number => {
@@ -96,7 +96,7 @@ export const TimelineRulerInteraction = ({
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={finishInteraction}
-      onPointerCancel={finishInteraction}
+      onPointerCancel={cancelInteraction}
       onLostPointerCapture={cancelInteraction}
     >
       {preview ? (

@@ -7,11 +7,14 @@ import { EditorMenubar } from "./editor-menubar";
 import { SettingsModal } from "@/components/settings/settings-modal";
 import { usePlatform } from "@ptl/platform-react";
 import { timelinePlugin } from "@/platform/timeline-plugin";
+import { ModalHost } from "./modal-host";
+import { searchPlugin } from "@/platform/search-plugin";
 
 /** First complete editor shell composed from platform and Dock adapters. */
 export const App = () => {
   const platform = usePlatform();
   const timeline = platform.plugins.get(timelinePlugin);
+  const search = platform.plugins.get(searchPlugin);
   const [settingsOpen, setSettingsOpen] = useState(false);
   return (
     <ShortcutScopeElement
@@ -30,6 +33,10 @@ export const App = () => {
               menus: [subtitleFileMenu],
             },
             {
+              id: "edit",
+              menus: [search.menu],
+            },
+            {
               id: "timeline",
               menus: [timeline.menu],
             },
@@ -39,6 +46,7 @@ export const App = () => {
       </header>
       <DockRoot className="min-h-0 flex-1" />
       <SettingsModal open={settingsOpen} onOpenChange={setSettingsOpen} />
+      <ModalHost />
     </ShortcutScopeElement>
   );
 };

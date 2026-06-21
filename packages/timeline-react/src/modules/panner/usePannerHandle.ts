@@ -25,6 +25,7 @@ export const usePannerHandle = (args: UsePannerHandleArgs): UsePannerHandleRetur
 
   const onPointerDown = React.useCallback(
     (event: React.PointerEvent<HTMLDivElement>) => {
+      if (event.button !== 0) return;
       event.stopPropagation();
       startX.current = event.clientX;
       event.currentTarget.setPointerCapture(event.pointerId);

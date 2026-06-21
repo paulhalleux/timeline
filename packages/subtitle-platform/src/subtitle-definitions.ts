@@ -129,14 +129,14 @@ export const inspectEmptyCues = createSetting({
 });
 
 /** Minimum acceptable cue duration in milliseconds; zero disables the rule. */
-export const inspectionMinimumDuration = createSetting({
+export const inspectionMinimumDuration = createSetting<number>({
   id: "subtitle.inspection.minimumDuration",
   title: "Minimum cue duration",
   group: subtitleInspectionSettings,
   defaultValue: 500,
   control: { type: "number", min: 0, max: 10_000, step: 50 },
   validate(value) {
-    if (!Number.isFinite(value) || value < 0 || value > 10_000) {
+    if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || value > 10_000) {
       throw new TypeError("Minimum cue duration must be between 0 and 10000 milliseconds");
     }
     return value;
@@ -144,14 +144,14 @@ export const inspectionMinimumDuration = createSetting({
 });
 
 /** Maximum recommended reading speed; zero disables the rule. */
-export const inspectionMaximumReadingSpeed = createSetting({
+export const inspectionMaximumReadingSpeed = createSetting<number>({
   id: "subtitle.inspection.maximumReadingSpeed",
   title: "Maximum reading speed",
   group: subtitleInspectionSettings,
   defaultValue: 25,
   control: { type: "number", min: 0, max: 100, step: 1 },
   validate(value) {
-    if (!Number.isFinite(value) || value < 0 || value > 100) {
+    if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || value > 100) {
       throw new TypeError("Maximum reading speed must be between 0 and 100");
     }
     return value;
@@ -159,14 +159,14 @@ export const inspectionMaximumReadingSpeed = createSetting({
 });
 
 /** Maximum recommended visible lines per cue; zero disables the rule. */
-export const inspectionMaximumLines = createSetting({
+export const inspectionMaximumLines = createSetting<number>({
   id: "subtitle.inspection.maximumLines",
   title: "Maximum lines per cue",
   group: subtitleInspectionSettings,
   defaultValue: 2,
   control: { type: "number", min: 0, max: 20, step: 1 },
   validate(value) {
-    if (!Number.isInteger(value) || value < 0 || value > 20) {
+    if (typeof value !== "number" || !Number.isInteger(value) || value < 0 || value > 20) {
       throw new TypeError("Maximum lines must be an integer between 0 and 20");
     }
     return value;

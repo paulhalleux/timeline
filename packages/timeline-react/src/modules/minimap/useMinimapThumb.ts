@@ -20,6 +20,7 @@ export const useMinimapThumb = ({ minWidth, ...args }: UseMinimapThumbArgs) => {
 
   const onMouseDown = React.useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
+      if (e.button !== 0) return;
       e.preventDefault();
       e.stopPropagation();
       args.onMouseDown?.(e);
@@ -29,6 +30,7 @@ export const useMinimapThumb = ({ minWidth, ...args }: UseMinimapThumbArgs) => {
 
   const onClick = React.useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
+      if (e.button !== 0) return;
       e.preventDefault();
       e.stopPropagation();
       args.onClick?.(e);
@@ -38,6 +40,7 @@ export const useMinimapThumb = ({ minWidth, ...args }: UseMinimapThumbArgs) => {
 
   const onPointerDown = React.useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
+      if (e.button !== 0) return;
       e.currentTarget.setPointerCapture(e.pointerId);
       args.onPointerDown?.(e);
     },

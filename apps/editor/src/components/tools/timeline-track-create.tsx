@@ -4,10 +4,16 @@ import { SnapTargetsModule } from "@ptl/timeline-core";
 import { useTimeline } from "@ptl/timeline-react";
 
 import { timelinePlugin } from "@/platform/timeline-plugin";
+import {
+  createTimelineRangePreview,
+  exceedsTimelineCreateThreshold,
+  projectTrackPointerToTime,
+} from "./timeline-track-create-geometry";
 
 interface CreateDrag {
   readonly pointerId: number;
   readonly start: number;
+  readonly startClientX: number;
   moved: boolean;
 }
 
@@ -31,12 +37,12 @@ export const TimelineTrackCreate = ({
   const platform = usePlatform();
   const timelineFeature = platform.plugins.get(timelinePlugin);
   const timeline = useTimeline();
-  const drag = useRef<CreateDrag>();
+  const drag = useRef<CreateDrag | undefined>(undefined);
   const [preview, setPreview] = useState<CreatePreview>();
 
   const pointerTime = (event: PointerEvent<HTMLDivElement>): number => {
     const bounds = event.currentTarget.getBoundingClientRect();
-    const position = timeline.getBounds().start + timeline.pxToUnit(event.clientX - bounds.left);
+    const position = projectTrackPointerToTime(timeline, event.clientX, bounds.left);
     if (!snappingEnabled || event.altKey) return Math.max(0, position);
     const distance = Math.abs(timeline.pxToUnit(snapThresholdPx));
     const target = SnapTargetsModule.for(timeline).getClosestTargetWithin(position, distance);
@@ -49,11 +55,7 @@ export const TimelineTrackCreate = ({
   };
 
   const updatePreview = (start: number, end: number): void => {
-    const bounds = timeline.getBounds();
-    setPreview({
-      left: timeline.unitToPx(Math.min(start, end) - bounds.start),
-      width: Math.max(1, timeline.unitToPx(Math.abs(end - start))),
-    });
+    setPreview(createTimelineRangePreview(timeline, start, end));
   };
 
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>): void => {
@@ -61,16 +63,20 @@ export const TimelineTrackCreate = ({
     event.preventDefault();
     const start = pointerTime(event);
     event.currentTarget.setPointerCapture(event.pointerId);
-    drag.current = { pointerId: event.pointerId, start, moved: false };
-    updatePreview(start, start);
+    drag.current = {
+      pointerId: event.pointerId,
+      start,
+      startClientX: event.clientX,
+      moved: false,
+    };
   };
 
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>): void => {
     const current = drag.current;
     if (!current || current.pointerId !== event.pointerId) return;
     const end = pointerTime(event);
-    current.moved ||= Math.abs(end - current.start) >= 100;
-    updatePreview(current.start, end);
+    current.moved ||= exceedsTimelineCreateThreshold(current.startClientX, event.clientX);
+    if (current.moved) updatePreview(current.start, end);
   };
 
   const finishCreate = (event: PointerEvent<HTMLDivElement>): void => {
@@ -101,7 +107,7 @@ export const TimelineTrackCreate = ({
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={finishCreate}
-      onPointerCancel={finishCreate}
+      onPointerCancel={cancelCreate}
       onLostPointerCapture={cancelCreate}
     >
       {preview ? (

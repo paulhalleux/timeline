@@ -5,9 +5,10 @@ import { Button, Input, cn } from "@ptl/ui";
 import { findSubtitleText } from "@subtitle/core";
 import { subtitlePlugin } from "@subtitle/platform";
 import { CaseSensitive, ReplaceAll, WholeWord } from "lucide-react";
+import type { ModalContentProps } from "@/platform/modal-host-plugin";
 
-/** Document-wide subtitle find and replace tool. */
-export const SubtitleSearchPanel = () => {
+/** Document-wide subtitle find and replace modal content. */
+export const SubtitleSearchModalContent = ({ close }: ModalContentProps) => {
   const platform = usePlatform();
   const subtitle = platform.plugins.get(subtitlePlugin);
   const documentState = useStore(subtitle.editor.documentState);
@@ -39,14 +40,14 @@ export const SubtitleSearchPanel = () => {
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="shrink-0 space-y-2 border-b p-2">
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="shrink-0 space-y-3 border-b p-4">
         <Input
           ref={queryInput}
           aria-label="Find subtitle text"
           placeholder="Find"
           value={query}
-          className="h-8 text-xs"
+          className="h-9 text-xs"
           onChange={(event) => {
             setQuery(event.currentTarget.value);
             setMessage(undefined);
@@ -56,7 +57,7 @@ export const SubtitleSearchPanel = () => {
           aria-label="Replace subtitle text"
           placeholder="Replace with"
           value={replacement}
-          className="h-8 text-xs"
+          className="h-9 text-xs"
           onChange={(event) => setReplacement(event.currentTarget.value)}
         />
         <div className="flex items-center gap-1">
@@ -86,7 +87,7 @@ export const SubtitleSearchPanel = () => {
           <Button
             variant="outline"
             size="sm"
-            className="ml-auto h-7 gap-1 text-[10px]"
+            className="ml-auto h-8 gap-1 text-[11px]"
             disabled={totalMatches === 0}
             onClick={() => void replace()}
           >
@@ -139,6 +140,11 @@ export const SubtitleSearchPanel = () => {
           );
         })}
       </ol>
+      <div className="flex shrink-0 justify-end border-t p-3">
+        <Button variant="outline" size="sm" onClick={close}>
+          Close
+        </Button>
+      </div>
     </div>
   );
 };

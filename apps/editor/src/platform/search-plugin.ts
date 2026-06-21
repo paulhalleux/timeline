@@ -1,38 +1,55 @@
-import { createTool, dockPlugin } from "@ptl/dock-core";
-import { dockReactPlugin } from "@ptl/dock-react";
-import { createAction, createPlugin, createShortcut } from "@ptl/platform-core";
+import {
+  createAction,
+  createActionMenuItem,
+  createMenuRoot,
+  createPlugin,
+  createShortcut,
+} from "@ptl/platform-core";
 import { subtitleEditorScope, subtitleHasDocument, subtitlePlugin } from "@subtitle/platform";
-import { Search } from "lucide-react";
 
-import { SubtitleSearchPanel } from "@/components/tools/subtitle-search-panel";
+import { SubtitleSearchModalContent } from "@/components/modals/subtitle-search-modal-content";
+import { modalHostPlugin, type ModalContribution } from "./modal-host-plugin";
 
-/** Owns document-wide subtitle search, replace UI, and its keyboard entry point. */
+const searchModal: ModalContribution = {
+  id: "editor.findReplace",
+  title: "Find and replace",
+  description: "Search subtitle text across the current document.",
+  contentClassName: "h-[min(680px,calc(100vh-2rem))]",
+  component: SubtitleSearchModalContent,
+};
+
+/** Edit menu owned by document-wide editing features. */
+export const subtitleEditMenu = createMenuRoot({
+  id: "subtitle.edit",
+  title: "Edit",
+  order: 20,
+  groupOrder: ["search"],
+});
+
+/** Owns document-wide subtitle search, replace modal, and its keyboard entry point. */
 export const searchPlugin = createPlugin({
   id: "editor.search",
-  dependencies: [dockPlugin, dockReactPlugin, subtitlePlugin] as const,
-  setup({ actions, dependencies, extensions, keymap }) {
-    const dock = dependencies.get(dockPlugin);
-    const dockReact = dependencies.get(dockReactPlugin);
-    const tool = createTool({
-      id: "editor.search",
-      title: "Search",
-      defaultPlacement: "left-bottom",
-      allowedPlacements: ["left-top", "left-bottom", "right-top", "right-bottom"],
-      constraints: { minWidth: 240, preferredWidth: 320, maxWidth: 520 },
-    });
-    extensions.contribute(dock.tools, tool);
-    extensions.contribute(dockReact.toolRenderers, {
-      tool,
-      component: SubtitleSearchPanel,
-      icon: Search,
-    });
+  dependencies: [modalHostPlugin, subtitlePlugin] as const,
+  setup({ actions, dependencies, extensions, keymap, menus }) {
+    const modalHost = dependencies.get(modalHostPlugin);
+    extensions.contribute(modalHost.modals, searchModal);
+    extensions.register(subtitleEditMenu.items);
+    menus.register(subtitleEditMenu);
     const show = actions.register(
       createAction({
         id: "editor.findReplace.show",
         title: "Find and replace",
         category: "Subtitle",
         enabled: subtitleHasDocument,
-        handler: () => dock.runtime.tools.get(tool).show(),
+        handler: () => modalHost.open(searchModal),
+      }),
+    );
+    menus.contribute(
+      createActionMenuItem({
+        id: "editor.findReplace.item",
+        menu: subtitleEditMenu,
+        action: show,
+        group: "search",
       }),
     );
     const shortcut = createShortcut({
@@ -43,6 +60,13 @@ export const searchPlugin = createPlugin({
       preventDefault: true,
     });
     keymap.register(shortcut);
-    return { expose: { tool, actions: { show }, shortcuts: { show: shortcut } } };
+    return {
+      expose: {
+        modal: searchModal,
+        menu: subtitleEditMenu,
+        actions: { show },
+        shortcuts: { show: shortcut },
+      },
+    };
   },
 });

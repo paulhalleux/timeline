@@ -51,6 +51,7 @@ export const useMinimapContainer = ({
 
   const onClick = React.useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
+      if (e.button !== 0) return;
       const rect = containerRef.current?.getBoundingClientRect();
       if (!rect) {
         return;
