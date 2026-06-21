@@ -15,8 +15,11 @@ import {
 } from "@ptl/ui";
 import { usePlatform } from "@ptl/platform-react";
 import { useStore } from "@ptl/store/react";
+import { defaultSubtitleFormat, subtitlePlugin } from "@subtitle/platform";
 
 import { ShortcutsSettings } from "./shortcuts-settings";
+import { PropertySelect } from "@/components/common/property-select";
+import { PropertySwitch } from "@/components/common/property-switch";
 import { timelinePlugin } from "@/platform/timeline-plugin";
 
 /** First settings surface with appearance, editing, and shortcut views. */
@@ -39,9 +42,6 @@ export const SettingsModal = ({
             <TabsTrigger value="general" className="justify-start">
               General
             </TabsTrigger>
-            <TabsTrigger value="editor" className="justify-start">
-              Editor
-            </TabsTrigger>
             <TabsTrigger value="timeline" className="justify-start">
               Timeline
             </TabsTrigger>
@@ -50,43 +50,10 @@ export const SettingsModal = ({
             </TabsTrigger>
           </TabsList>
           <TabsContent value="general" className="min-w-0 flex-1 overflow-auto p-5">
-            <SettingsSection title="Appearance">
-              <SettingsRow label="Theme" description="Use the system color preference.">
-                <select className="h-8 rounded-md border bg-background px-2 text-xs">
-                  <option>System</option>
-                  <option>Dark</option>
-                  <option>Light</option>
-                </select>
-              </SettingsRow>
-              <SettingsRow
-                label="Interface density"
-                description="Controls spacing across tools and menus."
-              >
-                <select className="h-8 rounded-md border bg-background px-2 text-xs">
-                  <option>Compact</option>
-                  <option>Comfortable</option>
-                </select>
-              </SettingsRow>
-            </SettingsSection>
+            <GeneralSettings />
           </TabsContent>
           <TabsContent value="timeline" className="min-w-0 flex-1 overflow-auto p-5">
             <TimelineSettings />
-          </TabsContent>
-          <TabsContent value="editor" className="min-w-0 flex-1 overflow-auto p-5">
-            <SettingsSection title="Subtitle editor">
-              <SettingsRow
-                label="Default frame rate"
-                description="Used to calculate cue boundaries."
-              >
-                <Input className="h-8 w-24 text-xs" defaultValue="25" />
-              </SettingsRow>
-              <SettingsRow
-                label="Snap distance"
-                description="Pixel threshold for cue timing snaps."
-              >
-                <Input className="h-8 w-24 text-xs" defaultValue="8" />
-              </SettingsRow>
-            </SettingsSection>
           </TabsContent>
           <TabsContent value="shortcuts" className="min-w-0 flex-1 overflow-hidden p-5">
             <ShortcutsSettings />
@@ -115,6 +82,32 @@ const SettingsSection = ({
   </section>
 );
 
+const GeneralSettings = () => {
+  const platform = usePlatform();
+  const subtitle = platform.plugins.get(subtitlePlugin);
+  const formats = useStore(subtitle.editor.formats);
+  const format = useStore(platform.settings.select(defaultSubtitleFormat));
+  return (
+    <SettingsSection title="Subtitle editor">
+      <SettingsRow
+        label="Default export format"
+        description="Used by new documents and generic export commands."
+      >
+        <PropertySelect
+          ariaLabel="Default subtitle export format"
+          value={format}
+          className="w-56"
+          options={formats.map((candidate) => ({
+            value: candidate.id,
+            label: candidate.name,
+          }))}
+          onValueChange={(value) => platform.settings.set(defaultSubtitleFormat, value)}
+        />
+      </SettingsRow>
+    </SettingsSection>
+  );
+};
+
 const TimelineSettings = () => {
   const platform = usePlatform();
   const timeline = platform.plugins.get(timelinePlugin);
@@ -123,6 +116,7 @@ const TimelineSettings = () => {
   const gridSnapping = useStore(platform.settings.select(timeline.settings.gridSnapping));
   const threshold = useStore(platform.settings.select(timeline.settings.snapThreshold));
   const gridSize = useStore(platform.settings.select(timeline.settings.gridSize));
+  const frameRate = useStore(platform.settings.select(timeline.settings.frameRate));
 
   return (
     <div className="space-y-8">
@@ -131,12 +125,27 @@ const TimelineSettings = () => {
           label="Keep playhead centered"
           description="Best-effort viewport following while the timeline is playing."
         >
-          <input
-            aria-label="Keep timeline playhead centered"
-            type="checkbox"
+          <PropertySwitch
+            ariaLabel="Keep timeline playhead centered"
             checked={followPlayhead}
+            onCheckedChange={(checked) =>
+              platform.settings.set(timeline.settings.followPlayhead, checked)
+            }
+          />
+        </SettingsRow>
+        <SettingsRow
+          label="Fallback frame rate"
+          description="Used for frame stepping when media does not provide a detected rate."
+        >
+          <Input
+            aria-label="Timeline fallback frame rate"
+            className="h-8 w-24 text-xs"
+            type="number"
+            min={1}
+            max={120}
+            value={frameRate}
             onChange={(event) =>
-              platform.settings.set(timeline.settings.followPlayhead, event.currentTarget.checked)
+              platform.settings.set(timeline.settings.frameRate, Number(event.currentTarget.value))
             }
           />
         </SettingsRow>
@@ -146,22 +155,20 @@ const TimelineSettings = () => {
           label="Snap to edit points"
           description="Snap cue edges to other cues and the timeline boundary."
         >
-          <input
-            aria-label="Snap to timeline edit points"
-            type="checkbox"
+          <PropertySwitch
+            ariaLabel="Snap to timeline edit points"
             checked={snapping}
-            onChange={(event) =>
-              platform.settings.set(timeline.settings.snapping, event.currentTarget.checked)
+            onCheckedChange={(checked) =>
+              platform.settings.set(timeline.settings.snapping, checked)
             }
           />
         </SettingsRow>
         <SettingsRow label="Snap to grid" description="Snap cue edits to fixed time intervals.">
-          <input
-            aria-label="Snap to timeline grid"
-            type="checkbox"
+          <PropertySwitch
+            ariaLabel="Snap to timeline grid"
             checked={gridSnapping}
-            onChange={(event) =>
-              platform.settings.set(timeline.settings.gridSnapping, event.currentTarget.checked)
+            onCheckedChange={(checked) =>
+              platform.settings.set(timeline.settings.gridSnapping, checked)
             }
           />
         </SettingsRow>

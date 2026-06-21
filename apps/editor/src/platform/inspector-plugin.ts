@@ -3,7 +3,7 @@ import { createTool, dockPlugin } from "@ptl/dock-core";
 import { dockReactPlugin } from "@ptl/dock-react";
 import { SlidersHorizontal } from "lucide-react";
 
-import { inspectorSections } from "./inspector-definitions";
+import { documentInspectorSections, inspectorSections } from "./inspector-definitions";
 import { InspectorPanel } from "@/components/tools/inspector-panel";
 
 /** Owns the extensible Inspector Dock tool and renderer. */
@@ -21,12 +21,19 @@ export const inspectorPlugin = createPlugin({
       constraints: { minWidth: 240, preferredWidth: 320, maxWidth: 520 },
     });
     extensions.register(inspectorSections);
+    extensions.register(documentInspectorSections);
     extensions.contribute(dock.tools, tool);
     extensions.contribute(dockReact.toolRenderers, {
       tool,
       component: InspectorPanel,
       icon: SlidersHorizontal,
     });
-    return { expose: { tool, sections: inspectorSections } };
+    return {
+      expose: {
+        tool,
+        sections: inspectorSections,
+        documentSections: documentInspectorSections,
+      },
+    };
   },
 });

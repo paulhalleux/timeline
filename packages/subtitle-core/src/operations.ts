@@ -1,5 +1,10 @@
 import { cueContentToPlainText, type CueContentNode } from "./content";
-import type { SubtitleCue, SubtitleDocument, SubtitleTrack } from "./document";
+import type {
+  SubtitleCue,
+  SubtitleDocument,
+  SubtitleDocumentMetadata,
+  SubtitleTrack,
+} from "./document";
 import type { SubtitleDiagnostic } from "./diagnostics";
 import type { SubtitleExtensionMap } from "./extensions";
 import type { SubtitleCueId, SubtitleStyleId, SubtitleTrackId } from "./ids";
@@ -51,6 +56,33 @@ const locateCue = (
   }
   throw new TypeError(`Unknown subtitle cue "${cueId}"`);
 };
+
+/** Replaces canonical document metadata. */
+export const updateDocumentMetadata = (
+  document: SubtitleDocument,
+  metadata: SubtitleDocumentMetadata,
+): SubtitleOperationResult =>
+  result(
+    {
+      ...document,
+      metadata: Object.freeze({ ...metadata }),
+    },
+    [],
+  );
+
+/** Updates editable track-level language, label, and semantic kind. */
+export const updateTrackProperties = (
+  document: SubtitleDocument,
+  trackId: SubtitleTrackId,
+  properties: Pick<SubtitleTrack, "kind" | "label" | "language">,
+): SubtitleOperationResult =>
+  result(
+    replaceTrack(document, trackId, (track) => ({
+      ...track,
+      ...properties,
+    })),
+    [],
+  );
 
 /** Adds a cue to the end of a target track. */
 export const addCue = (

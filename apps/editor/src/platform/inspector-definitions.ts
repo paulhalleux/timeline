@@ -1,6 +1,6 @@
 import type { ComponentType } from "react";
 import { createExtensionPoint } from "@ptl/platform-core";
-import type { SubtitleCue } from "@subtitle/core";
+import type { SubtitleCue, SubtitleDocument } from "@subtitle/core";
 import type { SubtitleFormatCapabilities } from "@subtitle/format-api";
 
 /** Props supplied to contributed format-specific Inspector sections. */
@@ -25,3 +25,28 @@ export const inspectorSections = createExtensionPoint<InspectorSectionContributi
   duplicates: "error",
   order: (section) => section.order ?? 0,
 });
+
+/** Props supplied to format-specific document Inspector sections. */
+export interface DocumentInspectorSectionProps {
+  readonly document: SubtitleDocument;
+  readonly formatId?: string;
+  readonly capabilities?: SubtitleFormatCapabilities;
+}
+
+/** Format- or feature-specific global document section. */
+export interface DocumentInspectorSectionContribution {
+  readonly id: string;
+  readonly order?: number;
+  readonly applies: (props: DocumentInspectorSectionProps) => boolean;
+  readonly component: ComponentType<DocumentInspectorSectionProps>;
+}
+
+/** Extensible sections rendered after canonical document fields. */
+export const documentInspectorSections = createExtensionPoint<DocumentInspectorSectionContribution>(
+  {
+    id: "editor.inspector.documentSections",
+    key: (section) => section.id,
+    duplicates: "error",
+    order: (section) => section.order ?? 0,
+  },
+);

@@ -4,6 +4,7 @@ import { assCueExtension } from "@subtitle/format-ass";
 import { getSubtitleExtension, setSubtitleExtension } from "@subtitle/core";
 import { subtitlePlugin } from "@subtitle/platform";
 import type { InspectorSectionProps } from "@/platform/inspector-definitions";
+import { PropertySwitch } from "@/components/common/property-switch";
 
 /** ASS/SSA-native cue fields retained for lossless same-format export. */
 export const AssCueInspector = ({ cues }: InspectorSectionProps) => {
@@ -112,19 +113,14 @@ export const AssCueInspector = ({ cues }: InspectorSectionProps) => {
             </label>
           ))}
         </div>
-        <label
-          htmlFor="ass-comment"
-          className="flex items-center gap-2 text-[10px] text-muted-foreground"
-        >
-          <input
-            id="ass-comment"
-            aria-label="ASS comment event"
-            type="checkbox"
+        <div className="flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
+          <span>Comment event</span>
+          <PropertySwitch
+            ariaLabel="ASS comment event"
             checked={native.comment}
-            onChange={(event) => update({ comment: event.currentTarget.checked })}
+            onCheckedChange={(comment) => update({ comment })}
           />
-          Comment event
-        </label>
+        </div>
       </section>
     </>
   );

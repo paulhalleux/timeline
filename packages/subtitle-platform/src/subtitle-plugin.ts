@@ -17,7 +17,10 @@ import {
   type CueTiming,
   type SubtitleCue,
   type SubtitleCueId,
+  type SubtitleDocumentMetadata,
   type SubtitleTime,
+  type SubtitleTrack,
+  type SubtitleTrackId,
 } from "@subtitle/core";
 import {
   createSubtitleEditor,
@@ -264,6 +267,41 @@ export const subtitlePlugin = createPlugin({
           ),
       }),
     );
+    const updateDocumentMetadata = actions.register(
+      createAction<{ readonly metadata: SubtitleDocumentMetadata; readonly groupId?: string }>({
+        id: "subtitle.updateDocumentMetadata",
+        title: "Update document metadata",
+        enabled: subtitleHasDocument,
+        handler: ({ input }) =>
+          editor.execute(
+            {
+              type: "update-document-metadata",
+              metadata: input.metadata,
+            },
+            input.groupId,
+          ),
+      }),
+    );
+    const updateTrackProperties = actions.register(
+      createAction<{
+        readonly trackId: SubtitleTrackId;
+        readonly properties: Pick<SubtitleTrack, "kind" | "label" | "language">;
+        readonly groupId?: string;
+      }>({
+        id: "subtitle.updateTrackProperties",
+        title: "Update subtitle track",
+        enabled: subtitleHasDocument,
+        handler: ({ input }) =>
+          editor.execute(
+            {
+              type: "update-track-properties",
+              trackId: input.trackId,
+              properties: input.properties,
+            },
+            input.groupId,
+          ),
+      }),
+    );
     const splitCue = actions.register(
       createAction<void>({
         id: "subtitle.splitCue",
@@ -469,6 +507,8 @@ export const subtitlePlugin = createPlugin({
           updateCueTiming,
           updateCueContent,
           updateCueProperties,
+          updateDocumentMetadata,
+          updateTrackProperties,
           splitCue,
           mergeCues,
           selectCue,

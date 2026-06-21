@@ -18,7 +18,7 @@ import {
   WaveformModule,
 } from "@ptl/timeline-core";
 import { emptySubtitleExtensions, microseconds, subtitleCueId } from "@subtitle/core";
-import { subtitleEditorScope, subtitlePlugin } from "@subtitle/platform";
+import { subtitleEditorScope, subtitleHasSelection, subtitlePlugin } from "@subtitle/platform";
 
 import { subtitleTimeToMilliseconds } from "./subtitle-time";
 import {
@@ -218,7 +218,8 @@ export const timelinePlugin = createPlugin({
     const stepFrame = (direction: -1 | 1): void => {
       subtitle.editor.setPlaying(false);
       const position = subtitleTimeToMilliseconds(subtitle.editor.uiState.get().playhead);
-      seek(position + direction * (1_000 / settings.get(timelineFrameRate)));
+      const frameRate = subtitle.media.get()?.frameRate ?? settings.get(timelineFrameRate);
+      seek(position + direction * (1_000 / frameRate));
     };
     const stepFrameBackward = actions.register(
       createAction({
@@ -249,6 +250,53 @@ export const timelinePlugin = createPlugin({
             value.playbackRate = input.rate;
           });
         },
+      }),
+    );
+    const trimFocusedCue = (edge: "start" | "end"): void => {
+      const uiState = subtitle.editor.uiState.get();
+      const cueId = uiState.focusedCueId;
+      if (!cueId) return;
+      const cue = subtitle.editor.documentState
+        .get()
+        .document?.tracks.flatMap((track) => track.cues)
+        .find((candidate) => candidate.id === cueId);
+      if (!cue) return;
+      const playhead = uiState.playhead;
+      const minimumDuration = microseconds(100_000);
+      const timing =
+        edge === "start"
+          ? {
+              start: microseconds(
+                Math.max(0, Math.min(playhead, cue.timing.end - minimumDuration)),
+              ),
+              end: cue.timing.end,
+            }
+          : {
+              start: cue.timing.start,
+              end: microseconds(Math.max(cue.timing.start + minimumDuration, playhead)),
+            };
+      subtitle.editor.execute({
+        type: "update-cue-timing",
+        cueId,
+        timing,
+      });
+    };
+    const trimCueStartToPlayhead = actions.register(
+      createAction({
+        id: "timeline.trimCueStartToPlayhead",
+        title: "Trim cue start to playhead",
+        category: "Subtitle",
+        enabled: subtitleHasSelection,
+        handler: () => trimFocusedCue("start"),
+      }),
+    );
+    const trimCueEndToPlayhead = actions.register(
+      createAction({
+        id: "timeline.trimCueEndToPlayhead",
+        title: "Trim cue end to playhead",
+        category: "Subtitle",
+        enabled: subtitleHasSelection,
+        handler: () => trimFocusedCue("end"),
       }),
     );
     const toggleSnapping = actions.register(
@@ -418,6 +466,24 @@ export const timelinePlugin = createPlugin({
         menu: timelineMenu,
         action: fit,
         group: "view",
+      }),
+    );
+    menus.contribute(
+      createActionMenuItem({
+        id: "timeline.trimStart.item",
+        menu: timelineMenu,
+        action: trimCueStartToPlayhead,
+        group: "playback",
+        order: 5,
+      }),
+    );
+    menus.contribute(
+      createActionMenuItem({
+        id: "timeline.trimEnd.item",
+        menu: timelineMenu,
+        action: trimCueEndToPlayhead,
+        group: "playback",
+        order: 6,
       }),
     );
     menus.contribute(
@@ -594,6 +660,24 @@ export const timelinePlugin = createPlugin({
         preventDefault: true,
       }),
     );
+    keymap.register(
+      createShortcut({
+        id: "timeline.trimCueStart.shortcut",
+        action: trimCueStartToPlayhead,
+        hotkey: "Shift+BracketLeft",
+        scope: subtitleEditorScope,
+        preventDefault: true,
+      }),
+    );
+    keymap.register(
+      createShortcut({
+        id: "timeline.trimCueEnd.shortcut",
+        action: trimCueEndToPlayhead,
+        hotkey: "Shift+BracketRight",
+        scope: subtitleEditorScope,
+        preventDefault: true,
+      }),
+    );
 
     const timelineTool = createTool({
       id: "editor.timeline",
@@ -638,6 +722,8 @@ export const timelinePlugin = createPlugin({
           stepFrameBackward,
           stepFrameForward,
           setPlaybackRate,
+          trimCueStartToPlayhead,
+          trimCueEndToPlayhead,
           toggleFollowPlayhead,
           toggleContentLoop,
           toggleRegionLoop,

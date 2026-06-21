@@ -1,5 +1,10 @@
 import { createStore } from "@ptl/store";
-import { microseconds, type SubtitleDocument } from "@subtitle/core";
+import {
+  microseconds,
+  validateSubtitleDocument,
+  type SubtitleDiagnostic,
+  type SubtitleDocument,
+} from "@subtitle/core";
 import { subtitleFileExtension } from "@subtitle/format-api";
 
 import type {
@@ -42,6 +47,24 @@ export const createSubtitleEditor = (options: SubtitleEditorOptions): SubtitleEd
   const redoStack: HistoryEntry[] = [];
   let savedRevision = 0;
   let disposed = false;
+  const diagnose = (
+    document: SubtitleDocument,
+    diagnostics: readonly SubtitleDiagnostic[],
+  ): readonly SubtitleDiagnostic[] => {
+    const combined = [...diagnostics, ...validateSubtitleDocument(document).diagnostics];
+    return Object.freeze(
+      combined.filter(
+        (diagnostic, index) =>
+          combined.findIndex(
+            (candidate) =>
+              candidate.code === diagnostic.code &&
+              candidate.message === diagnostic.message &&
+              candidate.location?.cueId === diagnostic.location?.cueId &&
+              candidate.location?.trackId === diagnostic.location?.trackId,
+          ) === index,
+      ),
+    );
+  };
 
   const assertActive = (): void => {
     if (disposed) throw new TypeError("Subtitle editor has been disposed");
@@ -121,7 +144,7 @@ export const createSubtitleEditor = (options: SubtitleEditorOptions): SubtitleEd
       documentState.set({
         document: imported.document,
         source: imported.source,
-        diagnostics: imported.diagnostics,
+        diagnostics: diagnose(imported.document, imported.diagnostics),
         dirty: false,
         revision: 0,
       });
@@ -162,7 +185,7 @@ export const createSubtitleEditor = (options: SubtitleEditorOptions): SubtitleEd
       documentState.set({
         ...documentState.get(),
         document: operation.document,
-        diagnostics: operation.diagnostics,
+        diagnostics: diagnose(operation.document, operation.diagnostics),
         revision,
         dirty: revision !== savedRevision,
       });

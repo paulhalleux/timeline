@@ -4,6 +4,8 @@ export interface SubtitleMedia {
   readonly name: string;
   readonly kind: "audio" | "video";
   readonly durationMs: number;
+  /** Estimated source video frame rate, when available. */
+  readonly frameRate?: number;
   readonly url?: string;
   readonly mimeType?: string;
   readonly waveformPeaks?: Float32Array;

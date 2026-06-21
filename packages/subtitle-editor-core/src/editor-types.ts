@@ -6,9 +6,11 @@ import type {
   SubtitleCueId,
   SubtitleDiagnostic,
   SubtitleDocument,
+  SubtitleDocumentMetadata,
   SubtitleIdGenerator,
   SubtitleStyleId,
   SubtitleTime,
+  SubtitleTrack,
   SubtitleTrackId,
 } from "@subtitle/core";
 import type {
@@ -73,6 +75,15 @@ export type SubtitleEditorCommand =
       readonly type: "update-cue-properties";
       readonly cueId: SubtitleCueId;
       readonly properties: Pick<SubtitleCue, "settings" | "styleIds" | "metadata" | "extensions">;
+    }
+  | {
+      readonly type: "update-document-metadata";
+      readonly metadata: SubtitleDocumentMetadata;
+    }
+  | {
+      readonly type: "update-track-properties";
+      readonly trackId: SubtitleTrackId;
+      readonly properties: Pick<SubtitleTrack, "kind" | "label" | "language">;
     }
   | {
       readonly type: "split-cue";

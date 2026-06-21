@@ -71,6 +71,7 @@ const prepareVideo = async (
 ): Promise<{
   readonly blob: Blob;
   readonly durationMs: number;
+  readonly frameRate?: number;
   readonly mimeType: string;
   readonly peaks?: Float32Array;
 }> => {
@@ -86,8 +87,13 @@ const prepareVideo = async (
     const peaks = await extractVideoAudioPeaks(input, durationMs);
     const videoTrack = await input.getPrimaryVideoTrack();
     if (!videoTrack) throw new TypeError("The media has no video track");
+    const packetStats = await videoTrack.computePacketStats(120);
+    const frameRate =
+      Number.isFinite(packetStats.averagePacketRate) && packetStats.averagePacketRate > 0
+        ? Math.round(packetStats.averagePacketRate * 1_000) / 1_000
+        : undefined;
     if (await videoTrack.canDecode()) {
-      return { blob: sourceBlob, durationMs, mimeType: type, peaks };
+      return { blob: sourceBlob, durationMs, frameRate, mimeType: type, peaks };
     }
 
     const target = new BufferTarget();
@@ -110,6 +116,7 @@ const prepareVideo = async (
     return {
       blob: new Blob([target.buffer], { type: "video/mp4" }),
       durationMs,
+      frameRate,
       mimeType: "video/mp4",
       peaks,
     };
@@ -140,6 +147,7 @@ export const browserMediaImporter: SubtitleMediaImporter = {
       name: input.name,
       kind,
       durationMs: preparedVideo?.durationMs ?? decodedAudio?.durationMs ?? 0,
+      frameRate: preparedVideo?.frameRate,
       url: URL.createObjectURL(blob),
       mimeType: preparedVideo?.mimeType ?? input.type,
       waveformPeaks: preparedVideo?.peaks ?? decodedAudio?.peaks,

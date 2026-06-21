@@ -1,5 +1,5 @@
 import type { CueContentNode } from "./content";
-import { validateCueContent } from "./content";
+import { cueContentToPlainText, validateCueContent } from "./content";
 import type { SubtitleDiagnostic } from "./diagnostics";
 import { emptySubtitleExtensions, type SubtitleExtensionMap } from "./extensions";
 import type {
@@ -126,7 +126,9 @@ const isJsonSerializable = (
     return value.every((entry) => isJsonSerializable(entry, nextAncestors));
   }
   if (Object.getPrototypeOf(value) !== Object.prototype) return false;
-  return Object.values(value).every((entry) => isJsonSerializable(entry, nextAncestors));
+  return Object.values(value).every(
+    (entry) => typeof entry === "undefined" || isJsonSerializable(entry, nextAncestors),
+  );
 };
 
 /** Validates canonical subtitle invariants without mutating the document. */
@@ -189,6 +191,7 @@ export const validateSubtitleDocument = (document: SubtitleDocument): SubtitleVa
       });
     }
     let previousStart = -Infinity;
+    let previousEnd = -Infinity;
     for (const cue of track.cues) {
       addId(cue.id, "cue");
       if (cue.timing.start < 0 || cue.timing.end <= cue.timing.start) {
@@ -207,7 +210,54 @@ export const validateSubtitleDocument = (document: SubtitleDocument): SubtitleVa
           location: { trackId: track.id, cueId: cue.id },
         });
       }
+      if (cue.timing.start < previousEnd) {
+        diagnostics.push({
+          code: "overlapping-cue",
+          severity: "warning",
+          message: "Cue overlaps the previous cue.",
+          location: { trackId: track.id, cueId: cue.id },
+        });
+      }
       previousStart = cue.timing.start;
+      previousEnd = Math.max(previousEnd, cue.timing.end);
+      const text = cueContentToPlainText(cue.payload.content);
+      const durationSeconds = (cue.timing.end - cue.timing.start) / 1_000_000;
+      if (text.trim().length === 0) {
+        diagnostics.push({
+          code: "empty-cue",
+          severity: "info",
+          message: "Cue contains no subtitle text.",
+          location: { trackId: track.id, cueId: cue.id },
+        });
+      }
+      if (durationSeconds < 0.5) {
+        diagnostics.push({
+          code: "short-cue",
+          severity: "warning",
+          message: "Cue duration is shorter than 500 ms.",
+          location: { trackId: track.id, cueId: cue.id },
+        });
+      }
+      if (
+        durationSeconds > 0 &&
+        text.trim().length > 0 &&
+        text.trim().length / durationSeconds > 25
+      ) {
+        diagnostics.push({
+          code: "high-reading-speed",
+          severity: "warning",
+          message: "Cue reading speed exceeds 25 characters per second.",
+          location: { trackId: track.id, cueId: cue.id },
+        });
+      }
+      if (text.split(/\r?\n/).length > 2) {
+        diagnostics.push({
+          code: "too-many-lines",
+          severity: "warning",
+          message: "Cue uses more than two text lines.",
+          location: { trackId: track.id, cueId: cue.id },
+        });
+      }
       for (const styleId of cue.styleIds) {
         if (!styleIds.has(styleId)) {
           diagnostics.push({

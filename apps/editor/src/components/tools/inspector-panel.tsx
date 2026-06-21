@@ -11,6 +11,8 @@ import {
   subtitleTimeToMilliseconds,
 } from "@/platform/subtitle-time";
 import { BulkCueInspector } from "./bulk-cue-inspector";
+import { DocumentInspector } from "./document-inspector";
+import { PropertySelect } from "@/components/common/property-select";
 import { inspectorSections, type InspectorSectionProps } from "@/platform/inspector-definitions";
 
 /** Focused cue property editor, separate from cue navigation. */
@@ -57,14 +59,7 @@ export const InspectorPanel = () => {
     );
   }
   if (!cue) {
-    return (
-      <div className="grid h-full min-h-0 place-items-center p-4 text-center text-xs text-muted-foreground">
-        <div>
-          <p className="font-medium text-foreground/80">No cue selected</p>
-          <p className="mt-1">Select a cue in the list or timeline.</p>
-        </div>
-      </div>
-    );
+    return <DocumentInspector />;
   }
 
   const commitTiming = (): void => {
@@ -193,42 +188,32 @@ export const InspectorPanel = () => {
                 className="space-y-1 text-[10px] text-muted-foreground"
               >
                 Horizontal
-                <select
-                  id="inspector-horizontal-align"
-                  aria-label="Horizontal alignment"
+                <PropertySelect
+                  ariaLabel="Horizontal alignment"
                   value={cue.settings.horizontalAlign ?? "center"}
-                  className="h-8 w-full rounded-md border bg-background px-2 text-[11px] text-foreground"
-                  onChange={(event) =>
-                    updatePresentation({
-                      horizontalAlign: event.currentTarget.value as "start" | "center" | "end",
-                    })
-                  }
-                >
-                  <option value="start">Start</option>
-                  <option value="center">Center</option>
-                  <option value="end">End</option>
-                </select>
+                  options={[
+                    { value: "start", label: "Start" },
+                    { value: "center", label: "Center" },
+                    { value: "end", label: "End" },
+                  ]}
+                  onValueChange={(horizontalAlign) => updatePresentation({ horizontalAlign })}
+                />
               </label>
               <label
                 htmlFor="inspector-vertical-align"
                 className="space-y-1 text-[10px] text-muted-foreground"
               >
                 Vertical
-                <select
-                  id="inspector-vertical-align"
-                  aria-label="Vertical alignment"
+                <PropertySelect
+                  ariaLabel="Vertical alignment"
                   value={cue.settings.verticalAlign ?? "bottom"}
-                  className="h-8 w-full rounded-md border bg-background px-2 text-[11px] text-foreground"
-                  onChange={(event) =>
-                    updatePresentation({
-                      verticalAlign: event.currentTarget.value as "top" | "middle" | "bottom",
-                    })
-                  }
-                >
-                  <option value="top">Top</option>
-                  <option value="middle">Middle</option>
-                  <option value="bottom">Bottom</option>
-                </select>
+                  options={[
+                    { value: "top", label: "Top" },
+                    { value: "middle", label: "Middle" },
+                    { value: "bottom", label: "Bottom" },
+                  ]}
+                  onValueChange={(verticalAlign) => updatePresentation({ verticalAlign })}
+                />
               </label>
             </div>
             <div className="grid grid-cols-2 gap-2">
@@ -291,45 +276,32 @@ export const InspectorPanel = () => {
                 className="space-y-1 text-[10px] text-muted-foreground"
               >
                 Writing
-                <select
-                  id="inspector-writing-mode"
-                  aria-label="Cue writing mode"
+                <PropertySelect
+                  ariaLabel="Cue writing mode"
                   value={cue.settings.writingMode ?? "horizontal"}
-                  className="h-8 w-full rounded-md border bg-background px-2 text-[11px]"
-                  onChange={(event) =>
-                    updatePresentation({
-                      writingMode: event.currentTarget.value as
-                        | "horizontal"
-                        | "vertical-rl"
-                        | "vertical-lr",
-                    })
-                  }
-                >
-                  <option value="horizontal">Horizontal</option>
-                  <option value="vertical-rl">Vertical RL</option>
-                  <option value="vertical-lr">Vertical LR</option>
-                </select>
+                  options={[
+                    { value: "horizontal", label: "Horizontal" },
+                    { value: "vertical-rl", label: "Vertical RL" },
+                    { value: "vertical-lr", label: "Vertical LR" },
+                  ]}
+                  onValueChange={(writingMode) => updatePresentation({ writingMode })}
+                />
               </label>
               <label
                 htmlFor="inspector-direction"
                 className="space-y-1 text-[10px] text-muted-foreground"
               >
                 Direction
-                <select
-                  id="inspector-direction"
-                  aria-label="Cue text direction"
+                <PropertySelect
+                  ariaLabel="Cue text direction"
                   value={cue.settings.direction ?? "auto"}
-                  className="h-8 w-full rounded-md border bg-background px-2 text-[11px]"
-                  onChange={(event) =>
-                    updatePresentation({
-                      direction: event.currentTarget.value as "ltr" | "rtl" | "auto",
-                    })
-                  }
-                >
-                  <option value="auto">Auto</option>
-                  <option value="ltr">Left to right</option>
-                  <option value="rtl">Right to left</option>
-                </select>
+                  options={[
+                    { value: "auto", label: "Auto" },
+                    { value: "ltr", label: "Left to right" },
+                    { value: "rtl", label: "Right to left" },
+                  ]}
+                  onValueChange={(direction) => updatePresentation({ direction })}
+                />
               </label>
             </div>
             <div className="grid grid-cols-2 gap-2">

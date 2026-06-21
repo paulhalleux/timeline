@@ -15,8 +15,10 @@ import {
   subtitleDocumentId,
   subtitleStyleId,
   subtitleTrackId,
-  updateCueTiming,
   updateCueProperties,
+  updateCueTiming,
+  updateDocumentMetadata,
+  updateTrackProperties,
   validateSubtitleDocument,
 } from "./index";
 
@@ -115,5 +117,67 @@ describe("subtitle core", () => {
     expect(
       getSubtitleExtension(updated.document.tracks[0]!.cues[0]!.extensions, token)?.actor,
     ).toBe("Narrator");
+  });
+
+  test("updates document metadata and track properties immutably", () => {
+    const document = createSubtitleDocument({
+      id: subtitleDocumentId("document"),
+      tracks: [
+        createSubtitleTrack({
+          id: subtitleTrackId("track"),
+          kind: "subtitles",
+          label: "Original",
+          cues: [],
+        }),
+      ],
+    });
+    const metadataResult = updateDocumentMetadata(document, {
+      title: "Edited",
+      language: "fr",
+    });
+    const trackResult = updateTrackProperties(metadataResult.document, subtitleTrackId("track"), {
+      kind: "captions",
+      label: "French captions",
+      language: "fr",
+    });
+
+    expect(trackResult.document.metadata.title).toBe("Edited");
+    expect(trackResult.document.tracks[0]).toMatchObject({
+      kind: "captions",
+      label: "French captions",
+      language: "fr",
+    });
+    expect(document.metadata.title).toBeUndefined();
+    expect(document.tracks[0]?.label).toBe("Original");
+  });
+
+  test("reports actionable cue quality diagnostics without rejecting optional fields", () => {
+    const document = createSubtitleDocument({
+      id: subtitleDocumentId("quality-check"),
+      tracks: [
+        createSubtitleTrack({
+          id: subtitleTrackId("main"),
+          kind: "subtitles",
+          language: undefined,
+          cues: [
+            {
+              ...cue,
+              timing: { start: seconds(0), end: milliseconds(400) },
+              payload: {
+                type: "rich-text",
+                content: [{ type: "text", value: "" }],
+              },
+            },
+          ],
+        }),
+      ],
+    });
+    const validation = validateSubtitleDocument(document);
+
+    expect(validation.valid).toBe(true);
+    expect(validation.diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
+      "empty-cue",
+      "short-cue",
+    ]);
   });
 });

@@ -3,6 +3,7 @@ import { usePlatform } from "@ptl/platform-react";
 import type { CuePresentationSettings, SubtitleCue } from "@subtitle/core";
 import type { SubtitleFormatCapabilities } from "@subtitle/format-api";
 import { subtitlePlugin } from "@subtitle/platform";
+import { PropertySelect } from "@/components/common/property-select";
 
 /** Shared presentation editor for a multi-cue selection. */
 export const BulkCueInspector = ({
@@ -53,48 +54,34 @@ export const BulkCueInspector = ({
                 className="space-y-1 text-[10px] text-muted-foreground"
               >
                 Horizontal
-                <select
-                  id="bulk-horizontal-align"
-                  aria-label="Bulk horizontal alignment"
+                <PropertySelect
+                  ariaLabel="Bulk horizontal alignment"
                   value={first.settings.horizontalAlign ?? "center"}
-                  className="h-8 w-full rounded-md border bg-background px-2 text-[11px]"
-                  onChange={(event) =>
-                    update(
-                      {
-                        horizontalAlign: event.currentTarget.value as "start" | "center" | "end",
-                      },
-                      "horizontal-align",
-                    )
+                  options={[
+                    { value: "start", label: "Start" },
+                    { value: "center", label: "Center" },
+                    { value: "end", label: "End" },
+                  ]}
+                  onValueChange={(horizontalAlign) =>
+                    update({ horizontalAlign }, "horizontal-align")
                   }
-                >
-                  <option value="start">Start</option>
-                  <option value="center">Center</option>
-                  <option value="end">End</option>
-                </select>
+                />
               </label>
               <label
                 htmlFor="bulk-vertical-align"
                 className="space-y-1 text-[10px] text-muted-foreground"
               >
                 Vertical
-                <select
-                  id="bulk-vertical-align"
-                  aria-label="Bulk vertical alignment"
+                <PropertySelect
+                  ariaLabel="Bulk vertical alignment"
                   value={first.settings.verticalAlign ?? "bottom"}
-                  className="h-8 w-full rounded-md border bg-background px-2 text-[11px]"
-                  onChange={(event) =>
-                    update(
-                      {
-                        verticalAlign: event.currentTarget.value as "top" | "middle" | "bottom",
-                      },
-                      "vertical-align",
-                    )
-                  }
-                >
-                  <option value="top">Top</option>
-                  <option value="middle">Middle</option>
-                  <option value="bottom">Bottom</option>
-                </select>
+                  options={[
+                    { value: "top", label: "Top" },
+                    { value: "middle", label: "Middle" },
+                    { value: "bottom", label: "Bottom" },
+                  ]}
+                  onValueChange={(verticalAlign) => update({ verticalAlign }, "vertical-align")}
+                />
               </label>
             </div>
             <div className="grid grid-cols-2 gap-2">
@@ -211,51 +198,32 @@ export const BulkCueInspector = ({
                 className="space-y-1 text-[10px] text-muted-foreground"
               >
                 Writing
-                <select
-                  id="bulk-writing-mode"
-                  aria-label="Bulk cue writing mode"
+                <PropertySelect
+                  ariaLabel="Bulk cue writing mode"
                   value={first.settings.writingMode ?? "horizontal"}
-                  className="h-8 w-full rounded-md border bg-background px-2 text-[11px]"
-                  onChange={(event) =>
-                    update(
-                      {
-                        writingMode: event.currentTarget.value as
-                          | "horizontal"
-                          | "vertical-rl"
-                          | "vertical-lr",
-                      },
-                      "writing-mode",
-                    )
-                  }
-                >
-                  <option value="horizontal">Horizontal</option>
-                  <option value="vertical-rl">Vertical RL</option>
-                  <option value="vertical-lr">Vertical LR</option>
-                </select>
+                  options={[
+                    { value: "horizontal", label: "Horizontal" },
+                    { value: "vertical-rl", label: "Vertical RL" },
+                    { value: "vertical-lr", label: "Vertical LR" },
+                  ]}
+                  onValueChange={(writingMode) => update({ writingMode }, "writing-mode")}
+                />
               </label>
               <label
                 htmlFor="bulk-direction"
                 className="space-y-1 text-[10px] text-muted-foreground"
               >
                 Direction
-                <select
-                  id="bulk-direction"
-                  aria-label="Bulk cue text direction"
+                <PropertySelect
+                  ariaLabel="Bulk cue text direction"
                   value={first.settings.direction ?? "auto"}
-                  className="h-8 w-full rounded-md border bg-background px-2 text-[11px]"
-                  onChange={(event) =>
-                    update(
-                      {
-                        direction: event.currentTarget.value as "ltr" | "rtl" | "auto",
-                      },
-                      "direction",
-                    )
-                  }
-                >
-                  <option value="auto">Auto</option>
-                  <option value="ltr">Left to right</option>
-                  <option value="rtl">Right to left</option>
-                </select>
+                  options={[
+                    { value: "auto", label: "Auto" },
+                    { value: "ltr", label: "Left to right" },
+                    { value: "rtl", label: "Right to left" },
+                  ]}
+                  onValueChange={(direction) => update({ direction }, "direction")}
+                />
               </label>
             </div>
           </section>

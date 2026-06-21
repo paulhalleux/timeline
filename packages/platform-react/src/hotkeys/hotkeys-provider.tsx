@@ -12,6 +12,14 @@ import { usePlatform } from "../platform/platform-context";
 import { ShortcutScopeRegistryContext } from "./hotkeys-context";
 import { createShortcutScopeRegistry } from "./shortcut-scope-registry";
 
+const shouldYieldToFocusedControl = (target: EventTarget | null): boolean =>
+  target instanceof HTMLElement &&
+  (target.isContentEditable ||
+    target.matches("input, textarea, select, button, [role='textbox']") ||
+    target.closest(
+      "[role='menu'], [role='menubar'], [role='dialog'], [role='listbox'], [data-slot='dropdown-menu-content'], [data-slot='context-menu-content']",
+    ) !== null);
+
 const ShortcutRegistrations = ({ children }: PropsWithChildren) => {
   const platform = usePlatform();
   const registry = useMemo(createShortcutScopeRegistry, []);
@@ -32,14 +40,17 @@ const ShortcutRegistrations = ({ children }: PropsWithChildren) => {
         shortcut.scope.type === "element" ? registry.getElement(shortcut.scope) : undefined;
       return {
         hotkey: shortcut.hotkey as UseHotkeyDefinition["hotkey"],
-        callback: () => {
+        callback: (event) => {
+          if (shouldYieldToFocusedControl(event.target)) return;
+          if (shortcut.preventDefault) event.preventDefault();
+          if (shortcut.stopPropagation) event.stopPropagation();
           void platform.keymap.invoke(shortcut.definition);
         },
         options: {
           enabled: shortcut.active && (shortcut.scope.type === "global" || target !== undefined),
           target,
-          preventDefault: shortcut.preventDefault,
-          stopPropagation: shortcut.stopPropagation,
+          preventDefault: false,
+          stopPropagation: false,
           meta: {
             name: shortcut.action.title,
             description: shortcut.definition.description,

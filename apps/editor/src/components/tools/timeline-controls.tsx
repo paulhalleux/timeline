@@ -2,19 +2,12 @@ import { Button } from "@ptl/ui";
 import { usePlatform } from "@ptl/platform-react";
 import { subtitlePlugin } from "@subtitle/platform";
 import { useStore } from "@ptl/store/react";
-import {
-  ChevronLeft,
-  ChevronRight,
-  Pause,
-  Play,
-  SkipBack,
-  SkipForward,
-  ZoomIn,
-  ZoomOut,
-} from "lucide-react";
+import { ZoomIn, ZoomOut } from "lucide-react";
 import { usePlayhead, useTimeline, useTimelineStore } from "@ptl/timeline-react";
 
 import { timelinePlugin } from "@/platform/timeline-plugin";
+import { TimelinePlaybackSpeedMenu } from "./timeline-playback-speed-menu";
+import { TimelineTransportButtons } from "./timeline-transport-buttons";
 
 const formatTime = (milliseconds: number): string => {
   const value = Math.max(0, Math.round(milliseconds));
@@ -31,6 +24,10 @@ export const TimelineControls = () => {
   const subtitle = platform.plugins.get(subtitlePlugin);
   const timelineFeature = platform.plugins.get(timelinePlugin);
   const timelineState = useStore(timelineFeature.state);
+  const uiState = useStore(subtitle.editor.uiState);
+  const media = useStore(subtitle.media);
+  const fallbackFrameRate = useStore(platform.settings.select(timelineFeature.settings.frameRate));
+  const frameRate = media?.frameRate ?? fallbackFrameRate;
   const zoom = useTimelineStore((current) => current.getZoomLevel());
   const visibleRange = useTimelineStore((current) => current.getVisibleRange());
   const [{ playing, position }] = usePlayhead();
@@ -45,70 +42,48 @@ export const TimelineControls = () => {
   };
 
   return (
-    <div className="flex h-9 shrink-0 items-center gap-1 border-t bg-muted/20 px-2">
-      <Button
-        variant="ghost"
-        size="icon-xs"
-        aria-label="Previous edit point"
-        onClick={() => void platform.actions.execute(timelineFeature.actions.jumpToPreviousEdit)}
-      >
-        <SkipBack />
-      </Button>
-      <Button
-        variant="ghost"
-        size="icon-xs"
-        aria-label="Step one frame backward"
-        onClick={() => void platform.actions.execute(timelineFeature.actions.stepFrameBackward)}
-      >
-        <ChevronLeft />
-      </Button>
-      <Button
-        variant="ghost"
-        size="icon-xs"
-        aria-label={playing ? "Pause timeline" : "Play timeline"}
-        onClick={() => {
-          void platform.actions.execute(subtitle.actions.togglePlayback);
-        }}
-      >
-        {playing ? <Pause /> : <Play />}
-      </Button>
-      <Button
-        variant="ghost"
-        size="icon-xs"
-        aria-label="Step one frame forward"
-        onClick={() => void platform.actions.execute(timelineFeature.actions.stepFrameForward)}
-      >
-        <ChevronRight />
-      </Button>
-      <Button
-        variant="ghost"
-        size="icon-xs"
-        aria-label="Next edit point"
-        onClick={() => void platform.actions.execute(timelineFeature.actions.jumpToNextEdit)}
-      >
-        <SkipForward />
-      </Button>
-      <span className="w-24 font-mono text-[10px] tabular-nums">{formatTime(position)}</span>
-      <select
-        aria-label="Playback speed"
-        value={timelineState.playbackRate}
-        className="h-6 rounded border bg-background px-1 font-mono text-[10px]"
-        onChange={(event) =>
-          void platform.actions.execute(timelineFeature.actions.setPlaybackRate, {
-            rate: Number(event.currentTarget.value),
-          })
+    <div className="flex h-10 shrink-0 items-center gap-2 overflow-hidden border-t bg-muted/20 px-2">
+      <TimelineTransportButtons
+        playing={playing}
+        canTrim={uiState.focusedCueId !== undefined}
+        onPreviousEdit={() =>
+          void platform.actions.execute(timelineFeature.actions.jumpToPreviousEdit)
         }
+        onStepBackward={() =>
+          void platform.actions.execute(timelineFeature.actions.stepFrameBackward)
+        }
+        onPlayingChange={() => void platform.actions.execute(subtitle.actions.togglePlayback)}
+        onStepForward={() =>
+          void platform.actions.execute(timelineFeature.actions.stepFrameForward)
+        }
+        onNextEdit={() => void platform.actions.execute(timelineFeature.actions.jumpToNextEdit)}
+        onTrimStart={() =>
+          void platform.actions.execute(timelineFeature.actions.trimCueStartToPlayhead)
+        }
+        onTrimEnd={() =>
+          void platform.actions.execute(timelineFeature.actions.trimCueEndToPlayhead)
+        }
+      />
+      <span className="w-24 shrink-0 font-mono text-[10px] tabular-nums">
+        {formatTime(position)}
+      </span>
+      <TimelinePlaybackSpeedMenu
+        rate={timelineState.playbackRate}
+        onRateChange={(rate) =>
+          void platform.actions.execute(timelineFeature.actions.setPlaybackRate, { rate })
+        }
+      />
+      <span
+        className="hidden shrink-0 rounded border bg-background/60 px-1.5 py-0.5 font-mono text-[9px] text-muted-foreground sm:inline"
+        title={media?.frameRate ? "Detected from imported video" : "Configured fallback frame rate"}
       >
-        {[0.25, 0.5, 0.75, 1, 1.25, 1.5, 2].map((rate) => (
-          <option key={rate} value={rate}>
-            {rate}×
-          </option>
-        ))}
-      </select>
-      <div className="ml-auto h-4 w-px bg-border" />
+        {Number(frameRate.toFixed(3))} fps
+      </span>
+      <div className="ml-auto hidden h-4 w-px shrink-0 bg-border md:block" />
       <Button
         variant="ghost"
         size="icon-xs"
+        className="hidden md:inline-flex"
         aria-label="Zoom out timeline"
         onClick={() => zoomAtPlayhead(zoom - 0.1)}
       >
@@ -121,18 +96,19 @@ export const TimelineControls = () => {
         step={0.01}
         value={zoom}
         aria-label="Timeline zoom"
-        className="h-1 w-28 cursor-ew-resize accent-primary"
+        className="hidden h-1 w-20 cursor-ew-resize accent-primary md:block"
         onChange={(event) => zoomAtPlayhead(Number(event.currentTarget.value))}
       />
       <Button
         variant="ghost"
         size="icon-xs"
+        className="hidden md:inline-flex"
         aria-label="Zoom in timeline"
         onClick={() => zoomAtPlayhead(zoom + 0.1)}
       >
         <ZoomIn />
       </Button>
-      <span className="w-9 text-right font-mono text-[9px] text-muted-foreground">
+      <span className="hidden w-9 text-right font-mono text-[9px] text-muted-foreground lg:inline">
         {Math.round(zoom * 100)}%
       </span>
     </div>
