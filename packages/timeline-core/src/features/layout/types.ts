@@ -157,9 +157,34 @@ export interface TrackLayoutRule<Timeline extends TimelineCore = TimelineCore> {
   /**
    * @param track - A track.
    * @param timeline - The timeline.
+   * @param layout - How it is laid out, as its type, the application, and the rules before say.
    * @returns What it decides; nothing when it leaves the track as it is.
    */
-  getLayout(track: TimelineTrack, timeline: Timeline): Partial<TrackLayout> | undefined;
+  getLayout(
+    track: TimelineTrack,
+    timeline: Timeline,
+    layout: TrackLayout,
+  ): Partial<TrackLayout> | undefined;
+}
+
+/**
+ * Changes the height of tracks, for renderers to offer it.
+ *
+ * @typeParam Timeline - What it reads of the timeline: its state, options and members.
+ */
+export interface TrackResizer<Timeline extends TimelineCore = TimelineCore> {
+  /**
+   * @param track - A track.
+   * @param timeline - The timeline.
+   * @returns Whether it changes the height of the track.
+   */
+  canResize(track: TimelineTrack, timeline: Timeline): boolean;
+  /**
+   * @param track - A track whose height it changes.
+   * @param height - Height to ask for, in pixels; `undefined` for the one it has without it.
+   * @param timeline - The timeline.
+   */
+  resize(track: TimelineTrack, height: number | undefined, timeline: Timeline): void;
 }
 
 /**
@@ -171,9 +196,14 @@ export interface ItemLayoutRule<Timeline extends TimelineCore = TimelineCore> {
   /**
    * @param item - An item.
    * @param timeline - The timeline.
+   * @param layout - How it takes part, as its type, the application, and the rules before say.
    * @returns What it decides; nothing when it leaves the item as it is.
    */
-  getLayout(item: TimelineItem, timeline: Timeline): Partial<ItemLayout> | undefined;
+  getLayout(
+    item: TimelineItem,
+    timeline: Timeline,
+    layout: ItemLayout,
+  ): Partial<ItemLayout> | undefined;
 }
 
 /** Orders items painted over each other. */
@@ -208,18 +238,20 @@ export interface LayoutOptions extends RecordSlots {
   readonly defaultTrackLayout?: Partial<TrackLayout> | undefined;
   /**
    * @param track - A track.
-   * @returns How it is laid out, over what its type and the rules say.
+   * @returns How it is laid out, over what its type says.
    */
   getTrackLayout?(track: this["~track"]): Partial<TrackLayout> | undefined;
   /**
    * @param item - An item.
-   * @returns How it takes part in the layout of its track, over what its type and the rules say.
+   * @returns How it takes part in the layout of its track, over what its type says.
    */
   getItemLayout?(item: this["~item"]): Partial<ItemLayout> | undefined;
-  /** Rules deciding how tracks are laid out, over their type, by an id of their own: the last counts. */
+  /** Rules refining how tracks are laid out, by an id of their own: the last counts. */
   readonly trackLayoutRules?: Readonly<Record<string, TrackLayoutRule>> | undefined;
-  /** Rules deciding how items are, over their type, by an id of their own: the last counts. */
+  /** Rules refining how items are, by an id of their own: the last counts. */
   readonly itemLayoutRules?: Readonly<Record<string, ItemLayoutRule>> | undefined;
+  /** What changes the height of tracks, by an id of its own: the first that can counts. */
+  readonly trackResizers?: Readonly<Record<string, TrackResizer>> | undefined;
   /** Strategies placing overlapping items, by the mode or the id policies name them with. */
   readonly layoutStrategies?: Readonly<Record<string, LayoutStrategy>> | undefined;
   /**

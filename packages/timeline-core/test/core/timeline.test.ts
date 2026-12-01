@@ -17,6 +17,7 @@ import {
   TimelineUsageError,
   tracksFeature,
   trackType,
+  watch,
 } from "../../src/index.ts";
 
 const track = (id: string, label = id) => ({ id, type: "track", data: { label } }) as const;
@@ -515,6 +516,55 @@ describe("batch", () => {
     expect(onPickedChange).not.toHaveBeenCalled();
     timeline.pick("i");
     expect(timeline.getState().picked).toBe("i");
+  });
+});
+
+describe("subscribe", () => {
+  it("hears of every change, even those a listener makes", () => {
+    const { timeline } = createPicked();
+    const seen: number[] = [];
+    timeline.subscribe(() => {
+      const { count } = timeline.getState();
+      seen.push(count);
+      if (count % 2 === 1) timeline.add(1);
+    });
+    timeline.add(1);
+    timeline.add(1);
+    timeline.add(2);
+
+    expect(seen).toEqual([1, 2, 3, 4, 6]);
+  });
+
+  it("tells the other listeners when one throws, and rethrows it later", () => {
+    const { timeline } = createPicked();
+    const listener = vi.fn();
+    const later = vi.fn<(callback: () => void) => void>();
+    vi.stubGlobal("queueMicrotask", later);
+    timeline.subscribe(() => {
+      throw new Error("Stop.");
+    });
+    timeline.subscribe(listener);
+    timeline.add(1);
+    vi.unstubAllGlobals();
+
+    expect(listener).toHaveBeenCalledOnce();
+    expect(later.mock.lastCall?.[0]).toThrow("Stop.");
+  });
+});
+
+describe("watch", () => {
+  it("hears of a value when it changes, and of nothing else", () => {
+    const { timeline } = createPicked();
+    const listener = vi.fn();
+    const stop = watch(timeline, () => timeline.getFeatureState("count"), listener);
+    timeline.pick("i");
+    timeline.add(1);
+    timeline.add(0);
+    expect(listener.mock.calls).toEqual([[1]]);
+
+    stop();
+    timeline.add(1);
+    expect(listener).toHaveBeenCalledOnce();
   });
 });
 

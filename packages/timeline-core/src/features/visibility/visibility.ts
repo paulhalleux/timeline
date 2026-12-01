@@ -1,9 +1,12 @@
 import {
   defineModel,
   defineTimelineFeature,
+  type Diagnostic,
   featureOptions,
+  groupByTrack,
   isSameList,
   isSameShallow,
+  isSameValue,
   keepEntries,
   type Model,
   type RecordSlots,
@@ -15,6 +18,7 @@ import {
 import {
   contentFeature,
   type ContentOptions,
+  getContentModel,
   getPresentedItems,
   getPresentedTracks,
 } from "../content/content.ts";
@@ -98,6 +102,30 @@ export interface TrackOutline<Timeline extends TimelineCore = TimelineCore> {
   setOpen(trackId: string, open: boolean, timeline: Timeline): void;
 }
 
+/**
+ * Computes items shown on tracks in place of what is hidden, such as a summary of collapsed ones.
+ *
+ * @typeParam Timeline - What it reads of the timeline: its state, options and members.
+ * @remarks What it computes is laid out and drawn as any item, and is part of no content: it is not
+ * selected, nor fit, and no projection is computed from another. Give it ids of its own, such as
+ * `"summary:build"`.
+ */
+export interface ItemProjection<Timeline extends TimelineCore = TimelineCore> {
+  /**
+   * @param timeline - The timeline.
+   * @returns The items, on tracks shown.
+   * @remarks It must be pure. It reads what is shown before projections with {@link getRuledItems} and
+   * {@link getStandInTracks}, never {@link getVisibleItems}, which holds what it computes.
+   */
+  getItems(timeline: Timeline): readonly TimelineItem[];
+}
+
+/** Codes of the problems of what is shown. */
+export const VISIBILITY_CODES = {
+  /** A projection gives an item with the id of another: the first one counts. */
+  DUPLICATE_PROJECTION_ID: "DUPLICATE_PROJECTION_ID",
+} as const;
+
 /** Options of {@link visibilityFeature}. */
 export interface VisibilityOptions {
   /** Orders of tracks, by an id of their own: the application's, then those features contribute. */
@@ -106,6 +134,8 @@ export interface VisibilityOptions {
   readonly trackRules?: Readonly<Record<string, TrackRule>> | undefined;
   /** Rules deciding which items are shown, by an id of their own; every item without them. */
   readonly itemRules?: Readonly<Record<string, ItemRule>> | undefined;
+  /** Items shown in place of what is hidden, by an id of their own. */
+  readonly itemProjections?: Readonly<Record<string, ItemProjection>> | undefined;
   /** How tracks are outlined, by an id of their own: the first that knows a track counts. */
   readonly trackOutlines?: Readonly<Record<string, TrackOutline>> | undefined;
 }
@@ -123,13 +153,22 @@ export interface VisibilityApi extends RecordSlots {
   /**
    * @returns The tracks shown, in order. The same array is returned until they change.
    */
-  getVisibleTracks(): readonly TimelineTrack[];
+  getVisibleTracks(): readonly this["~track"][];
   /**
    * @param trackId - Track id.
    * @returns The items shown on the track, whatever the range shown. The same array is returned until
    * they change.
    */
-  getVisibleItems(trackId: string): readonly TimelineItem[];
+  getVisibleItems(trackId: string): readonly this["~item"][];
+  /**
+   * @param itemId - Id of an item, presented or projected.
+   * @returns The item; `undefined` when there is none, or its track is hidden.
+   */
+  getShownItem(itemId: string): this["~item"] | undefined;
+  /**
+   * @returns What could not be shown.
+   */
+  getVisibilityDiagnostics(): readonly Diagnostic[];
   /**
    * @param trackId - Track id.
    * @returns The track itself when shown, else the shown one standing in for it; `undefined` when none
@@ -208,12 +247,12 @@ export const getVisibleTracks: Model<VisibilityTimeline, readonly TimelineTrack[
 );
 
 /**
- * Reads the items a timeline shows, whatever the range shown.
+ * Reads the items that rules let be shown, before projections.
  *
- * @param timeline - Any timeline, with {@link visibilityFeature} or not.
- * @returns The items of each track that has some. Each list is the same until it changes.
+ * @param timeline - Any timeline.
+ * @returns The items of each track that has some, hidden or not. Each list is the same until it changes.
  */
-export const getVisibleItems: Model<
+export const getRuledItems: Model<
   VisibilityTimeline,
   ReadonlyMap<string, readonly TimelineItem[]>
 > = defineModel(
@@ -225,15 +264,15 @@ export const getVisibleItems: Model<
     const presented = getPresentedItems(timeline);
     if (rules.length === 0) return presented;
 
-    const visible = new Map<string, readonly TimelineItem[]>();
+    const ruled = new Map<string, readonly TimelineItem[]>();
     for (const [trackId, items] of presented) {
-      visible.set(
+      ruled.set(
         trackId,
         items.filter((item) => rules.every((rule) => rule.isVisible(item, timeline))),
       );
     }
 
-    return keepEntries(previous, visible, isSameList);
+    return keepEntries(previous, ruled, isSameList);
   },
 );
 
@@ -262,6 +301,115 @@ export const findVisibleTrack = (
 
   return current;
 };
+
+/**
+ * Reads which tracks stand in for hidden ones.
+ *
+ * @param timeline - Any timeline.
+ * @returns The hidden tracks each shown one stands in for, in the order presented, by its id.
+ */
+export const getStandInTracks: Model<
+  VisibilityTimeline,
+  ReadonlyMap<string, readonly string[]>
+> = defineModel(
+  (
+    timeline: VisibilityTimeline,
+    previous: ReadonlyMap<string, readonly string[]> | undefined,
+  ): ReadonlyMap<string, readonly string[]> => {
+    const standIns = new Map<string, string[]>();
+    if (getHiddenTracks(timeline).size === 0) return standIns;
+
+    for (const { id } of getPresentedTracks(timeline)) {
+      const shown = findVisibleTrack(timeline, id);
+      if (shown === undefined || shown === id) continue;
+
+      const hidden = standIns.get(shown);
+      if (hidden === undefined) standIns.set(shown, [id]);
+      else hidden.push(id);
+    }
+
+    return keepEntries(previous, standIns, isSameList);
+  },
+);
+
+/** What projections give. */
+interface ProjectionModel {
+  readonly itemsById: ReadonlyMap<string, TimelineItem>;
+  readonly itemsByTrack: ReadonlyMap<string, readonly TimelineItem[]>;
+  readonly diagnostics: readonly Diagnostic[];
+}
+
+/** Reads what projections give: an item that holds the same as before is the one from before. */
+const getProjections = defineModel(
+  (timeline: VisibilityTimeline, previous: ProjectionModel | undefined): ProjectionModel => {
+    const presented = getContentModel(timeline).itemsById;
+    const itemsById = new Map<string, TimelineItem>();
+    const diagnostics: Diagnostic[] = [];
+
+    for (const [id, projection] of Object.entries(timeline.getOption("itemProjections") ?? {})) {
+      for (const item of projection.getItems(timeline)) {
+        if (presented.has(item.id) || itemsById.has(item.id)) {
+          diagnostics.push({
+            code: VISIBILITY_CODES.DUPLICATE_PROJECTION_ID,
+            message: `Projection "${id}" gives an item with the id "${item.id}", which another has.`,
+            severity: "error",
+            item: item.id,
+          });
+          continue;
+        }
+
+        const before = previous?.itemsById.get(item.id);
+        itemsById.set(item.id, isSameValue(before, item) ? (before ?? item) : item);
+      }
+    }
+
+    const groups = previous?.itemsByTrack ?? new Map<string, readonly TimelineItem[]>();
+
+    return {
+      itemsById: keepEntries(previous?.itemsById, itemsById),
+      itemsByTrack: keepEntries(previous?.itemsByTrack, groupByTrack(itemsById.values(), groups)),
+      diagnostics,
+    };
+  },
+);
+
+/**
+ * Reads the items a timeline shows, whatever the range shown.
+ *
+ * @param timeline - Any timeline, with {@link visibilityFeature} or not.
+ * @returns The items of each track that has some, those projected on it last. Each list is the same
+ * until it changes.
+ */
+export const getVisibleItems: Model<
+  VisibilityTimeline,
+  ReadonlyMap<string, readonly TimelineItem[]>
+> = defineModel(
+  (
+    timeline: VisibilityTimeline,
+    previous: ReadonlyMap<string, readonly TimelineItem[]> | undefined,
+  ): ReadonlyMap<string, readonly TimelineItem[]> => {
+    const ruled = getRuledItems(timeline);
+    const { itemsByTrack } = getProjections(timeline);
+    if (itemsByTrack.size === 0) return ruled;
+
+    const visible = new Map(ruled);
+    for (const [trackId, projected] of itemsByTrack) {
+      visible.set(trackId, [...(ruled.get(trackId) ?? []), ...projected]);
+    }
+
+    return keepEntries(previous, visible, isSameList);
+  },
+);
+
+/**
+ * Finds an item, presented or projected.
+ *
+ * @param timeline - Any timeline.
+ * @param itemId - Item id.
+ * @returns The item, on a track hidden or not; `undefined` when there is none.
+ */
+export const findItem = (timeline: VisibilityTimeline, itemId: string): TimelineItem | undefined =>
+  getContentModel(timeline).itemsById.get(itemId) ?? getProjections(timeline).itemsById.get(itemId);
 
 /** Reads how the tracks shown are outlined. */
 const getOutlines = defineModel(
@@ -314,6 +462,17 @@ export const visibilityFeature: TimelineFeature<{
   createTimeline: (timeline): VisibilityApi => ({
     getVisibleTracks: () => getVisibleTracks(timeline),
     getVisibleItems: (trackId) => getVisibleItems(timeline).get(trackId) ?? NO_ITEMS,
+    getShownItem: (itemId) => {
+      const item = findItem(timeline, itemId);
+      if (item === undefined) return undefined;
+
+      const isShown = findVisibleTrack(timeline, item.trackId) === item.trackId;
+
+      return isShown && getVisibleItems(timeline).get(item.trackId)?.includes(item) === true
+        ? item
+        : undefined;
+    },
+    getVisibilityDiagnostics: () => getProjections(timeline).diagnostics,
     getVisibleTrack: (trackId) => findVisibleTrack(timeline, trackId),
     getTrackOutline: (trackId) => getOutlines(timeline).get(trackId) ?? UNKNOWN_OUTLINE,
     setTrackOpen: (trackId, open) => {

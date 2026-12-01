@@ -9,12 +9,13 @@ import {
   type TimelineItem,
   type TimelineTrack,
   TimelineUsageError,
+  type TimeRange,
 } from "../../core/index.ts";
-import { getContentModel, getItemExtent } from "../content/content.ts";
+import { getItemExtent } from "../content/content.ts";
 import { getLayoutModel, layoutFeature, type LayoutTimeline } from "../layout/layout.ts";
 import type { LayoutModel, PlacedItem, TrackRow } from "../layout/types.ts";
 import { getTimeScale, viewportFeature, type ViewportTimeline } from "../viewport/viewport.ts";
-import { findVisibleTrack } from "../visibility/visibility.ts";
+import { findItem, findVisibleTrack } from "../visibility/visibility.ts";
 import { createIntervalIndex, type IntervalIndex } from "./interval-index.ts";
 
 /** Options of {@link viewFeature}. */
@@ -31,6 +32,11 @@ export interface ViewItem {
   readonly item: TimelineItem;
   /** Its extent, with both bounds, whatever is drawn of it. */
   readonly extent: Pick<PlacedItem, "kind" | "start" | "end">;
+  /**
+   * What of its time is drawn, between `x` and `x + width`: for what is drawn along it, such as a
+   * waveform, to draw that part alone.
+   */
+  readonly drawn: TimeRange;
   readonly role: PlacedItem["role"];
   readonly paintOrder: number;
   readonly lane: number | undefined;
@@ -151,12 +157,12 @@ const getIndex = ({ items }: TrackRow): IntervalIndex => {
 const getItemReader = defineModel((timeline: ViewTimeline) => {
   const scale = getTimeScale(timeline);
   const overscan = timeline.getOption("itemOverscan") ?? DEFAULT_ITEM_OVERSCAN;
-  const drawn = new WeakMap<readonly PlacedItem[], readonly ViewItem[]>();
+  const known = new WeakMap<readonly PlacedItem[], readonly ViewItem[]>();
 
   return (row: TrackRow): readonly ViewItem[] => {
     if (scale === undefined) return [];
 
-    const kept = drawn.get(row.items);
+    const kept = known.get(row.items);
     if (kept !== undefined) return kept;
 
     const start = scale.toTime(-overscan);
@@ -164,13 +170,18 @@ const getItemReader = defineModel((timeline: ViewTimeline) => {
     const items = getIndex(row)
       .query(start, end)
       .map((placed): ViewItem => {
-        const x = scale.toX(Math.max(start, placed.start));
-        const width = scale.toX(Math.min(end, placed.end)) - x;
+        const drawn = {
+          start: Math.max(start, placed.start),
+          end: Math.min(end, placed.end),
+        };
+        const x = scale.toX(drawn.start);
+        const width = scale.toX(drawn.end) - x;
 
         return Object.freeze({
           id: placed.id,
           item: placed.item,
           extent: placed,
+          drawn,
           role: placed.role,
           paintOrder: placed.paintOrder,
           lane: placed.lane,
@@ -184,7 +195,7 @@ const getItemReader = defineModel((timeline: ViewTimeline) => {
           clippedEnd: placed.end > end,
         });
       });
-    drawn.set(row.items, items);
+    known.set(row.items, items);
 
     return items;
   };
@@ -281,7 +292,7 @@ export const viewFeature: TimelineFeature<{
       },
       scrollToTrack,
       revealItem: (itemId) => {
-        const item = getContentModel(timeline).itemsById.get(itemId);
+        const item = findItem(timeline, itemId);
         if (item === undefined) throw new TimelineUsageError(`There is no item "${itemId}".`);
 
         const { start, end } = getItemExtent(timeline, item);

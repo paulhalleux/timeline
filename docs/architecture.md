@@ -46,19 +46,23 @@ Contracts are generic over the timeline they read: a contribution declares its t
 state, options and members it names. `contributions` are static; `contributeOptions` computes those
 that depend on options.
 
-| Owner      | Option                                   | Decides                                   |
-| ---------- | ---------------------------------------- | ----------------------------------------- |
-| content    | `trackSources`, `itemSources`            | Records computed beside the application's |
-| content    | `horizonSources`                         | How far open items extend                 |
-| visibility | `trackOrders`, `trackRules`, `itemRules` | What is shown, and in which order         |
-| visibility | `trackOutlines`                          | Levels, and what opens and closes         |
-| viewport   | `rangeConstraints`                       | Which ranges can be shown                 |
-| layout     | `layoutStrategies`                       | Places of overlapping items               |
-| layout     | `trackLayoutRules`, `itemLayoutRules`    | Heights, policies, roles, lanes           |
-| layout     | `paintOrders`                            | What is painted over what                 |
-| selection  | `selectionRules`                         | What can be selected                      |
-| markers    | `markerSources`                          | Times annotated                           |
-| overlays   | `overlaySources`                         | Lines and regions drawn with the items    |
+| Owner       | Option                                | Decides                                   |
+| ----------- | ------------------------------------- | ----------------------------------------- |
+| content     | `trackSources`, `itemSources`         | Records computed beside the application's |
+| content     | `horizonSources`                      | How far open items extend                 |
+| visibility  | `trackOrders`, `trackRules`           | Which tracks are shown, in which order    |
+| visibility  | `itemRules`, `itemProjections`        | Which items are, and in place of hidden   |
+| visibility  | `trackOutlines`                       | Levels, and what opens and closes         |
+| viewport    | `rangeConstraints`, `rangeHandlers`   | Which ranges are shown, what reacts to it |
+| layout      | `layoutStrategies`                    | Places of overlapping items               |
+| layout      | `trackLayoutRules`, `itemLayoutRules` | Heights, policies, roles, lanes           |
+| layout      | `trackResizers`, `paintOrders`        | Heights changed by hand, what is above    |
+| aggregation | `aggregationStrategies`               | Summaries of hidden items                 |
+| selection   | `selectionRules`                      | What can be selected                      |
+| clock       | `tickHandlers`                        | What moves with the current time          |
+| playback    | `playbackLimits`                      | What can be played                        |
+| markers     | `markerSources`                       | Times annotated                           |
+| overlays    | `overlaySources`                      | Lines and regions drawn with the items    |
 
 Beside options, a feature brings types of records, members of their definitions, state by key (with
 how each is checked and reconciled with the content), members of the timeline, and effects.
@@ -71,7 +75,9 @@ flowchart LR
     S["Sources"] --> C
     C --> V["Visible tracks and items"]
     RU["Orders, rules"] --> V
-    V --> L["Layout"]
+    V --> P["Projected items"]
+    AG["Summaries"] --> P
+    P --> L["Layout"]
     ST["Strategies, rules"] --> L
     L --> W["View"]
     VP["Viewport"] --> W
@@ -108,6 +114,23 @@ comparison, not a layout.
 **Open items end at a horizon** that sources know, per item, or `openEnd`; at their own start when it is
 unknown or earlier. Their declared extent stays open.
 
+**Four times are kept apart**: the current time (`now`, from a clock), the cursor (moved by playback),
+how far items are known to extend (the horizon), and the range shown. Features that tie two of them are
+opt-in: following moves the range with the current time, until someone looks elsewhere; the clock
+horizon extends open items to the current time, unless the application says how far. Playback knows no
+clock, so something earlier is played while live data goes on. Ticks are session state: they change no
+content, and lay out again only the tracks whose open items moved.
+
+**Summaries are projections**, computed after visibility: what is hidden, and the track standing in for
+it, come from that stage, so aggregation knows neither hierarchy nor expansion. They are laid out and
+reached by keys, and are part of no content: not selected, not fit, never summarized again.
+
+**Rules refine what the application says**: layout rules of features apply over `getTrackLayout`, as a
+height changed by hand does.
+
+**Subscriptions are the timeline's own.** The listeners of an atom miss changes once they write to what
+they listen to. Listeners of a timeline run after each change, outside of it, and apart from each other.
+
 **Shared height** is allocated per track by default, for stability, and grows to `minLaneHeight`;
 points take no lane.
 
@@ -115,7 +138,8 @@ points take no lane.
 so dropped renders and strict mode leave nothing behind.
 
 **Deferred**, until something needs them: overflow summaries (`overflow: "summary"`), expanding into
-free lanes, persistence and history metadata of state, commands.
+free lanes, persistence and history metadata of state, commands, sorting and grouping, and playback by
+whole frames (a driver's fractions of frames, with the media editor).
 
 ## Typing notes
 

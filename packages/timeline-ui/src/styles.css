@@ -13,6 +13,8 @@
   --tl-selected: #e8f0fe;
   --tl-cursor: #d1361f;
   --tl-marker: #7a4bc2;
+  --tl-now: #14804a;
+  --tl-aggregate: #a9bddd;
 
   position: relative;
   overflow: hidden auto;
@@ -48,6 +50,8 @@
     --tl-selected: #1e2c44;
     --tl-cursor: #ff6f59;
     --tl-marker: #b48cf2;
+    --tl-now: #3ecf8e;
+    --tl-aggregate: #3b567f;
   }
 }
 
@@ -155,6 +159,10 @@
   border-left: 2px solid var(--tl-cursor);
 }
 
+.tl-overlay[data-role="now"] {
+  border-left: 2px solid var(--tl-now);
+}
+
 .tl-overlay-label {
   position: absolute;
   top: 4px;
@@ -178,6 +186,7 @@
 }
 
 .tl-header {
+  position: relative;
   display: flex;
   overflow: hidden;
   flex: none;
@@ -193,6 +202,20 @@
 
 .tl-row[data-selected] .tl-header {
   background: var(--tl-selected);
+}
+
+.tl-resize {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 6px;
+  cursor: row-resize;
+  touch-action: none;
+}
+
+.tl-resize:hover {
+  background: color-mix(in srgb, var(--tl-accent) 45%, transparent);
 }
 
 .tl-header-label {
@@ -263,6 +286,20 @@
   border: 0;
   border-radius: 0;
   background: var(--tl-background-item);
+}
+
+/* A summary is told from items by its shape. */
+.tl-item[data-type="aggregate"] .tl-bar {
+  height: 40%;
+  min-height: 4px;
+  border-radius: 3px;
+  position: relative;
+  top: 30%;
+  background: var(--tl-aggregate);
+}
+
+.tl-item[data-type="aggregate"] .tl-bar-label {
+  display: none;
 }
 
 .tl-item[data-kind="open"] .tl-bar {

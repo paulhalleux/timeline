@@ -414,13 +414,15 @@ describe("layoutFeature", () => {
     expect(getCodes(timeline)).toEqual([LAYOUT_CODES.UNKNOWN_STRATEGY]);
   });
 
-  it("takes layouts from definitions, then rules, then the application", () => {
+  it("takes layouts from definitions, then the application, then rules", () => {
     const rules = defineTimelineFeature({
       name: "rules",
       dependencies: [layoutFeature],
       contributions: {
         trackLayoutRules: {
-          tall: { getLayout: ({ id }) => (id === "a" ? undefined : { height: 80 }) },
+          taller: {
+            getLayout: ({ id }, _, { height }) => (id === "a" ? undefined : { height: height + 5 }),
+          },
         },
       },
     });
@@ -434,8 +436,8 @@ describe("layoutFeature", () => {
 
     expect(timeline.getLayoutModel().rows.map(({ top, height }) => [top, height])).toEqual([
       [0, 40],
-      [40, 80],
-      [120, 100],
+      [40, 45],
+      [85, 105],
     ]);
   });
 });

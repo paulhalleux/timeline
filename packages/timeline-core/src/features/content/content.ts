@@ -252,26 +252,20 @@ export const getPresentedItems: Model<
   ReadonlyMap<string, readonly TimelineItem[]>
 > = defineModel((timeline: ContentTimeline) => getContentModel(timeline).itemsByTrack);
 
-/**
- * Reads what tells how far open items extend.
- *
- * @param timeline - Any timeline.
- * @returns A function telling it of an item; the same one until what it reads may have changed.
- */
-export const getHorizon: Model<ContentTimeline, (item: TimelineItem) => number | undefined> =
-  defineModel((timeline: ContentTimeline) => {
-    const sources = Object.values(timeline.getOption("horizonSources") ?? {});
-    const openEnd = timeline.getOption("openEnd");
+/** Reads what tells how far open items extend. What it tells may change while it stays the same. */
+const getHorizon = defineModel((timeline: ContentTimeline) => {
+  const sources = Object.values(timeline.getOption("horizonSources") ?? {});
+  const openEnd = timeline.getOption("openEnd");
 
-    return (item: TimelineItem): number | undefined => {
-      for (const source of sources) {
-        const end = source.getOpenEnd(item, timeline);
-        if (end !== undefined) return end;
-      }
+  return (item: TimelineItem): number | undefined => {
+    for (const source of sources) {
+      const end = source.getOpenEnd(item, timeline);
+      if (end !== undefined) return end;
+    }
 
-      return openEnd;
-    };
-  });
+    return openEnd;
+  };
+});
 
 /**
  * Gives an item both bounds of its extent.
@@ -286,6 +280,30 @@ export const getItemExtent = (timeline: ContentTimeline, item: TimelineItem): Re
   // Only open extents read the horizon: what holds finite ones alone is kept when it moves.
   return resolveExtent(extent, extent.kind === "open" ? getHorizon(timeline)(item) : undefined);
 };
+
+/**
+ * Finds the items in progress.
+ *
+ * @param timeline - Any timeline.
+ * @param items - Items of its types.
+ * @returns Those that are open.
+ */
+export const filterOpenItems = (
+  timeline: ContentTimeline,
+  items: readonly TimelineItem[],
+): readonly TimelineItem[] => items.filter((item) => timeline.getExtent(item).kind === "open");
+
+/**
+ * Reads where items in progress are known to extend: what is made of items depends on it, beside them.
+ *
+ * @param timeline - Any timeline.
+ * @param openItems - Items that are open.
+ * @returns Where each ends.
+ */
+export const getOpenEnds = (
+  timeline: ContentTimeline,
+  openItems: readonly TimelineItem[],
+): readonly number[] => openItems.map((item) => getItemExtent(timeline, item).end);
 
 /** Reads the smallest range covering what a timeline presents. */
 const getContentExtent = defineModel(

@@ -110,6 +110,25 @@ const addMembers = (timeline: object, feature: string, members: object): void =>
 const isChangeHandler = (value: unknown): value is (value: unknown) => void =>
   typeof value === "function";
 
+// The one host global this module uses, declared here so that the package compiles whatever
+// environment types the project importing its source loads.
+declare const queueMicrotask: (callback: () => void) => void;
+
+/**
+ * Calls a function, and rethrows asynchronously what it throws, so that those after it still run.
+ *
+ * @param call - The function.
+ */
+const callIsolated = (call: () => void): void => {
+  try {
+    call();
+  } catch (error) {
+    queueMicrotask(() => {
+      throw error;
+    });
+  }
+};
+
 /**
  * Reads values one by one.
  *
@@ -197,6 +216,8 @@ const createUntypedTimeline = (initialOptions: UntypedTimelineOptions): UntypedT
   const readStateKey = createSlices(readState);
   const readOption = createSlices(readOptions);
 
+  // Listeners are the timeline's own: those of an atom miss changes once they make one themselves.
+  const listeners = new Set<() => void>();
   let disposed = false;
   // The change in progress: what to go back to, and what to tell the application once it is made.
   let running: { readonly before: Snapshot; readonly reports: Map<string, unknown> } | undefined;
@@ -219,6 +240,10 @@ const createUntypedTimeline = (initialOptions: UntypedTimelineOptions): UntypedT
         running = undefined;
       }
     });
+
+    if (snapshotAtom.get() !== current.before) {
+      for (const listener of listeners) callIsolated(listener);
+    }
 
     for (const [key, value] of current.reports) {
       const handler = snapshotAtom.get().options[getChangeHandlerName(key)];
@@ -346,9 +371,13 @@ const createUntypedTimeline = (initialOptions: UntypedTimelineOptions): UntypedT
     },
     batch,
     subscribe: (listener) => {
-      const subscription = snapshotAtom.subscribe(() => listener());
+      // Wrapped, so that one function can listen several times.
+      const entry = (): void => listener();
+      listeners.add(entry);
 
-      return () => subscription.unsubscribe();
+      return () => {
+        listeners.delete(entry);
+      };
     },
     hasFeature<Feature extends AnyTimelineFeature>(feature: Feature): this is FeatureApi<Feature> {
       return features.includes(feature);

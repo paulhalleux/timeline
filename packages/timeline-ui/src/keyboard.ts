@@ -35,6 +35,36 @@ const toggleFocusedTrack = (timeline: DrawnTimeline, key: string): boolean => {
   return isToggle;
 };
 
+/** How much a key resizes a track, in pixels. */
+const RESIZE_STEP = 8;
+
+/**
+ * Resizes the track focused, with Alt and the arrows; Alt and Backspace gives its height back.
+ *
+ * @param timeline - The timeline.
+ * @param key - The key pressed.
+ * @returns Whether it did.
+ */
+const resizeFocusedTrack = (timeline: DrawnTimeline, key: string): boolean => {
+  const focused = timeline.getFocused();
+  const row = focused?.kind === "track" ? timeline.getTrackRow(focused.id) : undefined;
+  if (row === undefined || !timeline.canResizeTrack(row.track.id)) return false;
+
+  switch (key) {
+    case "ArrowUp":
+      timeline.resizeTrack(row.track.id, Math.max(0, row.baseHeight - RESIZE_STEP));
+      return true;
+    case "ArrowDown":
+      timeline.resizeTrack(row.track.id, row.baseHeight + RESIZE_STEP);
+      return true;
+    case "Backspace":
+      timeline.resizeTrack(row.track.id, undefined);
+      return true;
+    default:
+      return false;
+  }
+};
+
 /**
  * Selects what is focused.
  *
@@ -71,7 +101,7 @@ const revealFocused = (timeline: DrawnTimeline): void => {
  */
 const act = (timeline: DrawnTimeline, event: KeyboardEvent): boolean => {
   const { key, ctrlKey, metaKey, altKey } = event;
-  if (altKey) return false;
+  if (altKey) return resizeFocusedTrack(timeline, key);
 
   if (key === " " || key === "Enter") {
     selectFocused(timeline, ctrlKey || metaKey);

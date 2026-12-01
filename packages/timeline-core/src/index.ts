@@ -1,6 +1,40 @@
 export * from "./core/index.ts";
 export * from "./time/index.ts";
 export {
+  type AggregationApi,
+  aggregationFeature,
+  standardAggregationsFeature,
+} from "./features/aggregation/aggregation.ts";
+export {
+  createAggregate,
+  densityAggregation,
+  extentAggregation,
+  hiddenAggregation,
+  overlayAggregation,
+  unionAggregation,
+} from "./features/aggregation/strategies.ts";
+export type {
+  AggregateData,
+  AggregateInput,
+  AggregateSource,
+  AggregationOptions,
+  AggregationPolicy,
+  AggregationStrategy,
+  AggregationTrackDefinition,
+  HiddenItem,
+} from "./features/aggregation/types.ts";
+export {
+  type ClockApi,
+  clockFeature,
+  type ClockOptions,
+  type ClockState,
+  type ClockTimeline,
+  createManualClock,
+  type ManualClock,
+  type TickHandler,
+  type TimelineClock,
+} from "./features/clock/clock.ts";
+export {
   CONTENT_CODES,
   type ContentApi,
   contentFeature,
@@ -8,8 +42,9 @@ export {
   type ContentOptions,
   type ContentTimeline,
   getContentModel,
-  getHorizon,
+  filterOpenItems,
   getItemExtent,
+  getOpenEnds,
   getPresentedItems,
   getPresentedTracks,
   type HorizonSource,
@@ -30,6 +65,13 @@ export {
   type FocusState,
   type FocusTarget,
 } from "./features/focus/focus.ts";
+export {
+  FOLLOW_ORIGIN,
+  type FollowApi,
+  followFeature,
+  type FollowOptions,
+  type FollowState,
+} from "./features/follow/follow.ts";
 export {
   getAncestorIds,
   getHierarchy,
@@ -80,6 +122,7 @@ export {
   type TrackLayout,
   type TrackLayoutRule,
   type TrackPadding,
+  type TrackResizer,
   type TrackRow,
 } from "./features/layout/types.ts";
 export {
@@ -101,6 +144,14 @@ export {
   type ViewOverlay,
 } from "./features/overlays/overlays.ts";
 export {
+  type PlaybackApi,
+  type PlaybackDriver,
+  playbackFeature,
+  type PlaybackLimit,
+  type PlaybackOptions,
+  type PlaybackState,
+} from "./features/playback/playback.ts";
+export {
   type IntervalData,
   intervalsFeature,
   type PointData,
@@ -119,6 +170,14 @@ export {
   type TimelineSelection,
 } from "./features/selection/selection.ts";
 export {
+  type SizingApi,
+  sizingFeature,
+  type SizingOptions,
+  type SizingState,
+  type SizingTrackDefinition,
+  type TrackSizing,
+} from "./features/sizing/sizing.ts";
+export {
   anchorScroll,
   findRowIndex,
   getViewItems,
@@ -132,7 +191,9 @@ export {
 export {
   getTimeScale,
   type RangeChange,
+  type RangeChangeOptions,
   type RangeConstraint,
+  type RangeHandler,
   type ViewportApi,
   viewportFeature,
   type ViewportOptions,
@@ -141,26 +202,37 @@ export {
   type ViewportTimeline,
 } from "./features/viewport/viewport.ts";
 export {
+  findItem,
   findVisibleTrack,
+  getRuledItems,
+  getStandInTracks,
   getVisibleItems,
   getVisibleTracks,
+  type ItemProjection,
   type ItemRule,
   type TrackOrder,
   type TrackOutline,
   type TrackOutlineState,
   type TrackRule,
+  VISIBILITY_CODES,
   type VisibilityApi,
   visibilityFeature,
   type VisibilityOptions,
   type VisibilityTimeline,
 } from "./features/visibility/visibility.ts";
+export { clockHorizonFeature } from "./integrations/clock-horizon.ts";
+export { clockOverlayFeature } from "./integrations/clock-overlay.ts";
 export { cursorOverlayFeature } from "./integrations/cursor-overlay.ts";
 export { layoutSelectionFeature } from "./integrations/layout-selection.ts";
 export { markerOverlaysFeature } from "./integrations/marker-overlays.ts";
 export { selectionOverlayFeature } from "./integrations/selection-overlay.ts";
 export {
+  type AggregationFeatures,
+  aggregationFeatures,
   type GenericRecordFeatures,
   genericRecordFeatures,
+  type LiveTimelineFeatures,
+  liveTimelineFeatures,
   type StandardTimelineFeatures,
   standardTimelineFeatures,
   type ViewerFeatures,

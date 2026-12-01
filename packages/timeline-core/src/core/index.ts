@@ -43,7 +43,7 @@ export {
   timelineFeatures,
   type TypeDeclaration,
 } from "./features.ts";
-export { defineModel, keepEntries, type Model, type ModelOptions } from "./models.ts";
+export { defineModel, keepEntries, type Model, type ModelOptions, watch } from "./models.ts";
 export type {
   ResolvedExtent,
   TemporalExtent,

@@ -3,6 +3,7 @@ import { memo, type NamedExoticComponent, type ReactNode, useCallback } from "re
 import type { FocusTarget, TrackRow, ViewItem } from "@timeline/core";
 import { useTimelineSelector } from "@timeline/react";
 
+import { ResizeHandle } from "./resize-handle.tsx";
 import type { DrawnTimeline, TimelineViewProps, ViewStyle } from "./types.ts";
 
 /** What draws the content of rows. */
@@ -125,6 +126,10 @@ export const Row: NamedExoticComponent<RowProps> = memo(function Row({
     timeline,
     useCallback((current: DrawnTimeline) => current.isTrackSelected(track.id), [track.id]),
   );
+  const resizable = useTimelineSelector(
+    timeline,
+    useCallback((current: DrawnTimeline) => current.canResizeTrack(track.id), [track.id]),
+  );
   const label = getTrackLabel?.(track) ?? track.id;
   const render = trackRenderers?.[track.type];
 
@@ -173,6 +178,7 @@ export const Row: NamedExoticComponent<RowProps> = memo(function Row({
         ) : (
           render({ track, level, open, selected })
         )}
+        {resizable && <ResizeHandle timeline={timeline} row={row} />}
       </div>
       <div role="presentation" className="tl-plot">
         {items.map((view) => (

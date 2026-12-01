@@ -7,8 +7,9 @@ import {
   type TimelineItem,
   type TimelineTrack,
 } from "../../core/index.ts";
-import { type ContentOptions, getContentModel, getItemExtent } from "../content/content.ts";
+import { type ContentOptions, getItemExtent } from "../content/content.ts";
 import {
+  findItem,
   getVisibleItems,
   getVisibleTracks,
   visibilityFeature,
@@ -85,8 +86,7 @@ const findTarget = (
 ): { readonly target: FocusTarget; readonly trackId: string } | undefined => {
   if (target === null) return undefined;
 
-  const item =
-    target.kind === "item" ? getContentModel(timeline).itemsById.get(target.id) : undefined;
+  const item = target.kind === "item" ? findItem(timeline, target.id) : undefined;
   const trackId = target.kind === "track" ? target.id : item?.trackId;
   if (trackId === undefined) return undefined;
   if (!getVisibleTracks(timeline).some(({ id }) => id === trackId)) return undefined;

@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { createTimeline, timelineFeatures, viewerFeatures } from "@timeline/core";
 
-import { type Clock, clockFeature } from "../src/clock.ts";
 import { commentsFeature } from "../src/comments.ts";
+import { type HeartbeatSource, heartbeatsFeature } from "../src/heartbeats.ts";
 import { recordingsFeature } from "../src/recordings.ts";
 import { recurrenceFeature } from "../src/recurrence.ts";
 import { searchFeature } from "../src/search.ts";
@@ -15,15 +15,13 @@ const features = timelineFeatures({
   recurrence: recurrenceFeature,
   search: searchFeature,
   waterfall: waterfallFeature,
-  clock: clockFeature,
+  heartbeats: heartbeatsFeature,
   comments: commentsFeature,
 });
 
-const createClock = () => {
-  const listeners = new Set<() => void>();
-  let time = 50;
-  const clock: Clock = {
-    now: () => time,
+const createHeartbeats = () => {
+  const listeners = new Set<(trackId: string, time: number) => void>();
+  const heartbeats: HeartbeatSource = {
     subscribe: (listener) => {
       listeners.add(listener);
 
@@ -32,17 +30,16 @@ const createClock = () => {
   };
 
   return {
-    clock,
+    heartbeats,
     listeners,
-    tick: (next: number) => {
-      time = next;
-      for (const listener of listeners) listener();
+    beat: (trackId: string, time: number) => {
+      for (const listener of listeners) listener(trackId, time);
     },
   };
 };
 
 const create = () => {
-  const source = createClock();
+  const source = createHeartbeats();
   const timeline = createTimeline({
     features,
     tracks: [
@@ -55,7 +52,7 @@ const create = () => {
       { id: "down", type: "maintenance", trackId: "r1", data: { from: 0, until: 200 } },
       { id: "news", type: "recurring", trackId: "r2", data: { start: 5, duration: 10, every: 40 } },
     ],
-    clock: source.clock,
+    heartbeats: source.heartbeats,
     initialState: {
       range: { start: 0, end: 200 },
       viewportSize: { width: 200, height: 400 },
@@ -144,26 +141,27 @@ describe("waterfallFeature", () => {
   });
 });
 
-describe("clockFeature", () => {
-  it("makes items in progress follow the clock, while the timeline is active", () => {
-    const { timeline, tick, listeners } = create();
+describe("heartbeatsFeature", () => {
+  it("extends items in progress to when their track was heard of, while active", () => {
+    const { timeline, beat, listeners } = create();
+    const deactivate = timeline.activate();
     expect(timeline.getResolvedExtent("live")?.end).toBe(10);
 
-    const deactivate = timeline.activate();
-    expect(timeline.getResolvedExtent("live")?.end).toBe(50);
-    tick(70);
-    expect(timeline.getResolvedExtent("live")?.end).toBe(70);
-    expect(timeline.getViewOverlays().map(({ key, x }) => [key, x])).toEqual([["clock:now", 70]]);
+    beat("r1", 70);
+    expect(timeline.getTrackRow("r1")?.items[0]?.end).toBe(70);
+    expect(timeline.getViewOverlays().map(({ key, x }) => [key, x])).toEqual([
+      ["heartbeats:r1", 70],
+    ]);
 
     deactivate();
     expect(listeners.size).toBe(0);
   });
 
-  it("touches neither the content nor the rows of what is done", () => {
-    const { timeline, tick } = create();
+  it("touches neither the content nor the rows of other tracks", () => {
+    const { timeline, beat } = create();
     timeline.activate();
     const [items, row] = [timeline.getItems(), timeline.getTrackRow("r2")];
-    tick(80);
+    beat("r1", 80);
 
     expect(timeline.getItems()).toBe(items);
     expect(timeline.getTrackRow("r2")).toBe(row);

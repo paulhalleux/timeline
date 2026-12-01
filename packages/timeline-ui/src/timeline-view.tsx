@@ -94,9 +94,7 @@ export function TimelineView({
   const rowCount = useTimelineSelector(timeline, readRowCount);
   const focused = useTimelineSelector(timeline, readFocused);
   const focusedTrack =
-    focused?.kind === "item"
-      ? timeline.getContentModel().itemsById.get(focused.id)?.trackId
-      : focused?.id;
+    focused?.kind === "item" ? timeline.getShownItem(focused.id)?.trackId : focused?.id;
   const getFocusedIn = (trackId: string): FocusTarget | undefined =>
     trackId === focusedTrack ? focused : undefined;
 

@@ -1,7 +1,13 @@
+import {
+  aggregationFeature,
+  standardAggregationsFeature,
+} from "./features/aggregation/aggregation.ts";
+import { clockFeature } from "./features/clock/clock.ts";
 import { contentFeature } from "./features/content/content.ts";
 import { cursorFeature } from "./features/cursor/cursor.ts";
 import { expansionFeature } from "./features/expansion/expansion.ts";
 import { focusFeature } from "./features/focus/focus.ts";
+import { followFeature } from "./features/follow/follow.ts";
 import { hierarchyFeature } from "./features/hierarchy/hierarchy.ts";
 import { layoutFeature, standardLayoutsFeature } from "./features/layout/layout.ts";
 import { markersFeature } from "./features/markers/markers.ts";
@@ -11,6 +17,8 @@ import { selectionFeature } from "./features/selection/selection.ts";
 import { viewFeature } from "./features/view/view.ts";
 import { viewportFeature } from "./features/viewport/viewport.ts";
 import { visibilityFeature } from "./features/visibility/visibility.ts";
+import { clockHorizonFeature } from "./integrations/clock-horizon.ts";
+import { clockOverlayFeature } from "./integrations/clock-overlay.ts";
 import { cursorOverlayFeature } from "./integrations/cursor-overlay.ts";
 import { layoutSelectionFeature } from "./integrations/layout-selection.ts";
 import { markerOverlaysFeature } from "./integrations/marker-overlays.ts";
@@ -106,4 +114,41 @@ export type StandardTimelineFeatures = GenericRecordFeatures & ViewerFeatures;
 export const standardTimelineFeatures = (): StandardTimelineFeatures => ({
   ...genericRecordFeatures(),
   ...viewerFeatures(),
+});
+
+/** The features of a live timeline. */
+export type LiveTimelineFeatures = {
+  readonly clock: typeof clockFeature;
+  readonly follow: typeof followFeature;
+  readonly clockOverlay: typeof clockOverlayFeature;
+  readonly clockHorizon: typeof clockHorizonFeature;
+};
+
+/**
+ * Lists the features of a live timeline, to add to those of a viewer: a clock, following it, drawing the
+ * current time, and open items that extend to it.
+ *
+ * @returns The features, by name.
+ */
+export const liveTimelineFeatures = (): LiveTimelineFeatures => ({
+  clock: clockFeature,
+  follow: followFeature,
+  clockOverlay: clockOverlayFeature,
+  clockHorizon: clockHorizonFeature,
+});
+
+/** The features summarizing hidden tracks. */
+export type AggregationFeatures = {
+  readonly aggregation: typeof aggregationFeature;
+  readonly standardAggregations: typeof standardAggregationsFeature;
+};
+
+/**
+ * Lists the features summarizing hidden tracks, to add to those of a viewer, with the built-in ways to.
+ *
+ * @returns The features, by name.
+ */
+export const aggregationFeatures = (): AggregationFeatures => ({
+  aggregation: aggregationFeature,
+  standardAggregations: standardAggregationsFeature,
 });

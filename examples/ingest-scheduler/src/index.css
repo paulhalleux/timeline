@@ -1,0 +1,110 @@
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, sans-serif;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  display: flex;
+  height: 100vh;
+  box-sizing: border-box;
+  flex-direction: column;
+  padding: 12px;
+  gap: 12px;
+}
+
+section {
+  display: flex;
+  min-height: 0;
+  flex: 3;
+  flex-direction: column;
+}
+
+section + section {
+  flex: 2;
+}
+
+section > header,
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding-bottom: 8px;
+  gap: 8px;
+}
+
+section > .tl-root {
+  min-height: 0;
+  flex: 1;
+}
+
+h2 {
+  margin: 0 8px 0 0;
+  font-size: 15px;
+}
+
+output,
+footer p {
+  margin: 0;
+  font-size: 13px;
+  opacity: 0.75;
+}
+
+button[aria-pressed="true"] {
+  font-weight: 600;
+}
+
+.recording {
+  border-color: #8a93a1;
+  background: #dfe3e9;
+  color: #2a313b;
+}
+
+.recording[data-live] {
+  border-color: #c4473a;
+  background: #f8cfca;
+  color: #6d150c;
+}
+
+.reservation {
+  border-style: dashed;
+}
+
+.reservation[data-conflict] {
+  border: 2px dashed #b36b00;
+}
+
+.maintenance {
+  height: 100%;
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--tl-muted) 26%, transparent) 0 5px,
+    transparent 5px 11px
+  );
+}
+
+.recorder {
+  display: grid;
+  line-height: 1.25;
+}
+
+.recorder small {
+  color: var(--tl-muted);
+}
+
+@media (prefers-color-scheme: dark) {
+  .recording {
+    border-color: #626d7c;
+    background: #2c343f;
+    color: #dde3ec;
+  }
+
+  .recording[data-live] {
+    border-color: #d36a5e;
+    background: #54201a;
+    color: #ffd9d4;
+  }
+}

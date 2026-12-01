@@ -1,9 +1,14 @@
 import { type ReactNode, useMemo, useState } from "react";
 
 import {
+  type AggregateData,
+  aggregationFeatures,
   elapsedMilliseconds,
   type OverlapPolicy,
+  sizingFeature,
   standardTimelineFeatures,
+  timelineFeatures,
+  type TimelineItem,
   type TimelineMarker,
   type TimelineSelection,
   type TrackLayout,
@@ -11,9 +16,23 @@ import {
 import { useTimeline, useTimelineSelector } from "@timeline/react";
 import { TimelineView } from "@timeline/ui";
 
-import { createLargeData, items, OBSERVED_UNTIL, type Track, tracks } from "./data.ts";
+import {
+  createLargeData,
+  type Interval,
+  items,
+  OBSERVED_UNTIL,
+  type Point,
+  type Track,
+  tracks,
+} from "./data.ts";
 
-const features = standardTimelineFeatures();
+type Aggregate = TimelineItem<"aggregate", AggregateData>;
+
+const features = timelineFeatures({
+  ...standardTimelineFeatures(),
+  ...aggregationFeatures(),
+  sizing: sizingFeature,
+});
 const adapter = elapsedMilliseconds();
 
 const POLICIES: Readonly<Record<string, OverlapPolicy>> = {
@@ -35,10 +54,9 @@ const getTrackLayout = (track: Track): Partial<TrackLayout> => ({
   overlap: POLICIES[track.id] ?? { mode: "stack", laneHeight: 24, laneGap: 2 },
 });
 
-const getItemLabel = (item: {
-  readonly id: string;
-  readonly data: { label?: string | undefined };
-}) => item.data.label ?? item.id;
+const getItemLabel = (item: Interval | Point | Aggregate) =>
+  item.type === "aggregate" ? "Summary" : (item.data.label ?? item.id);
+
 const getTrackLabel = (track: Track) => track.data.label;
 
 const EMPTY: TimelineSelection = { tracks: [], items: [] };

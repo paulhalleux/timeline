@@ -58,6 +58,38 @@ export const defineModel = <Reader extends object, Value>(
 };
 
 /**
+ * Listens to a value derived from a timeline, for effects.
+ *
+ * @typeParam Value - The value.
+ * @param timeline - The timeline.
+ * @param read - Reads the value. It runs after every change: read models and slices, which are kept.
+ * @param listener - Called with the value each time it changes, once the change is made.
+ * @param isEqual - Tells whether two values are the same; by default, when they are one.
+ * @returns A function that stops listening.
+ *
+ * @example
+ * ```ts
+ * onActivate(() => watch(timeline, () => timeline.getOption("clock"), connect));
+ * ```
+ */
+export const watch = <Value>(
+  timeline: { subscribe(listener: () => void): () => void },
+  read: () => Value,
+  listener: (value: Value) => void,
+  isEqual: (left: Value, right: Value) => boolean = Object.is,
+): (() => void) => {
+  let current = read();
+
+  return timeline.subscribe(() => {
+    const next = read();
+    if (isEqual(current, next)) return;
+
+    current = next;
+    listener(next);
+  });
+};
+
+/**
  * Keeps the parts of a map that hold the same.
  *
  * @typeParam Key - Keys.

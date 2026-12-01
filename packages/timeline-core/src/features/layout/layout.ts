@@ -17,7 +17,12 @@ import {
   type TimelineTrack,
   type RecordSlots,
 } from "../../core/index.ts";
-import { type ContentOptions, getHorizon, getItemExtent } from "../content/content.ts";
+import {
+  type ContentOptions,
+  filterOpenItems,
+  getItemExtent,
+  getOpenEnds,
+} from "../content/content.ts";
 import {
   getVisibleItems,
   getVisibleTracks,
@@ -45,6 +50,7 @@ import {
   type PaintOrder,
   type PlacedItem,
   type TrackLayout,
+  type TrackResizer,
   type TrackRow,
 } from "./types.ts";
 
@@ -60,6 +66,18 @@ export interface LayoutApi extends RecordSlots {
    * @returns The track laid out; `undefined` when it is not shown.
    */
   getTrackRow(trackId: string): TrackRow | undefined;
+  /**
+   * @param trackId - Track id.
+   * @returns Whether something changes its height; see {@link TrackResizer}.
+   */
+  canResizeTrack(trackId: string): boolean;
+  /**
+   * Changes the height of a track, when something does.
+   *
+   * @param trackId - Track id.
+   * @param height - Height to ask for, in pixels; `undefined` for the one it has without it.
+   */
+  resizeTrack(trackId: string, height: number | undefined): void;
 }
 
 /** What layouts are read from. */
@@ -89,8 +107,8 @@ const DEFAULT_ITEM_LAYOUT: ItemLayout = Object.freeze({
 interface LaidOutTrack {
   /** What its items were read from. */
   readonly sources: readonly unknown[];
-  /** Whether some of its items are open. */
-  readonly isOpen: boolean;
+  /** Those of its items that are open. */
+  readonly openItems: readonly TimelineItem[];
   readonly items: readonly LayoutItem[];
   /** What they were placed by. */
   readonly layout: TrackLayout;
@@ -116,13 +134,17 @@ const getItemReader = defineModel((timeline: LayoutTimeline) => {
 
   return (item: TimelineItem): LayoutItem => {
     const { kind, start, end } = getItemExtent(timeline, item);
-    const ofType = { ...DEFAULT_ITEM_LAYOUT, ...definitions[item.type]?.getLayout?.(item) };
-    const ofRules = rules.reduce(
-      (layout, rule) => ({ ...layout, ...rule.getLayout(item, timeline) }),
-      ofType,
+    const given: ItemLayout = {
+      ...DEFAULT_ITEM_LAYOUT,
+      ...definitions[item.type]?.getLayout?.(item),
+      ...getItemLayout?.(item),
+    };
+    const layout = rules.reduce(
+      (refined, rule) => ({ ...refined, ...rule.getLayout(item, timeline, refined) }),
+      given,
     );
 
-    return { ...ofRules, ...getItemLayout?.(item), id: item.id, item, kind, start, end };
+    return { ...layout, id: item.id, item, kind, start, end };
   };
 });
 
@@ -144,13 +166,16 @@ const getTrackReader = defineModel((timeline: LayoutTimeline) => {
   const getTrackLayout = timeline.getOption("getTrackLayout");
 
   return (track: TimelineTrack): TrackLayout => {
-    const ofType = { ...defaults, ...definitions[track.type]?.layout };
-    const ofRules = rules.reduce(
-      (layout, rule) => ({ ...layout, ...rule.getLayout(track, timeline) }),
-      ofType,
-    );
+    const given: TrackLayout = {
+      ...defaults,
+      ...definitions[track.type]?.layout,
+      ...getTrackLayout?.(track),
+    };
 
-    return { ...ofRules, ...getTrackLayout?.(track) };
+    return rules.reduce(
+      (refined, rule) => ({ ...refined, ...rule.getLayout(track, timeline, refined) }),
+      given,
+    );
   };
 });
 
@@ -313,12 +338,9 @@ const layOutTrack = (
 ): LaidOutTrack => {
   const visible = getVisibleItems(timeline).get(track.id) ?? NO_ITEMS;
   const readItem = getItemReader(timeline);
-  const isOpen =
-    previous?.sources[0] === visible
-      ? previous.isOpen
-      : visible.some((item) => timeline.getExtent(item).kind === "open");
-  // Only open items follow the horizon.
-  const sources = [visible, readItem, isOpen ? getHorizon(timeline) : undefined];
+  const openItems =
+    previous?.sources[0] === visible ? previous.openItems : filterOpenItems(timeline, visible);
+  const sources = [visible, readItem, ...getOpenEnds(timeline, openItems)];
   const isUnread = previous === undefined || !isSameList(previous.sources, sources);
 
   const readItems = isUnread ? visible.map(readItem) : previous.items;
@@ -338,12 +360,12 @@ const layOutTrack = (
     isSameValue(previous.layout, layout) &&
     isSameList(previous.orders, orders)
   ) {
-    return isUnread ? { ...previous, sources } : previous;
+    return isUnread ? { ...previous, sources, openItems } : previous;
   }
 
   return {
     sources,
-    isOpen,
+    openItems,
     items,
     layout,
     strategy,
@@ -424,10 +446,26 @@ export const layoutFeature: TimelineFeature<{
   options: featureOptions<LayoutOptions>(),
   trackDefinition: featureType<LayoutTrackDefinition>(),
   itemDefinition: featureType<LayoutItemDefinition>(),
-  createTimeline: (timeline): LayoutApi => ({
-    getLayoutModel: () => getLayoutModel(timeline),
-    getTrackRow: (trackId) => getLayoutModel(timeline).rowsByTrack.get(trackId),
-  }),
+  createTimeline: (timeline): LayoutApi => {
+    const findResizer = (track: TimelineTrack): TrackResizer | undefined =>
+      Object.values(timeline.getOption("trackResizers") ?? {}).find((resizer) =>
+        resizer.canResize(track, timeline),
+      );
+
+    return {
+      getLayoutModel: () => getLayoutModel(timeline),
+      getTrackRow: (trackId) => getLayoutModel(timeline).rowsByTrack.get(trackId),
+      canResizeTrack: (trackId) => {
+        const row = getLayoutModel(timeline).rowsByTrack.get(trackId);
+
+        return row !== undefined && findResizer(row.track) !== undefined;
+      },
+      resizeTrack: (trackId, height) => {
+        const track = getLayoutModel(timeline).rowsByTrack.get(trackId)?.track;
+        if (track !== undefined) findResizer(track)?.resize(track, height, timeline);
+      },
+    };
+  },
 });
 
 /** Contributes the built-in strategies: overlay, stack, share, cascade, and fixed lanes. */

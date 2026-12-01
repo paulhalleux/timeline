@@ -1,10 +1,11 @@
 import type { CSSProperties, ReactNode } from "react";
 
 import type {
-  ContentApi,
+  AnyRecords,
   FocusApi,
   LayoutApi,
   OverlaysApi,
+  Resolve,
   SelectionApi,
   TimelineCore,
   TimelineItem,
@@ -26,14 +27,10 @@ import type {
  * lanes and overlays are what the timeline says.
  */
 export type DrawnTimeline = TimelineCore<TimelineTrack, TimelineItem, ViewportState> &
-  ContentApi &
-  ViewportApi &
-  VisibilityApi &
-  LayoutApi &
-  ViewApi &
-  SelectionApi &
-  FocusApi &
-  OverlaysApi;
+  Resolve<
+    ViewportApi & VisibilityApi & LayoutApi & ViewApi & SelectionApi & FocusApi & OverlaysApi,
+    AnyRecords
+  >;
 
 /**
  * What an item is drawn with.

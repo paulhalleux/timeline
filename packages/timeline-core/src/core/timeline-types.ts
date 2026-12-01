@@ -157,7 +157,8 @@ export interface TimelineCore<
   /**
    * Listens to changes of anything: records, options, state.
    *
-   * @param listener - Called after each change.
+   * @param listener - Called after each change, outside of it: it can make others. An error it throws
+   * does not stop the other listeners; it is rethrown asynchronously.
    * @returns A function that stops listening.
    */
   subscribe(listener: () => void): () => void;

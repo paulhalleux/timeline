@@ -56,8 +56,21 @@ export interface RangeChange {
   readonly range: TimeRange;
   /** Range it is. */
   readonly current: TimeRange;
+  /**
+   * Whether it is made longer or shorter (`"zoom"`), moved (`"pan"`), or is another one shown as a whole
+   * (`"show"`), such as that of some items.
+   */
+  readonly kind: "zoom" | "pan" | "show";
   /** Time that stays in place, when there is one. */
   readonly anchor: number | undefined;
+  /** What changes it, such as `"follow"`; nothing when the user or the application does. */
+  readonly origin: string | undefined;
+}
+
+/** What says where a change of the range comes from. */
+export interface RangeChangeOptions {
+  /** Name of the feature changing it. Leave it out for what the user or the application does. */
+  readonly origin?: string | undefined;
 }
 
 /**
@@ -74,6 +87,21 @@ export interface RangeConstraint<Timeline extends TimelineCore = TimelineCore> {
   constrain(change: RangeChange, timeline: Timeline): TimeRange;
 }
 
+/**
+ * Reacts to changes of the range shown, such as by no longer following what is live.
+ *
+ * @typeParam Timeline - What it reads of the timeline: its state, options and members.
+ */
+export interface RangeHandler<Timeline extends TimelineCore = TimelineCore> {
+  /**
+   * Called as part of the change, once the range is written, or proposed to the application owning it.
+   *
+   * @param change - The change: `range` is the range to show, `current` the one before.
+   * @param timeline - The timeline.
+   */
+  onRangeChange(change: RangeChange, timeline: Timeline): void;
+}
+
 /** Options of {@link viewportFeature}. */
 export interface ViewportOptions {
   /** Bounds of the range shown. It is never shorter than the time adapter allows. */
@@ -83,6 +111,8 @@ export interface ViewportOptions {
    * contribute, then `rangeLimits`.
    */
   readonly rangeConstraints?: Readonly<Record<string, RangeConstraint>> | undefined;
+  /** What reacts to changes of the range shown, by an id of its own. */
+  readonly rangeHandlers?: Readonly<Record<string, RangeHandler>> | undefined;
   /** Space left on each side of what is fit, as a share of it; 0.05 by default. */
   readonly fitPadding?: number | undefined;
 }
@@ -106,8 +136,9 @@ export interface ViewportApi extends RecordSlots {
    * Shows a range, as constraints let it.
    *
    * @param range - The range.
+   * @param options - Where the change comes from.
    */
-  zoomTo(range: TimeRange): void;
+  zoomTo(range: TimeRange, options?: RangeChangeOptions): void;
   /**
    * @param factor - What to multiply the duration shown by: below 1 zooms in, above 1 zooms out.
    * @param anchor - Time that stays in place; the middle by default.
@@ -212,26 +243,50 @@ const getTickModel = defineModel((timeline: ViewportTimeline) => {
  *
  * @param timeline - A timeline.
  * @param compute - Computes the range from the one shown.
- * @param anchor - Time that stays in place.
+ * @param options - What kind of change it is, the time that stays in place, and where it comes from.
  * @throws TimelineUsageError when the range is empty.
  */
 const changeRange = (
   timeline: ViewportTimeline,
   compute: (current: TimeRange) => TimeRange,
-  anchor?: number,
+  {
+    kind = "show",
+    anchor,
+    origin,
+  }: RangeChangeOptions & Partial<Pick<RangeChange, "kind" | "anchor">> = {},
 ): void => {
-  timeline.setState("range", (current) => {
+  const changes: RangeChange[] = [];
+
+  const getNext = (current: TimeRange): TimeRange => {
     const proposed = compute(current);
     const problem = describeInvalidRange(proposed);
     if (problem !== undefined) throw new TimelineUsageError(problem);
 
     const constrained = Object.values(timeline.getOption("rangeConstraints") ?? {}).reduce(
-      (range, constraint) => constraint.constrain({ range, current, anchor }, timeline),
+      (range, constraint) =>
+        constraint.constrain({ range, current, kind, anchor, origin }, timeline),
       proposed,
     );
     const { minDuration } = timeline.getTimeAdapter();
 
-    return clampRange(constrained, { minDuration, ...timeline.getOption("rangeLimits") }, anchor);
+    const next = clampRange(
+      constrained,
+      { minDuration, ...timeline.getOption("rangeLimits") },
+      anchor,
+    );
+    if (!isSameRange(next, current)) changes.push({ range: next, current, kind, anchor, origin });
+
+    return next;
+  };
+
+  timeline.batch(() => {
+    timeline.setState("range", getNext);
+
+    for (const change of changes) {
+      for (const handler of Object.values(timeline.getOption("rangeHandlers") ?? {})) {
+        handler.onRangeChange(change, timeline);
+      }
+    }
   });
 };
 
@@ -286,14 +341,14 @@ export const viewportFeature: TimelineFeature<{
       getRange: () => timeline.getFeatureState("range"),
       getTimeScale: () => getTimeScale(timeline),
       getTicks: (spacing = DEFAULT_SPACING) => getTickModel(timeline)(spacing),
-      zoomTo: (range) => changeRange(timeline, () => range),
+      zoomTo: (range, options) => changeRange(timeline, () => range, options),
       zoomBy: (factor, anchor) =>
         changeRange(
           timeline,
           (range) => zoomRange(range, factor, anchor ?? (range.start + range.end) / 2),
-          anchor,
+          { kind: "zoom", anchor },
         ),
-      panBy: (delta) => changeRange(timeline, (range) => panRange(range, delta)),
+      panBy: (delta) => changeRange(timeline, (range) => panRange(range, delta), { kind: "pan" }),
       fitToContent: () => fit(getContentModel(timeline).items),
       zoomToItems: (itemIds) => {
         const { itemsById } = getContentModel(timeline);

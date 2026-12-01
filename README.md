@@ -37,4 +37,5 @@ pnpm install
 pnpm check
 ```
 
-`pnpm dev` runs the Gantt example, and `pnpm bench` measures the engine.
+`pnpm dev` runs the Gantt example; `pnpm --filter @timeline/example-live-monitor dev` and
+`pnpm --filter @timeline/example-ingest-scheduler dev` the live ones. `pnpm bench` measures the engine.

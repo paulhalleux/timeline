@@ -242,6 +242,9 @@ export const selectionFeature: TimelineFeature<{
       getSelection,
       setSelection,
       selectItem: (itemId, { additive = false } = {}) => {
+        // What cannot be selected, such as a summary, leaves what is selected as it is.
+        if (!isItemSelectable(timeline, itemId)) return;
+
         const current = getSelection();
 
         setSelection(
@@ -249,6 +252,8 @@ export const selectionFeature: TimelineFeature<{
         );
       },
       selectTrack: (trackId, { additive = false } = {}) => {
+        if (!isTrackSelectable(timeline, trackId)) return;
+
         const current = getSelection();
 
         setSelection(

@@ -203,6 +203,13 @@ describe("viewFeature", () => {
     ]);
   });
 
+  it("tells which times it gives of an item", () => {
+    const [long, inside] = create().getViewItems("t0");
+
+    expect(long?.drawn).toEqual({ start: 100, end: 200 });
+    expect(inside?.drawn).toEqual({ start: 120, end: 130 });
+  });
+
   it("gives the same items, in the same lanes, while panning over them", () => {
     const timeline = create();
     const before = timeline.getViewItems("t0").find(({ id }) => id === "inside");
