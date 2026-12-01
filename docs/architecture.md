@@ -64,6 +64,7 @@ that depend on options.
 | editing     | `editRules`, `constraints`            | What people can edit, what updates may not do |
 | editing     | `editTransforms`                      | Where gestures take items                     |
 | snapping    | `snapSources`                         | Times that edits snap to                      |
+| history     | `historyRules`                        | Which updates are steps                       |
 | clock       | `tickHandlers`                        | What moves with the current time              |
 | playback    | `playbackLimits`                      | What can be played                            |
 | markers     | `markerSources`                       | Times annotated                               |
@@ -136,6 +137,17 @@ comparison, not a layout.
 **Open items end at a horizon** that sources know, per item, or `openEnd`; at their own start when it is
 unknown or earlier. Their declared extent stays open.
 
+**History is made of updates.** A step is an update, so a gesture is one, and what is live, selected or
+shown is none. It keeps the records before and after, which share all that did not change, and puts them
+back in order, unchecked: what may not be done now was done then. Of records the application holds, a
+proposal becomes a step once it gives them back, and records it gives otherwise clear the history rather
+than be overwritten by an undo.
+
+**Frames are whole.** A frame adapter counts frames from the first one, with an exact rational rate:
+edits and the cursor are rounded to them whether they snap or not, and playing adds up the parts of
+frames that pass. Drop-frame timecode skips numbers, never frames. What is drawn along an item, such as
+thumbnails or a waveform, is drawn for the times in sight alone (`drawn`).
+
 **Four times are kept apart**: the current time (`now`, from a clock), the cursor (moved by playback),
 how far items are known to extend (the horizon), and the range shown. Features that tie two of them are
 opt-in: following moves the range with the current time, until someone looks elsewhere; the clock
@@ -159,10 +171,9 @@ points take no lane.
 **Construction starts nothing.** Features register effects with `onActivate`; React activates on mount,
 so dropped renders and strict mode leave nothing behind.
 
-**Deferred**, until something needs them: overflow summaries (`overflow: "summary"`), expanding into
-free lanes, persistence of state, history (updates tell all it needs), linked items and reconciliation of
-updates, commands, sorting and grouping, and playback by
-whole frames (a driver's fractions of frames, with the media editor).
+**Deferred**, until something needs them: overflow summaries (`overflow: "summary"`), expanding into free
+lanes, persistence of state, merging steps of history, linked items and reconciliation of updates,
+commands, sorting and grouping; and of media, clips at other speeds, transitions and ripple edits.
 
 ## Typing notes
 

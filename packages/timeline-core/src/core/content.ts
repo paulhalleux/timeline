@@ -16,6 +16,8 @@ export interface Content {
 export interface ContentChange {
   readonly previous: Content;
   readonly current: Content;
+  /** Whether an update made it (`"update"`), or the application gave other records (`"given"`). */
+  readonly cause: "update" | "given";
 }
 
 /** Checks the records a timeline is given. */

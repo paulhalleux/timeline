@@ -47,7 +47,7 @@ export interface PlaybackOptions {
   readonly playbackRange?: TimeRange | undefined;
   /** Limits on what can be played, such as what was observed, by an id of their own. */
   readonly playbackLimits?: Readonly<Record<string, PlaybackLimit>> | undefined;
-  /** How much of the timeline's unit a second is; 1000, for milliseconds, by default. */
+  /** How much of the timeline's unit a second is; what the time adapter says, or 1000, by default. */
   readonly unitsPerSecond?: number | undefined;
 }
 
@@ -149,6 +149,29 @@ const wrapInLoop = (time: number, from: number, loop: TimeRange | null): number 
   return loop.start + passed;
 };
 
+/** Where a timeline plays, between the times its unit allows. */
+interface Position {
+  /** The cursor it was shown as: moved since, it is no longer there. */
+  readonly cursor: number;
+  readonly exact: number;
+}
+
+/** Where each timeline plays: the cursor is at whole units, and parts of them add up. */
+const positions = new WeakMap<PlaybackTimeline, Position>();
+
+/**
+ * @param timeline - A timeline.
+ * @param cursor - Its cursor.
+ * @returns Where it plays from.
+ */
+const getExact = (timeline: PlaybackTimeline, cursor: number | null): number => {
+  const position = positions.get(timeline);
+
+  return position !== undefined && position.cursor === cursor
+    ? position.exact
+    : (cursor ?? clampTime(timeline, 0));
+};
+
 /**
  * Plays some time.
  *
@@ -157,20 +180,24 @@ const wrapInLoop = (time: number, from: number, loop: TimeRange | null): number 
  */
 const advance = (timeline: PlaybackTimeline, milliseconds: number): void => {
   const rate = timeline.getFeatureState("playbackRate");
-  const perSecond = timeline.getOption("unitsPerSecond") ?? DEFAULT_UNITS_PER_SECOND;
+  const adapter = timeline.getTimeAdapter();
+  const perSecond =
+    timeline.getOption("unitsPerSecond") ?? adapter.unitsPerSecond ?? DEFAULT_UNITS_PER_SECOND;
   const loop = timeline.getFeatureState("loop");
   const ends: boolean[] = [];
 
   timeline.batch(() => {
     timeline.setState("cursor", (cursor) => {
-      const from = cursor ?? clampTime(timeline, 0);
+      const from = getExact(timeline, cursor);
       const passed = from + (milliseconds / 1_000) * perSecond * rate;
       const reached = wrapInLoop(passed, from, loop);
       const time = clampTime(timeline, reached);
       // Out of what can be played; what a limit holds back goes on later.
       ends.push(time !== applyLimits(timeline, reached));
+      const shown = adapter.quantize?.(time) ?? time;
+      positions.set(timeline, { cursor: shown, exact: time });
 
-      return time;
+      return shown;
     });
     if (ends.includes(true)) timeline.setState("playing", false);
   });

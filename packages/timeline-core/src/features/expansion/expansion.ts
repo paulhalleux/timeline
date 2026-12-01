@@ -1,5 +1,5 @@
 import {
-  type Content,
+  type ContentChange,
   defineTimelineFeature,
   featureOptions,
   type TimelineCore,
@@ -124,7 +124,7 @@ const hierarchyOutline: TrackOutline<ExpansionTimeline> = {
  */
 const forgetRemoved = (
   expanded: ExpansionState["expanded"],
-  { previous, current }: { readonly previous: Content; readonly current: Content },
+  { previous, current }: ContentChange,
 ): ExpansionState["expanded"] => {
   // Computed tracks, which are not among the content, are never removed from it.
   const isKept = (id: string): boolean =>

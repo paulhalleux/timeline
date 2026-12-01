@@ -1,0 +1,157 @@
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, sans-serif;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  display: flex;
+  height: 100vh;
+  box-sizing: border-box;
+  flex-direction: column;
+  padding: 12px;
+  gap: 12px;
+}
+
+section {
+  display: flex;
+  min-height: 0;
+  flex: 3;
+  flex-direction: column;
+}
+
+section + section {
+  flex: 2;
+}
+
+section > header,
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding-bottom: 8px;
+  gap: 8px;
+}
+
+section > .tl-root {
+  min-height: 0;
+  flex: 1;
+}
+
+h2 {
+  margin: 0 8px 0 0;
+  font-size: 15px;
+}
+
+output,
+footer p {
+  margin: 0;
+  font-size: 13px;
+  opacity: 0.75;
+}
+
+button[aria-pressed="true"] {
+  font-weight: 600;
+}
+
+.program {
+  flex: none;
+}
+
+.monitor {
+  display: flex;
+  height: 190px;
+  gap: 8px;
+}
+
+.picture {
+  position: relative;
+  overflow: hidden;
+  height: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 6px;
+  color: #fff;
+  text-shadow: 0 1px 3px #000;
+}
+
+.picture small {
+  position: absolute;
+  top: 6px;
+  left: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.picture p {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  left: 8px;
+  margin: 0;
+  font-size: 14px;
+  text-align: center;
+}
+
+.levels {
+  display: grid;
+  width: 140px;
+  align-content: end;
+  gap: 6px;
+}
+
+.levels meter {
+  width: 100%;
+}
+
+input[name="timecode"] {
+  font:
+    600 15px/1.3 ui-monospace,
+    monospace;
+}
+
+.clip {
+  position: relative;
+}
+
+.clip .tl-bar-label {
+  position: relative;
+  align-self: flex-start;
+  padding-top: 2px;
+  color: #fff;
+  text-shadow: 0 1px 2px #000;
+}
+
+.thumbnail {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-right: 1px solid rgb(0 0 0 / 35%);
+}
+
+.clip.audio {
+  background: #17412f;
+}
+
+.clip.audio svg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+}
+
+.clip.audio path {
+  stroke: #6fd6a5;
+  stroke-width: 1.5;
+}
+
+.caption {
+  background: #5a4a16;
+  color: #fff4cf;
+}
+
+.caption[data-speaker="1"] {
+  background: #4a2150;
+  color: #fde6ff;
+}

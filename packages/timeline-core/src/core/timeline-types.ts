@@ -14,7 +14,13 @@ import type { AnyTimelineFeature } from "./features.ts";
 import type { TemporalExtent, TimelineItem, TimelineTrack } from "./records.ts";
 import type { Resolve } from "./slots.ts";
 import type { TimeAdapter } from "./time-adapter.ts";
-import type { ContentUpdate, MutationResult, UpdateOptions, UpdateRefusal } from "./updates.ts";
+import type {
+  ContentUpdate,
+  MutationResult,
+  RecordsUpdate,
+  UpdateOptions,
+  UpdateRefusal,
+} from "./updates.ts";
 import type { Updater } from "./utils.ts";
 
 /**
@@ -189,6 +195,14 @@ export interface TimelineCore<
     recipe: (draft: TimelineDraft<Track, Item>) => Result,
     options?: UpdateOptions,
   ): MutationResult<Result>;
+  /**
+   * Listens to the updates the timeline makes, or proposes to the application holding the records. What
+   * the application gives is not among them.
+   *
+   * @param listener - Called after each update, those of a batch being one.
+   * @returns A function that stops listening.
+   */
+  subscribeUpdates(listener: (update: RecordsUpdate) => void): () => void;
   /**
    * Listens to the updates the timeline refuses, to tell people why. Dry runs are not reported.
    *

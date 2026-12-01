@@ -64,6 +64,16 @@ export interface TimelineDraft<
    * @throws TimelineMutationError when it does not exist, or has items.
    */
   removeTrack(id: string): void;
+  /**
+   * Replaces every record, in the order given, recording what differs: to put back records as they were.
+   *
+   * @param records - The tracks and items.
+   * @throws TimelineMutationError when they are invalid.
+   */
+  replaceRecords(records: {
+    readonly tracks: readonly Track[];
+    readonly items: readonly Item[];
+  }): void;
 }
 
 /** What drafts are made with. */
@@ -146,6 +156,29 @@ const listAll = <Kept extends TimelineTrack>(
 };
 
 /**
+ * @typeParam Kept - The records.
+ * @param records - Records.
+ * @param ids - The order to put them in, if any.
+ * @returns The records in that order, those it does not hold after the others.
+ */
+const sortBy = <Kept extends TimelineTrack>(
+  records: readonly Kept[],
+  ids: readonly string[] | undefined,
+): readonly Kept[] => {
+  if (ids === undefined) return records;
+
+  const ranks = new Map(ids.map((id, rank) => [id, rank]));
+  const getRank = ({ id }: Kept): number => ranks.get(id) ?? Infinity;
+
+  return records.toSorted((left, right) => {
+    const [first, second] = [getRank(left), getRank(right)];
+
+    // Two that are not in the order stay as they are.
+    return first === second ? 0 : first - second;
+  });
+};
+
+/**
  * Creates a draft.
  *
  * @param base - The content it starts from, left as it is.
@@ -162,6 +195,8 @@ export const createDraft = (
   const items = new Map<string, TimelineItem | undefined>();
   const trackItems = new Map<string, readonly TimelineItem[]>();
   let isOpen = true;
+  // The order records were put in as a whole, which those added since come after.
+  let order: { readonly tracks: readonly string[]; readonly items: readonly string[] } | undefined;
 
   const getTrack = (id: string): TimelineTrack | undefined =>
     tracks.has(id) ? tracks.get(id) : base.tracksById.get(id);
@@ -229,9 +264,9 @@ export const createDraft = (
   };
 
   const draft: TimelineDraft = {
-    getTracks: () => listAll(base.tracks, base.tracksById, tracks),
+    getTracks: () => sortBy(listAll(base.tracks, base.tracksById, tracks), order?.tracks),
     getTrack,
-    getItems: () => listAll(base.items, base.itemsById, items),
+    getItems: () => sortBy(listAll(base.items, base.itemsById, items), order?.items),
     getItem,
     getTrackItems,
     getExtent,
@@ -283,6 +318,30 @@ export const createDraft = (
       }
 
       record({ op: "track.remove", track });
+    },
+    replaceRecords: (records) => {
+      const nextTracks = new Set(records.tracks.map(({ id }) => id));
+      const nextItems = new Set(records.items.map(({ id }) => id));
+
+      // Items go before their tracks, and come after them.
+      for (const { id } of draft.getItems()) if (!nextItems.has(id)) draft.removeItem(id);
+      for (const track of records.tracks) {
+        const current = getTrack(track.id);
+        if (current === track) continue;
+
+        if (current === undefined) draft.addTrack(track);
+        else draft.updateTrack(track.id, track.data);
+      }
+      for (const item of records.items) {
+        const current = getItem(item.id);
+        if (current === item) continue;
+
+        if (current === undefined) draft.addItem(item);
+        else draft.updateItem(item.id, { trackId: item.trackId, data: item.data });
+      }
+      for (const { id } of draft.getTracks()) if (!nextTracks.has(id)) draft.removeTrack(id);
+
+      order = { tracks: [...nextTracks], items: [...nextItems] };
     },
   };
 

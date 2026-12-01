@@ -94,6 +94,16 @@ export {
   type FollowState,
 } from "./features/follow/follow.ts";
 export {
+  HISTORY_ORIGIN,
+  type HistoryApi,
+  type HistoryEntry,
+  historyFeature,
+  type HistoryModel,
+  type HistoryOptions,
+  type HistoryRule,
+  type HistoryState,
+} from "./features/history/history.ts";
+export {
   getAncestorIds,
   getHierarchy,
   HIERARCHY_CODES,

@@ -15,6 +15,8 @@ export interface TimeAdapter {
   readonly defaultDuration: number;
   /** Shortest range that can be shown. */
   readonly minDuration: number;
+  /** How much of the unit a second is, for playback; 1000, as for milliseconds, without it. */
+  readonly unitsPerSecond?: number;
   /**
    * @param time - A time.
    * @returns What people read for it.

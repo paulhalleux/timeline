@@ -82,6 +82,7 @@ export type {
 export type {
   ContentUpdate,
   MutationResult,
+  RecordsUpdate,
   UpdateContext,
   UpdateOptions,
   UpdateRefusal,

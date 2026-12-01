@@ -37,5 +37,14 @@ pnpm install
 pnpm check
 ```
 
-`pnpm dev` runs the Gantt example; `pnpm --filter @timeline/example-live-monitor dev` and
-`pnpm --filter @timeline/example-ingest-scheduler dev` the live ones. `pnpm bench` measures the engine.
+`pnpm dev` runs the Gantt example. `pnpm bench` measures the engine.
+
+| Example                                                   | Shows                                                          |
+| --------------------------------------------------------- | -------------------------------------------------------------- |
+| [gantt](examples/gantt/src/app.tsx)                       | Overlap policies, nesting, summaries, 100,000 items edited     |
+| [live-monitor](examples/live-monitor/src/app.tsx)         | Live executions, what is not observed yet, replay              |
+| [ingest-scheduler](examples/ingest-scheduler/src/app.tsx) | Recorders, reservations edited with a server that decides      |
+| [media-editor](examples/media-editor/src/app.tsx)         | Frames, clips trimmed and split, an external player, history   |
+| [custom-features](examples/custom-features/README.md)     | Features outside the package, and the built-in ones copied out |
+
+Run one with `pnpm --filter @timeline/example-<name> dev`.

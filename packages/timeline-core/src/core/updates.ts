@@ -38,6 +38,12 @@ export interface ContentUpdate<
   readonly origin?: string;
 }
 
+/** An update made, or proposed to the application. */
+export interface RecordsUpdate extends ContentUpdate {
+  /** The records before it. */
+  readonly previous: Pick<ContentUpdate, "tracks" | "items">;
+}
+
 /**
  * Outcome of an update.
  *

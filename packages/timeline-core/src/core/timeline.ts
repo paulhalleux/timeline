@@ -2,7 +2,13 @@ import { batch as batchAtoms, createAtom } from "@tanstack/store";
 
 import { numericTime } from "../time/adapters.ts";
 import { createCleanups } from "./cleanups.ts";
-import { type Content, createContent, EMPTY_CONTENT, NO_ITEMS } from "./content.ts";
+import {
+  type Content,
+  type ContentChange,
+  createContent,
+  EMPTY_CONTENT,
+  NO_ITEMS,
+} from "./content.ts";
 import { contributeOptions, type UntypedOptions } from "./contributions.ts";
 import { createDefinitionRegistry } from "./definition-registry.ts";
 import { createDerived } from "./derived.ts";
@@ -22,7 +28,13 @@ import type {
   TimelineCoreOptions,
   TimelineOptions,
 } from "./timeline-types.ts";
-import type { ContentUpdate, MutationResult, UpdateOptions, UpdateRefusal } from "./updates.ts";
+import type {
+  ContentUpdate,
+  MutationResult,
+  RecordsUpdate,
+  UpdateOptions,
+  UpdateRefusal,
+} from "./updates.ts";
 import { functionalUpdate, isSameList, isSameShallow } from "./utils.ts";
 
 /** Options of a timeline whose features are not known. */
@@ -273,6 +285,7 @@ const createUntypedTimeline = (initialOptions: UntypedTimelineOptions): UntypedT
 
   // Listeners are the timeline's own: those of an atom miss changes once they make one themselves.
   const listeners = new Set<() => void>();
+  const updateListeners = new Set<(update: RecordsUpdate) => void>();
   const refusalListeners = new Set<(refusal: UpdateRefusal) => void>();
   const ownsContent = initial.given.contentOwner === "timeline";
   let disposed = false;
@@ -316,7 +329,14 @@ const createUntypedTimeline = (initialOptions: UntypedTimelineOptions): UntypedT
     for (const [key, value] of current.reports) report(getChangeHandlerName(key), value);
     if (current.updates.length > 0) {
       const { tracks, items } = current.proposal ?? snapshotAtom.get().content;
-      report(CONTENT_HANDLER, mergeUpdates(tracks, items, current.updates));
+      const update = mergeUpdates(tracks, items, current.updates);
+      const { tracks: previousTracks, items: previousItems } = current.before.content;
+      const made: RecordsUpdate = Object.freeze({
+        ...update,
+        previous: Object.freeze({ tracks: previousTracks, items: previousItems }),
+      });
+      for (const listener of updateListeners) callIsolated(() => listener(made));
+      report(CONTENT_HANDLER, update);
     }
     for (const refusal of current.refusals) {
       for (const listener of refusalListeners) callIsolated(() => listener(refusal));
@@ -346,12 +366,12 @@ const createUntypedTimeline = (initialOptions: UntypedTimelineOptions): UntypedT
   };
 
   /** Puts other content in place, and what the state holds of it in step. */
-  const writeContent = (content: Content): void => {
+  const writeContent = (content: Content, cause: ContentChange["cause"]): void => {
     const snapshot = snapshotAtom.get();
     if (content === snapshot.content) return;
 
     snapshotAtom.set({ ...snapshot, content });
-    const change = Object.freeze({ previous: snapshot.content, current: content });
+    const change = Object.freeze({ previous: snapshot.content, current: content, cause });
     writeState(rules.reconcile(snapshotAtom.get().state, change));
   };
 
@@ -434,7 +454,7 @@ const createUntypedTimeline = (initialOptions: UntypedTimelineOptions): UntypedT
       const base = running?.proposal ?? content;
       const { tracks, items } = handle.finish();
       const next = createContent(base, tracks, items, registry);
-      if (ownsContent) writeContent(next);
+      if (ownsContent) writeContent(next, "update");
       else if (running !== undefined) running.proposal = next;
       running?.updates.push({ changes, ...described });
 
@@ -474,7 +494,7 @@ const createUntypedTimeline = (initialOptions: UntypedTimelineOptions): UntypedT
       state: isSameShallow(previous.state, state) ? previous.state : Object.freeze(state),
     });
 
-    writeContent(content);
+    writeContent(content, "given");
   };
 
   const disposals = createCleanups();
@@ -543,6 +563,14 @@ const createUntypedTimeline = (initialOptions: UntypedTimelineOptions): UntypedT
       return prepared.ok
         ? { ok: true, value: prepared.value, changes: prepared.handle.changes }
         : prepared;
+    },
+    subscribeUpdates: (listener) => {
+      const entry = (made: RecordsUpdate): void => listener(made);
+      updateListeners.add(entry);
+
+      return () => {
+        updateListeners.delete(entry);
+      };
     },
     subscribeRefusals: (listener) => {
       const entry = (refusal: UpdateRefusal): void => listener(refusal);

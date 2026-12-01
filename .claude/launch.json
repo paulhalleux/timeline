@@ -39,6 +39,19 @@
         "--strictPort"
       ],
       "port": 5193
+    },
+    {
+      "name": "media-editor",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--filter",
+        "@timeline/example-media-editor",
+        "dev",
+        "--port",
+        "5194",
+        "--strictPort"
+      ],
+      "port": 5194
     }
   ]
 }
