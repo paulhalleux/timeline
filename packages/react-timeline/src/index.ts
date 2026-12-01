@@ -1,0 +1,10 @@
+export { createTimelineContext, type TimelineContext } from "./context.tsx";
+export { useTimelineSelector } from "./use-selector.ts";
+export { useTimeline } from "./use-timeline.ts";
+export { type ScrolledTimeline, useTimelineViewport } from "./use-timeline-viewport.ts";
+export {
+  attachViewportGestures,
+  type GestureOptions,
+  type GestureTimeline,
+  type PlotPress,
+} from "./viewport-gestures.ts";

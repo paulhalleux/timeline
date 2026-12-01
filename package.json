@@ -1,0 +1,29 @@
+{
+  "name": "@timeline/root",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "pnpm -r --filter \"./packages/*\" run build",
+    "check": "pnpm format && pnpm build && pnpm lint && pnpm typecheck && pnpm test && pnpm check:packages",
+    "check:packages": "pnpm -r run check:package",
+    "bench": "pnpm --filter @timeline/core bench",
+    "dev": "pnpm --filter @timeline/example-gantt dev",
+    "format": "oxfmt --check . '!archive'",
+    "format:write": "oxfmt . '!archive'",
+    "lint": "oxlint --config oxlint.config.ts --type-aware --deny-warnings && pnpm lint:suppressions",
+    "lint:suppressions": "! git grep --untracked -nE '(ox|es)lint-disable(-next-line|-line)?( *([*]/|--|$)|.*(type-assertion|non-null|type-parameters|explicit-any|no-unsafe))' -- '*.ts' '*.tsx' ':!archive'",
+    "test": "pnpm -r run test",
+    "typecheck": "pnpm -r run typecheck"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "oxfmt": "^0.75.0",
+    "oxlint": "^1.95.0",
+    "oxlint-tsgolint": "^7.0.2009"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "packageManager": "pnpm@12.4.2"
+}

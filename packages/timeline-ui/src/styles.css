@@ -1,0 +1,322 @@
+.tl-root {
+  --tl-bg: #ffffff;
+  --tl-header-bg: #f7f8fa;
+  --tl-text: #1c2430;
+  --tl-muted: #5b6675;
+  --tl-line: #e3e7ec;
+  --tl-line-strong: #c6ccd5;
+  --tl-item: #cfe0fb;
+  --tl-item-text: #12325f;
+  --tl-item-line: #7ea6e6;
+  --tl-background-item: #eef1f5;
+  --tl-accent: #1f5fd6;
+  --tl-selected: #e8f0fe;
+  --tl-cursor: #d1361f;
+  --tl-marker: #7a4bc2;
+
+  position: relative;
+  overflow: hidden auto;
+  box-sizing: border-box;
+  height: 100%;
+  border: 1px solid var(--tl-line-strong);
+  border-radius: 6px;
+  background: var(--tl-bg);
+  color: var(--tl-text);
+  font:
+    13px/1.35 system-ui,
+    sans-serif;
+  outline: none;
+  /* Rows are kept in place by the timeline. */
+  overflow-anchor: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  .tl-root {
+    --tl-bg: #14181f;
+    --tl-header-bg: #1a202a;
+    --tl-text: #e4e9f0;
+    --tl-muted: #9aa6b5;
+    --tl-line: #262e3a;
+    --tl-line-strong: #3a4554;
+    --tl-item: #24426f;
+    --tl-item-text: #dbe8fd;
+    --tl-item-line: #4d7fc9;
+    --tl-background-item: #1d242f;
+    --tl-accent: #6ea4ff;
+    --tl-selected: #1e2c44;
+    --tl-cursor: #ff6f59;
+    --tl-marker: #b48cf2;
+  }
+}
+
+.tl-root:focus-visible {
+  box-shadow: 0 0 0 2px var(--tl-accent);
+}
+
+.tl-root[data-timeline-dragging] {
+  cursor: grabbing;
+}
+
+.tl-top {
+  position: sticky;
+  z-index: 30;
+  top: 0;
+  display: flex;
+  height: var(--tl-axis-height);
+  border-bottom: 1px solid var(--tl-line-strong);
+  box-sizing: border-box;
+  background: var(--tl-header-bg);
+}
+
+.tl-corner {
+  flex: none;
+  width: var(--tl-header-width);
+  border-right: 1px solid var(--tl-line-strong);
+  box-sizing: border-box;
+}
+
+.tl-axis {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+
+.tl-axis[data-pressable] {
+  cursor: pointer;
+}
+
+.tl-tick {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 5px;
+  border-left: 1px solid var(--tl-line-strong);
+}
+
+.tl-tick[data-level="major"] {
+  height: 100%;
+}
+
+.tl-tick-label {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  color: var(--tl-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.tl-body {
+  position: relative;
+  overflow: hidden;
+}
+
+.tl-grid,
+.tl-overlays {
+  position: absolute;
+  inset: 0 0 0 var(--tl-header-width);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.tl-grid-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-left: 1px solid var(--tl-line);
+}
+
+.tl-overlays[data-layer="foreground"] {
+  z-index: 20;
+}
+
+.tl-overlay {
+  position: absolute;
+  left: 0;
+}
+
+.tl-overlay[data-kind="range"] {
+  background: color-mix(in srgb, var(--tl-muted) 14%, transparent);
+}
+
+.tl-overlay[data-role="selection"] {
+  background: color-mix(in srgb, var(--tl-accent) 18%, transparent);
+}
+
+.tl-overlay[data-kind="line"] {
+  border-left: 1px dashed var(--tl-marker);
+}
+
+.tl-overlay[data-role="cursor"] {
+  border-left: 2px solid var(--tl-cursor);
+}
+
+.tl-overlay-label {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: var(--tl-bg);
+  color: var(--tl-marker);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.tl-row {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  display: flex;
+  box-sizing: border-box;
+  border-bottom: 1px solid var(--tl-line);
+}
+
+.tl-header {
+  display: flex;
+  overflow: hidden;
+  flex: none;
+  box-sizing: border-box;
+  width: var(--tl-header-width);
+  align-items: center;
+  padding-right: 8px;
+  border-right: 1px solid var(--tl-line-strong);
+  background: var(--tl-header-bg);
+  cursor: default;
+  gap: 4px;
+}
+
+.tl-row[data-selected] .tl-header {
+  background: var(--tl-selected);
+}
+
+.tl-header-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tl-disclosure,
+.tl-disclosure-space {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.tl-disclosure {
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--tl-muted);
+  cursor: pointer;
+}
+
+.tl-disclosure:hover {
+  background: var(--tl-line);
+}
+
+.tl-disclosure::before {
+  display: inline-block;
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  border-left: 6px solid currentcolor;
+  content: "";
+}
+
+.tl-disclosure[data-open]::before {
+  transform: rotate(90deg);
+}
+
+.tl-plot {
+  position: relative;
+  isolation: isolate;
+  flex: 1;
+  overflow: hidden;
+}
+
+.tl-item {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.tl-bar {
+  display: flex;
+  overflow: hidden;
+  align-items: center;
+  box-sizing: border-box;
+  height: 100%;
+  min-width: 2px;
+  border: 1px solid var(--tl-item-line);
+  border-radius: 4px;
+  background: var(--tl-item);
+  color: var(--tl-item-text);
+}
+
+.tl-item[data-role="background"] .tl-bar {
+  border: 0;
+  border-radius: 0;
+  background: var(--tl-background-item);
+}
+
+.tl-item[data-kind="open"] .tl-bar {
+  border-right-style: dashed;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.tl-item[data-clipped-start] .tl-bar {
+  border-left: 0;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.tl-item[data-clipped-end] .tl-bar {
+  border-right: 0;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.tl-bar-label {
+  display: block;
+  overflow: hidden;
+  /* Labels stay in sight while the start of their item is not. */
+  padding: 0 calc(6px + var(--tl-inset-end)) 0 calc(6px + var(--tl-inset-start));
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tl-point {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--tl-bg);
+  border-radius: 2px;
+  margin: -7px;
+  background: var(--tl-item-text);
+  transform: rotate(45deg);
+}
+
+/* Selection and focus are told by shape, not by color alone. */
+.tl-item[data-selected] > :first-child {
+  outline: 2px solid var(--tl-accent);
+  outline-offset: -1px;
+}
+
+.tl-root:focus .tl-item[data-focused] > :first-child {
+  outline: 2px dashed var(--tl-text);
+  outline-offset: 1px;
+}
+
+.tl-root:focus .tl-header[data-focused] {
+  box-shadow: inset 3px 0 0 var(--tl-accent);
+}

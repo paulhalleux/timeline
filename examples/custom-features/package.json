@@ -1,0 +1,20 @@
+{
+  "name": "@timeline/example-custom-features",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Features written outside @timeline/core with its public entry points alone, and the built-in ones compiled the same way",
+  "type": "module",
+  "scripts": {
+    "externalize": "node scripts/externalize.ts",
+    "test": "pnpm externalize && vitest run",
+    "typecheck": "pnpm externalize && tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@timeline/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2",
+    "vitest": "^5.0.5"
+  }
+}

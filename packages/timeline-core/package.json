@@ -1,0 +1,46 @@
+{
+  "name": "@timeline/core",
+  "version": "0.0.0",
+  "description": "Headless, feature-based engine for time-based interfaces",
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "@timeline/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./kernel": {
+      "@timeline/source": "./src/core/index.ts",
+      "types": "./dist/kernel.d.ts",
+      "default": "./dist/kernel.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "dev": "tsdown --watch",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.lib.json && tsc -p tsconfig.json",
+    "check:package": "publint --strict && attw --pack . --profile esm-only",
+    "bench": "node bench/run.ts"
+  },
+  "dependencies": {
+    "@standard-schema/spec": "^1.1.0",
+    "@tanstack/store": "^0.11.3"
+  },
+  "devDependencies": {
+    "@arethetypeswrong/cli": "^0.18.5",
+    "@types/node": "^26.6.11",
+    "publint": "^0.3.25",
+    "tsdown": "^0.23.4",
+    "typescript": "^7.0.2",
+    "vitest": "^5.0.5"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
