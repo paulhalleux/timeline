@@ -7,18 +7,24 @@ import type {
   ItemTypeDefinitions,
   TrackTypeDefinitions,
 } from "./definitions.ts";
+import type { Diagnostic } from "./diagnostics.ts";
 import { TimelineDefinitionError } from "./errors.ts";
 import type {
   DefinitionOptions,
   FeatureApi,
+  FeatureItem,
+  FeatureItemDefinition,
   FeatureOptions,
   FeatureState,
+  FeatureTrack,
+  FeatureTrackDefinition,
   FeatureTypes,
   TimelineFeatureMap,
 } from "./feature-types.ts";
 import type { TimelineItem, TimelineTrack } from "./records.ts";
 import type { AnyRecords, Resolve } from "./slots.ts";
 import type { ContentReader, TimelineCore } from "./timeline-types.ts";
+import type { UpdateContext } from "./updates.ts";
 
 /**
  * Declares types inference cannot see.
@@ -139,6 +145,10 @@ export interface AnyTimelineFeature {
   readonly trackTypes?: TrackTypeDefinitions;
   /** Item types it declares. */
   readonly itemTypes?: ItemTypeDefinitions;
+  /** Members it adds to track types other features declare. */
+  readonly trackTypeMembers?: Readonly<Record<string, object | undefined>>;
+  /** Members it adds to item types other features declare. */
+  readonly itemTypeMembers?: Readonly<Record<string, object | undefined>>;
   /** Default values of its options. */
   getDefaultOptions?(): object;
   /** Values it adds to the options of the features it depends on. */
@@ -147,6 +157,8 @@ export interface AnyTimelineFeature {
   contributeOptions?(options: object): object;
   /** The state it keeps, by key. */
   readonly state?: Readonly<Record<string, FeatureStateDefinition<unknown>>>;
+  /** Checks updates. */
+  checkUpdate?(context: UpdateContext, timeline: TimelineCore): readonly Diagnostic[];
   /** Installs it in a timeline. */
   createTimeline?(timeline: TimelineCore, context: FeatureContext): object;
   /** Carries its types; never set. */
@@ -227,6 +239,24 @@ export interface TimelineFeatureDefinition<
   readonly trackTypes?: TrackTypes;
   /** Item types it declares, by type; as `trackTypes`. */
   readonly itemTypes?: ItemTypes;
+  /**
+   * Members it adds to track types its dependencies declare, such as how they are edited.
+   *
+   * @remarks A member given by two features is refused; the application can give another one.
+   */
+  readonly trackTypeMembers?: {
+    readonly [Type in FeatureTrack<Dependencies[number]>["type"]]?: Resolve<
+      FeatureTrackDefinition<Dependencies[number]>,
+      { readonly "~track": Extract<FeatureTrack<Dependencies[number]>, { readonly type: Type }> }
+    >;
+  };
+  /** Members it adds to item types its dependencies declare; as `trackTypeMembers`. */
+  readonly itemTypeMembers?: {
+    readonly [Type in FeatureItem<Dependencies[number]>["type"]]?: Resolve<
+      FeatureItemDefinition<Dependencies[number]>,
+      { readonly "~item": Extract<FeatureItem<Dependencies[number]>, { readonly type: Type }> }
+    >;
+  };
   /** The options it reads; see {@link featureOptions}. */
   readonly options?: TypeDeclaration<Options>;
   /** The members it reads from track type definitions; see {@link featureType}. */
@@ -270,6 +300,20 @@ export interface TimelineFeatureDefinition<
       Partial<VisibleOptions<Dependencies, Options, TrackMembers, ItemMembers>>
     >;
   };
+  /**
+   * Tells what an update may not do, such as reserving what is not available. It runs on every checked
+   * update and dry run that changed something.
+   *
+   * @param context - The update, as it would be made.
+   * @param timeline - The timeline, as it is before.
+   * @returns Why the update is refused; nothing when it is not.
+   * @remarks It must be synchronous, deterministic, and read the update's changes, not every record: the
+   * rest was checked when it changed, or given by the application, which the timeline shows as it is.
+   */
+  checkUpdate?(
+    context: UpdateContext,
+    timeline: FeatureTimeline<Dependencies, State, Options, TrackMembers, ItemMembers>,
+  ): readonly Diagnostic[];
   /**
    * @param timeline - The timeline being created, with the members of the features listed before.
    * @param context - Registers effects and cleanups.

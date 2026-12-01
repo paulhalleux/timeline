@@ -7,5 +7,6 @@ export {
   attachViewportGestures,
   type GestureOptions,
   type GestureTimeline,
+  type PlotDrag,
   type PlotPress,
 } from "./viewport-gestures.ts";

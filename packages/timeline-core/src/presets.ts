@@ -5,6 +5,7 @@ import {
 import { clockFeature } from "./features/clock/clock.ts";
 import { contentFeature } from "./features/content/content.ts";
 import { cursorFeature } from "./features/cursor/cursor.ts";
+import { editingFeature } from "./features/editing/editing.ts";
 import { expansionFeature } from "./features/expansion/expansion.ts";
 import { focusFeature } from "./features/focus/focus.ts";
 import { followFeature } from "./features/follow/follow.ts";
@@ -14,15 +15,22 @@ import { markersFeature } from "./features/markers/markers.ts";
 import { overlaysFeature } from "./features/overlays/overlays.ts";
 import { intervalsFeature, pointsFeature, tracksFeature } from "./features/records/records.ts";
 import { selectionFeature } from "./features/selection/selection.ts";
+import { snappingFeature } from "./features/snapping/snapping.ts";
 import { viewFeature } from "./features/view/view.ts";
 import { viewportFeature } from "./features/viewport/viewport.ts";
 import { visibilityFeature } from "./features/visibility/visibility.ts";
 import { clockHorizonFeature } from "./integrations/clock-horizon.ts";
 import { clockOverlayFeature } from "./integrations/clock-overlay.ts";
 import { cursorOverlayFeature } from "./integrations/cursor-overlay.ts";
+import { cursorSnapsFeature } from "./integrations/cursor-snaps.ts";
+import { editingViewFeature } from "./integrations/editing-view.ts";
+import { itemSnapsFeature } from "./integrations/item-snaps.ts";
 import { layoutSelectionFeature } from "./integrations/layout-selection.ts";
 import { markerOverlaysFeature } from "./integrations/marker-overlays.ts";
+import { markerSnapsFeature } from "./integrations/marker-snaps.ts";
 import { selectionOverlayFeature } from "./integrations/selection-overlay.ts";
+import { snapOverlaysFeature } from "./integrations/snap-overlays.ts";
+import { tickSnapsFeature } from "./integrations/tick-snaps.ts";
 
 /** The generic types of records. */
 export type GenericRecordFeatures = {
@@ -151,4 +159,34 @@ export type AggregationFeatures = {
 export const aggregationFeatures = (): AggregationFeatures => ({
   aggregation: aggregationFeature,
   standardAggregations: standardAggregationsFeature,
+});
+
+/** The features of an edited timeline. */
+export type EditableTimelineFeatures = {
+  readonly editing: typeof editingFeature;
+  readonly editingView: typeof editingViewFeature;
+  readonly snapping: typeof snappingFeature;
+  readonly itemSnaps: typeof itemSnapsFeature;
+  readonly tickSnaps: typeof tickSnapsFeature;
+  readonly cursorSnaps: typeof cursorSnapsFeature;
+  readonly markerSnaps: typeof markerSnapsFeature;
+  readonly snapOverlays: typeof snapOverlaysFeature;
+};
+
+/**
+ * Lists the features of an edited timeline, to add to those of a viewer: editing, by pointers and keys,
+ * and snapping to items, ticks, the cursor and markers.
+ *
+ * @returns The features, by name.
+ * @remarks Items are edited as their types say: `genericEditingFeature` says it of the generic ones.
+ */
+export const editableTimelineFeatures = (): EditableTimelineFeatures => ({
+  editing: editingFeature,
+  editingView: editingViewFeature,
+  snapping: snappingFeature,
+  itemSnaps: itemSnapsFeature,
+  tickSnaps: tickSnapsFeature,
+  cursorSnaps: cursorSnapsFeature,
+  markerSnaps: markerSnapsFeature,
+  snapOverlays: snapOverlaysFeature,
 });

@@ -18,6 +18,18 @@ export interface PlotPress {
   readonly event: PointerEvent;
 }
 
+/** What follows a pointer that drags something of the plot, instead of panning. */
+export interface PlotDrag {
+  /**
+   * @param point - Where the pointer is.
+   */
+  update(point: PlotPress): void;
+  /** The pointer let go. */
+  end(): void;
+  /** The drag was given up, as with Escape. */
+  cancel(): void;
+}
+
 /** Options of {@link attachViewportGestures}. */
 export interface GestureOptions {
   /** Width of what is before the plot, such as headers, in pixels. */
@@ -28,6 +40,11 @@ export interface GestureOptions {
    * @param press - A press of the plot, on an item or not, that moved nothing.
    */
   onPress?(press: PlotPress): void;
+  /**
+   * @param press - Where a pointer was pressed, that now moves.
+   * @returns What it drags; `undefined` to pan.
+   */
+  getDrag?(press: PlotPress): PlotDrag | undefined;
 }
 
 /** How far a pointer moves before it drags, in pixels. */
@@ -36,8 +53,24 @@ const DRAG_THRESHOLD = 4;
 const WHEEL_ZOOM = 0.0015;
 /** Pixels of a line, for wheels that count lines. */
 const LINE_HEIGHT = 16;
+/** How near an edge of the plot what is dragged pans or scrolls it, in pixels. */
+const EDGE_SIZE = 28;
+/** How fast it does at most, in pixels a frame. */
+const EDGE_SPEED = 14;
 /** Most a wheel zooms at once: mice give steps much larger than trackpads do. */
 const MAX_WHEEL_ZOOM = 1.35;
+
+/**
+ * @param place - A place in the plot, along one of its sides.
+ * @param size - Length of that side.
+ * @returns How strongly what is held there pulls past an edge, from -1 to 1.
+ */
+const getPull = (place: number, size: number): number => {
+  if (place < EDGE_SIZE) return Math.max(-1, (place - EDGE_SIZE) / EDGE_SIZE);
+  if (place > size - EDGE_SIZE) return Math.min(1, (place - size + EDGE_SIZE) / EDGE_SIZE);
+
+  return 0;
+};
 
 /**
  * Pans and zooms a timeline with the wheel, the pointer and touches of an element.
@@ -90,40 +123,113 @@ export const attachViewportGestures = (
     }
   };
 
+  /** Reads where a pointer is on the plot. */
+  const readPress = (event: PointerEvent): PlotPress | undefined => {
+    const scale = timeline.getTimeScale();
+
+    return scale === undefined
+      ? undefined
+      : { time: scale.toTime(getX(event.clientX)), top: getTop(event.clientY), event };
+  };
+
   // Pointers down on the plot, with where they were last.
   const pointers = new Map<number, { readonly x: number; readonly y: number }>();
-  let press: { readonly x: number; readonly y: number; readonly id: number } | undefined;
+  let press: { readonly start: PlotPress; readonly id: number } | undefined;
   let dragging = false;
+  // What the pointer drags, if it is not the plot itself.
+  let drag: { readonly target: PlotDrag; last: PointerEvent } | undefined;
+  let frame = 0;
+
+  const updateDrag = (): void => {
+    const point = drag === undefined ? undefined : readPress(drag.last);
+    if (point !== undefined) drag?.target.update(point);
+  };
+
+  /** Pans and scrolls while something is held near an edge. */
+  const pullEdges = (): void => {
+    if (drag === undefined) return;
+
+    const { insetLeft, insetTop } = getOptions();
+    const { clientX, clientY } = drag.last;
+    const across = getPull(getX(clientX), element.clientWidth - insetLeft);
+    const down = getPull(getTop(clientY) - element.scrollTop, element.clientHeight - insetTop);
+
+    if (across !== 0) panByPixels(across * EDGE_SPEED);
+    if (down !== 0) element.scrollTop += down * EDGE_SPEED;
+    if (across !== 0 || down !== 0) updateDrag();
+    frame = requestAnimationFrame(pullEdges);
+  };
+
+  const finishDrag = (isDone: boolean): void => {
+    const ended = drag?.target;
+    drag = undefined;
+    cancelAnimationFrame(frame);
+    if (isDone) ended?.end();
+    else ended?.cancel();
+  };
+
+  const onKeyDown = (event: KeyboardEvent): void => {
+    if (event.key !== "Escape" || drag === undefined) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+    finishDrag(false);
+  };
 
   const onPointerDown = (event: PointerEvent): void => {
     const isPlot = getX(event.clientX) >= 0 && getTop(event.clientY) >= element.scrollTop;
-    if (!isPlot || (event.pointerType === "mouse" && event.button !== 0)) return;
+    const start = readPress(event);
+    if (!isPlot || start === undefined || (event.pointerType === "mouse" && event.button !== 0)) {
+      return;
+    }
 
-    const point = { x: event.clientX, y: event.clientY };
-    pointers.set(event.pointerId, point);
-    press = pointers.size === 1 ? { ...point, id: event.pointerId } : undefined;
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    press = pointers.size === 1 ? { start, id: event.pointerId } : undefined;
     dragging = pointers.size > 1;
+    // A second pointer zooms: what the first dragged is left where it was.
+    if (dragging) finishDrag(false);
+  };
+
+  /** Starts dragging what was pressed, or the plot, once the pointer moved far enough. */
+  const startDragging = (event: PointerEvent): void => {
+    if (press === undefined) return;
+
+    const { clientX, clientY } = press.start.event;
+    const across = Math.abs(event.clientX - clientX);
+    if (Math.max(across, Math.abs(event.clientY - clientY)) <= DRAG_THRESHOLD) return;
+
+    const target = getOptions().getDrag?.(press.start);
+    if (target === undefined && across <= DRAG_THRESHOLD) return;
+
+    dragging = true;
+    // Captured only now, so that a press that moves nothing reaches what it is on.
+    element.setPointerCapture(event.pointerId);
+    element.dataset["timelineDragging"] = target === undefined ? "plot" : "item";
+    if (target === undefined) return;
+
+    drag = { target, last: event };
+    frame = requestAnimationFrame(pullEdges);
   };
 
   const onPointerMove = (event: PointerEvent): void => {
     const previous = pointers.get(event.pointerId);
     if (previous === undefined) return;
 
-    const isFar = press !== undefined && Math.abs(event.clientX - press.x) > DRAG_THRESHOLD;
-    if (!dragging && !isFar) return;
-
-    if (!dragging) {
-      dragging = true;
-      // Captured only now, so that a press that moves nothing reaches what it is on.
-      element.setPointerCapture(event.pointerId);
-      element.dataset["timelineDragging"] = "";
-    }
+    if (!dragging) startDragging(event);
+    if (!dragging) return;
 
     const [other] = [...pointers].filter(([id]) => id !== event.pointerId);
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
 
+    if (drag !== undefined) {
+      drag.last = event;
+      updateDrag();
+      return;
+    }
+
     if (other === undefined) {
-      panByPixels(previous.x - event.clientX);
+      // What was dragged was given up: the pointer drags nothing until it is pressed again.
+      if (element.dataset["timelineDragging"] === "plot") panByPixels(previous.x - event.clientX);
       return;
     }
 
@@ -140,13 +246,11 @@ export const attachViewportGestures = (
   const onPointerEnd = (event: PointerEvent): void => {
     if (!pointers.delete(event.pointerId)) return;
 
-    const scale = timeline.getTimeScale();
-    if (event.type === "pointerup" && press?.id === event.pointerId && !dragging && scale) {
-      getOptions().onPress?.({
-        time: scale.toTime(getX(event.clientX)),
-        top: getTop(event.clientY),
-        event,
-      });
+    const isDone = event.type === "pointerup";
+    if (drag !== undefined) finishDrag(isDone);
+    else if (isDone && press?.id === event.pointerId && !dragging) {
+      const point = readPress(event);
+      if (point !== undefined) getOptions().onPress?.(point);
     }
 
     if (pointers.size > 0) return;
@@ -161,6 +265,7 @@ export const attachViewportGestures = (
   element.addEventListener("pointermove", onPointerMove);
   element.addEventListener("pointerup", onPointerEnd);
   element.addEventListener("pointercancel", onPointerEnd);
+  window.addEventListener("keydown", onKeyDown, { capture: true });
   // Touches scroll rows; the rest is for gestures.
   element.style.touchAction = "pan-y";
 
@@ -170,5 +275,7 @@ export const attachViewportGestures = (
     element.removeEventListener("pointermove", onPointerMove);
     element.removeEventListener("pointerup", onPointerEnd);
     element.removeEventListener("pointercancel", onPointerEnd);
+    window.removeEventListener("keydown", onKeyDown, { capture: true });
+    finishDrag(false);
   };
 };

@@ -1,5 +1,17 @@
 /** Measures the engine on synthetic records. Run `pnpm build` first: it measures what is published. */
-import { createTimeline, standardTimelineFeatures } from "@timeline/core";
+import {
+  createTimeline,
+  editableTimelineFeatures,
+  genericEditingFeature,
+  standardTimelineFeatures,
+  timelineFeatures,
+} from "@timeline/core";
+
+const features = timelineFeatures({
+  ...standardTimelineFeatures(),
+  ...editableTimelineFeatures(),
+  genericEditing: genericEditingFeature,
+});
 
 const TRACKS = 200;
 const ROUNDS = 15;
@@ -66,7 +78,7 @@ const rows = [100, 1_000, 10_000, 100_000].flatMap((count) =>
     const records = createRecords(count, duration);
     const create = () =>
       createTimeline({
-        features: standardTimelineFeatures(),
+        features,
         ...records,
         openEnd: 10_000,
         getTrackParent: (track) => track.data.parentId,
@@ -83,6 +95,25 @@ const rows = [100, 1_000, 10_000, 100_000].flatMap((count) =>
     const first = measure(() => draw(create()));
     const timeline = create();
     draw(timeline);
+
+    const edited = createTimeline({
+      features,
+      ...records,
+      contentOwner: "timeline",
+      openEnd: 10_000,
+      getTrackParent: (track) => track.data.parentId,
+      initialState: {
+        range: { start: 4_000, end: 5_000 },
+        viewportSize: { width: 1_400, height: 800 },
+      },
+    });
+    draw(edited);
+    const gesture = edited.beginMove(["i1", "i2", "i3"]);
+    const drag = measure((round) => {
+      gesture.update({ delta: round * 3, trackId: `t${(round % 5) + 1}` });
+      draw(edited);
+    });
+    gesture.cancel();
 
     return {
       items: count,
@@ -115,6 +146,11 @@ const rows = [100, 1_000, 10_000, 100_000].flatMap((count) =>
       "open end": measure((round) => {
         timeline.setOptions((options) => ({ ...options, openEnd: 10_000 + round }));
         draw(timeline);
+      }),
+      drag,
+      edit: measure((round) => {
+        edited.moveItem("i1", { start: round * 5 });
+        draw(edited);
       }),
       collapse: measure((round) => {
         timeline.toggleTrackExpanded(`t${(round % 10) * 10}`);

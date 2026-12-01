@@ -46,23 +46,28 @@ Contracts are generic over the timeline they read: a contribution declares its t
 state, options and members it names. `contributions` are static; `contributeOptions` computes those
 that depend on options.
 
-| Owner       | Option                                | Decides                                   |
-| ----------- | ------------------------------------- | ----------------------------------------- |
-| content     | `trackSources`, `itemSources`         | Records computed beside the application's |
-| content     | `horizonSources`                      | How far open items extend                 |
-| visibility  | `trackOrders`, `trackRules`           | Which tracks are shown, in which order    |
-| visibility  | `itemRules`, `itemProjections`        | Which items are, and in place of hidden   |
-| visibility  | `trackOutlines`                       | Levels, and what opens and closes         |
-| viewport    | `rangeConstraints`, `rangeHandlers`   | Which ranges are shown, what reacts to it |
-| layout      | `layoutStrategies`                    | Places of overlapping items               |
-| layout      | `trackLayoutRules`, `itemLayoutRules` | Heights, policies, roles, lanes           |
-| layout      | `trackResizers`, `paintOrders`        | Heights changed by hand, what is above    |
-| aggregation | `aggregationStrategies`               | Summaries of hidden items                 |
-| selection   | `selectionRules`                      | What can be selected                      |
-| clock       | `tickHandlers`                        | What moves with the current time          |
-| playback    | `playbackLimits`                      | What can be played                        |
-| markers     | `markerSources`                       | Times annotated                           |
-| overlays    | `overlaySources`                      | Lines and regions drawn with the items    |
+| Owner       | Option                                | Decides                                       |
+| ----------- | ------------------------------------- | --------------------------------------------- |
+| content     | `trackSources`, `itemSources`         | Records computed beside the application's     |
+| content     | `horizonSources`                      | How far open items extend                     |
+| content     | `itemReplacements`                    | Items presented otherwise than they are       |
+| visibility  | `trackOrders`, `trackRules`           | Which tracks are shown, in which order        |
+| visibility  | `itemRules`, `itemProjections`        | Which items are, and in place of hidden       |
+| visibility  | `trackOutlines`                       | Levels, and what opens and closes             |
+| viewport    | `rangeConstraints`, `rangeHandlers`   | Which ranges are shown, what reacts to it     |
+| layout      | `layoutStrategies`                    | Places of overlapping items                   |
+| layout      | `trackLayoutRules`, `itemLayoutRules` | Heights, policies, roles, lanes               |
+| layout      | `trackResizers`, `paintOrders`        | Heights changed by hand, what is above        |
+| aggregation | `aggregationStrategies`               | Summaries of hidden items                     |
+| selection   | `selectionRules`                      | What can be selected                          |
+| view        | `itemGestures`, `itemFlags`           | What can be grabbed, what is told of items    |
+| editing     | `editRules`, `constraints`            | What people can edit, what updates may not do |
+| editing     | `editTransforms`                      | Where gestures take items                     |
+| snapping    | `snapSources`                         | Times that edits snap to                      |
+| clock       | `tickHandlers`                        | What moves with the current time              |
+| playback    | `playbackLimits`                      | What can be played                            |
+| markers     | `markerSources`                       | Times annotated                               |
+| overlays    | `overlaySources`                      | Lines and regions drawn with the items        |
 
 Beside options, a feature brings types of records, members of their definitions, state by key (with
 how each is checked and reconciled with the content), members of the timeline, and effects.
@@ -95,9 +100,26 @@ are strategies; the cursor, markers and the selected region are overlay sources.
 
 ## Decisions
 
-**Records are the application's.** The timeline indexes what it is given and never writes it: records
-that hold the same keep their identity, and a refused set changes nothing. Drafts, change journals and
-history come with editing.
+**Records have one owner.** The application's by default: the timeline indexes what it is given, and
+proposes changes of it, whole, to `onContentChange`; they are made when the application gives them back.
+With `contentOwner: "timeline"`, it starts with what it is given and changes it itself. There are never
+two writable copies. Records that hold the same keep their identity, and a refused set changes nothing.
+
+**Updates are drafts.** `update(recipe)` reads and changes a draft that costs what it changes, whatever
+the timeline holds; features check it as it would be made (`checkUpdate`); it is made whole, or not at
+all, and tells every change in order. `dryRun` is the same without making it, which is what previews are.
+
+**Editing is what types say.** An item type gives `operations`; one it leaves out is not supported, and
+no write of a start and an end stands in for it. Another feature can give them to types it does not
+declare (`itemTypeMembers`), as `genericEditingFeature` does. Pointers, keys and the application run the
+same operations, with the same checks. Constraints read what an update changes: conflicts among what the
+application gives stay shown.
+
+**Gestures preview, then make one update.** A preview replaces items as presented, so layout, selection
+and renderers follow it knowing nothing of editing. It is checked on every move, and again at its end on
+the records as they are then; one whose records changed meanwhile is over, and overwrites nothing.
+Transforms, such as snapping, decide where it goes; rounding to the time unit comes last, always. The
+view only knows that items can be grabbed.
 
 **State is written one way, whoever owns it.** A key the application gives in `state` is its own for as
 long as the timeline lives: writing it only proposes a value, to `on<Key>Change`. What a proposal
@@ -138,7 +160,8 @@ points take no lane.
 so dropped renders and strict mode leave nothing behind.
 
 **Deferred**, until something needs them: overflow summaries (`overflow: "summary"`), expanding into
-free lanes, persistence and history metadata of state, commands, sorting and grouping, and playback by
+free lanes, persistence of state, history (updates tell all it needs), linked items and reconciliation of
+updates, commands, sorting and grouping, and playback by
 whole frames (a driver's fractions of frames, with the media editor).
 
 ## Typing notes
@@ -152,8 +175,10 @@ function that says what it returns.
 
 `pnpm bench`, Apple M5 Pro, Node 24, 200 nested tracks, dense overlaps, medians in milliseconds.
 
-| Items   | Create and draw | Pan  | Zoom | Cursor | Refresh one item | Move the horizon | Collapse |
-| ------- | --------------- | ---- | ---- | ------ | ---------------- | ---------------- | -------- |
-| 1,000   | 0.8             | 0.01 | 0.01 | < 0.01 | 0.3              | 0.1              | 0.1      |
-| 10,000  | 6.7             | 0.01 | 0.01 | < 0.01 | 2.6              | 0.1              | 0.2      |
-| 100,000 | 99              | 0.03 | 0.03 | < 0.01 | 31               | 0.7              | 0.1      |
+| Items   | Create and draw | Pan  | Zoom | Cursor | Move the horizon | Collapse | Drag 3 items | Edit one | Refresh one |
+| ------- | --------------- | ---- | ---- | ------ | ---------------- | -------- | ------------ | -------- | ----------- |
+| 1,000   | 0.8             | 0.01 | 0.01 | < 0.01 | 0.1              | 0.1      | 0.4          | 0.4      | 0.3         |
+| 10,000  | 6.5             | 0.01 | 0.01 | < 0.01 | 0.1              | 0.1      | 2            | 2.7      | 2.5         |
+| 100,000 | 103             | 0.03 | 0.03 | < 0.01 | 0.7              | 0.1      | 16           | 36       | 29          |
+
+A drag is a move of the pointer: snapped, previewed, checked, laid out and drawn.

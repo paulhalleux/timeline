@@ -44,6 +44,8 @@ export interface ItemRendererProps<Item extends TimelineItem = TimelineItem> {
   readonly selected: boolean;
   /** Whether keys act on it. */
   readonly focused: boolean;
+  /** What is particular to it, as features tell, such as `"preview"` or `"refused"`. */
+  readonly flags: readonly string[];
 }
 
 /**

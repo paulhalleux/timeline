@@ -48,10 +48,31 @@ export {
   getPresentedItems,
   getPresentedTracks,
   type HorizonSource,
+  type ItemReplacement,
   type ItemSource,
   type TrackSource,
 } from "./features/content/content.ts";
 export { type CursorApi, cursorFeature, type CursorState } from "./features/cursor/cursor.ts";
+export { EDIT_ORIGIN, editingFeature, type EditingTimeline } from "./features/editing/editing.ts";
+export { limitOverlaps, type OverlapLimit } from "./features/editing/overlaps.ts";
+export {
+  type ConstraintContext,
+  type EditConstraint,
+  type EditGesture,
+  EDITING_CODES,
+  type EditingApi,
+  type EditingItemDefinition,
+  type EditingOptions,
+  type EditingState,
+  type EditingTrackDefinition,
+  type EditPreview,
+  type EditProposal,
+  type EditRule,
+  type EditTransform,
+  type ItemOperationName,
+  type ItemOperations,
+  type MoveTarget,
+} from "./features/editing/types.ts";
 export {
   type ExpansionApi,
   expansionFeature,
@@ -178,9 +199,26 @@ export {
   type TrackSizing,
 } from "./features/sizing/sizing.ts";
 export {
+  type SnapCandidate,
+  type SnappingApi,
+  snappingFeature,
+  type SnappingOptions,
+  type SnappingState,
+  type SnappingTimeline,
+  type SnapQuery,
+  type SnapSource,
+} from "./features/snapping/snapping.ts";
+export {
   anchorScroll,
   findRowIndex,
+  findRowItems,
+  type GesturePoint,
   getViewItems,
+  type ItemFlagSource,
+  type ItemGesture,
+  type ItemGestureSource,
+  type ItemGrab,
+  type ItemZone,
   type ScrollAlignment,
   type ViewApi,
   viewFeature,
@@ -189,6 +227,7 @@ export {
   type ViewTimeline,
 } from "./features/view/view.ts";
 export {
+  getTicks,
   getTimeScale,
   type RangeChange,
   type RangeChangeOptions,
@@ -223,12 +262,21 @@ export {
 export { clockHorizonFeature } from "./integrations/clock-horizon.ts";
 export { clockOverlayFeature } from "./integrations/clock-overlay.ts";
 export { cursorOverlayFeature } from "./integrations/cursor-overlay.ts";
+export { cursorSnapsFeature } from "./integrations/cursor-snaps.ts";
+export { editingViewFeature } from "./integrations/editing-view.ts";
+export { GENERIC_EDITING_CODES, genericEditingFeature } from "./integrations/generic-editing.ts";
+export { itemSnapsFeature } from "./integrations/item-snaps.ts";
 export { layoutSelectionFeature } from "./integrations/layout-selection.ts";
 export { markerOverlaysFeature } from "./integrations/marker-overlays.ts";
+export { markerSnapsFeature } from "./integrations/marker-snaps.ts";
 export { selectionOverlayFeature } from "./integrations/selection-overlay.ts";
+export { snapOverlaysFeature } from "./integrations/snap-overlays.ts";
+export { tickSnapsFeature } from "./integrations/tick-snaps.ts";
 export {
   type AggregationFeatures,
   aggregationFeatures,
+  type EditableTimelineFeatures,
+  editableTimelineFeatures,
   type GenericRecordFeatures,
   genericRecordFeatures,
   type LiveTimelineFeatures,

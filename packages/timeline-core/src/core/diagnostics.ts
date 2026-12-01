@@ -20,6 +20,16 @@ export interface Diagnostic {
   readonly item?: string;
 }
 
+/** Codes of the problems for which the kernel refuses updates. */
+export const MUTATION_CODES = {
+  /** A record to change does not exist. */
+  NOT_FOUND: "NOT_FOUND",
+  /** A track to remove has items. */
+  TRACK_NOT_EMPTY: "TRACK_NOT_EMPTY",
+  /** The records are the application's, which takes no changes of them. */
+  CONTENT_NOT_OWNED: "CONTENT_NOT_OWNED",
+} as const;
+
 /** Codes of the problems for which the kernel refuses data. */
 export const DATA_CODES = {
   /** Two tracks, or two items, have the same id. */

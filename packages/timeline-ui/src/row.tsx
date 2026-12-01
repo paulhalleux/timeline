@@ -1,6 +1,6 @@
 import { memo, type NamedExoticComponent, type ReactNode, useCallback } from "react";
 
-import type { FocusTarget, TrackRow, ViewItem } from "@timeline/core";
+import { type FocusTarget, isSameShallow, type TrackRow, type ViewItem } from "@timeline/core";
 import { useTimelineSelector } from "@timeline/react";
 
 import { ResizeHandle } from "./resize-handle.tsx";
@@ -54,6 +54,22 @@ const Item = memo(function Item({
     timeline,
     useCallback((current: DrawnTimeline) => current.isItemSelected(id), [id]),
   );
+  const flags = useTimelineSelector(
+    timeline,
+    useCallback((current: DrawnTimeline) => current.getItemFlags(id), [id]),
+  );
+  const canGrab = useTimelineSelector(
+    timeline,
+    useCallback(
+      (current: DrawnTimeline) => ({
+        body: current.canGrabItem(id, "body"),
+        start: current.canGrabItem(id, "start"),
+        end: current.canGrabItem(id, "end"),
+      }),
+      [id],
+    ),
+    isSameShallow,
+  );
   const label = getItemLabel?.(item) ?? id;
   const render = itemRenderers?.[item.type];
   const isPoint = extent.kind === "point";
@@ -78,6 +94,8 @@ const Item = memo(function Item({
       data-type={item.type}
       data-selected={selected ? "" : undefined}
       data-focused={focused ? "" : undefined}
+      data-flags={flags.length === 0 ? undefined : flags.join(" ")}
+      data-grab={canGrab.body ? "" : undefined}
       data-clipped-start={view.clippedStart ? "" : undefined}
       data-clipped-end={view.clippedEnd ? "" : undefined}
       style={style}
@@ -87,8 +105,10 @@ const Item = memo(function Item({
           {!isPoint && <span className="tl-bar-label">{label}</span>}
         </div>
       ) : (
-        render({ item, view, selected, focused })
+        render({ item, view, selected, focused, flags })
       )}
+      {canGrab.start && !view.clippedStart && <div className="tl-grip" data-edge="start" />}
+      {canGrab.end && !view.clippedEnd && <div className="tl-grip" data-edge="end" />}
     </div>
   );
 });

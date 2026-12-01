@@ -108,3 +108,7 @@ button[aria-pressed="true"] {
     color: #ffd9d4;
   }
 }
+
+.tl-item[data-flags~="pending"] {
+  opacity: 0.55;
+}

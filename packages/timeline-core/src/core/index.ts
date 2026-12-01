@@ -3,6 +3,7 @@
  * import nothing else of it, and everything here is public, so that a feature of another package can
  * do what they do.
  */
+export { getChangedItems, type RecordChange } from "./changes.ts";
 export { type Content, type ContentChange, groupByTrack } from "./content.ts";
 export {
   type DeclaredItems,
@@ -14,8 +15,19 @@ export {
   type TrackTypeDefinitions,
   trackType,
 } from "./definitions.ts";
-export { DATA_CODES, type Diagnostic, type DiagnosticSeverity } from "./diagnostics.ts";
-export { TimelineDataError, TimelineDefinitionError, TimelineUsageError } from "./errors.ts";
+export {
+  DATA_CODES,
+  type Diagnostic,
+  type DiagnosticSeverity,
+  MUTATION_CODES,
+} from "./diagnostics.ts";
+export { type ItemChanges, refuse, type TimelineDraft } from "./draft.ts";
+export {
+  TimelineDataError,
+  TimelineDefinitionError,
+  TimelineMutationError,
+  TimelineUsageError,
+} from "./errors.ts";
 export { coverExtents, describeInvalidExtent, resolveExtent } from "./extents.ts";
 export type {
   DefinitionOptions,
@@ -67,4 +79,11 @@ export type {
   TimelineTrackOf,
   TrackOf,
 } from "./timeline-types.ts";
+export type {
+  ContentUpdate,
+  MutationResult,
+  UpdateContext,
+  UpdateOptions,
+  UpdateRefusal,
+} from "./updates.ts";
 export { functionalUpdate, isSameList, isSameShallow, isSameValue, type Updater } from "./utils.ts";

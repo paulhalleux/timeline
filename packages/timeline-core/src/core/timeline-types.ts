@@ -1,3 +1,4 @@
+import type { TimelineDraft } from "./draft.ts";
 import type {
   DefinitionOptions,
   FeatureApi,
@@ -13,6 +14,7 @@ import type { AnyTimelineFeature } from "./features.ts";
 import type { TemporalExtent, TimelineItem, TimelineTrack } from "./records.ts";
 import type { Resolve } from "./slots.ts";
 import type { TimeAdapter } from "./time-adapter.ts";
+import type { ContentUpdate, MutationResult, UpdateOptions, UpdateRefusal } from "./updates.ts";
 import type { Updater } from "./utils.ts";
 
 /**
@@ -72,6 +74,19 @@ export interface TimelineCoreOptions<
   readonly items: readonly Item[];
   /** How its time unit is presented; plain numbers by default. */
   readonly timeAdapter?: TimeAdapter | undefined;
+  /**
+   * Who holds the tracks and items: the application, by default, which gives them and is proposed changes
+   * of them; or the timeline, which starts with those it is given, and changes them itself. Read once,
+   * when the timeline is created.
+   */
+  readonly contentOwner?: "application" | "timeline" | undefined;
+  /**
+   * Called with each update of the records: what the timeline made, when it owns them; else what it
+   * proposes, which is made when the application gives it back in `tracks` and `items`.
+   *
+   * @param update - The update, or all those of a batch as one.
+   */
+  onContentChange?(update: ContentUpdate<Track, Item>): void;
 }
 
 /**
@@ -146,6 +161,41 @@ export interface TimelineCore<
    * state it starts with, stays as it is.
    */
   setOptions(updater: OptionsUpdater<TimelineCoreOptions<Track, Item> & Partial<Options>>): void;
+  /**
+   * Changes the records, atomically.
+   *
+   * @typeParam Result - What the recipe returns.
+   * @param recipe - Reads and changes a draft of the records. It must be synchronous.
+   * @param options - Options of the update.
+   * @returns The recipe's value and the changes, or why the update is refused: nothing it did is then kept.
+   * @throws TimelineUsageError when called inside another update, or when the recipe returns a promise.
+   * Any other error the recipe throws is rethrown, and the update discarded.
+   * @remarks The features' `checkUpdate` hooks read what the recipe leaves. When the application holds
+   * the records, the update is only proposed, to `onContentChange`.
+   */
+  update<Result>(
+    recipe: (draft: TimelineDraft<Track, Item>) => Result,
+    options?: UpdateOptions,
+  ): MutationResult<Result>;
+  /**
+   * Runs an update without making it, to learn whether it would be accepted, and what it would change.
+   *
+   * @typeParam Result - What the recipe returns.
+   * @param recipe - As for {@link TimelineCore.update}.
+   * @param options - As for {@link TimelineCore.update}.
+   * @returns The recipe's value and the changes it would make, or why it would be refused.
+   */
+  dryRun<Result>(
+    recipe: (draft: TimelineDraft<Track, Item>) => Result,
+    options?: UpdateOptions,
+  ): MutationResult<Result>;
+  /**
+   * Listens to the updates the timeline refuses, to tell people why. Dry runs are not reported.
+   *
+   * @param listener - Called after each refused update.
+   * @returns A function that stops listening.
+   */
+  subscribeRefusals(listener: (refusal: UpdateRefusal) => void): () => void;
   /**
    * Makes several changes as one: listeners hear of them once, and none is kept when it throws.
    *

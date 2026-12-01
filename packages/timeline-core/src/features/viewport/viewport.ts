@@ -239,6 +239,18 @@ const getTickModel = defineModel((timeline: ViewportTimeline) => {
 });
 
 /**
+ * Reads the ticks of the range a timeline shows.
+ *
+ * @param timeline - A timeline with {@link viewportFeature}.
+ * @param spacing - Least distance between major ticks, in pixels; 96 by default.
+ * @returns The ticks; the same list until they change.
+ */
+export const getTicks = (
+  timeline: ViewportTimeline,
+  spacing: number = DEFAULT_SPACING,
+): readonly TimeTick[] => getTickModel(timeline)(spacing);
+
+/**
  * Changes the range shown, as constraints let it.
  *
  * @param timeline - A timeline.
@@ -340,7 +352,7 @@ export const viewportFeature: TimelineFeature<{
     return {
       getRange: () => timeline.getFeatureState("range"),
       getTimeScale: () => getTimeScale(timeline),
-      getTicks: (spacing = DEFAULT_SPACING) => getTickModel(timeline)(spacing),
+      getTicks: (spacing) => getTicks(timeline, spacing),
       zoomTo: (range, options) => changeRange(timeline, () => range, options),
       zoomBy: (factor, anchor) =>
         changeRange(

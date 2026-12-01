@@ -92,6 +92,56 @@ const revealFocused = (timeline: DrawnTimeline): void => {
   else timeline.scrollToTrack(focused.id);
 };
 
+/** How a key moves what is focused, in time and in tracks. */
+const NUDGES: Readonly<Record<string, { readonly steps: number; readonly rows: number }>> = {
+  ArrowLeft: { steps: -1, rows: 0 },
+  ArrowRight: { steps: 1, rows: 0 },
+  ArrowUp: { steps: 0, rows: -1 },
+  ArrowDown: { steps: 0, rows: 1 },
+};
+
+/** Least distance a key moves what is focused by, in pixels. */
+const NUDGE_SPACING = 6;
+
+/**
+ * Moves the item focused, with Shift and the arrows, as a pointer dragging it would; with Alt, its end.
+ *
+ * @param timeline - The timeline.
+ * @param event - The key pressed.
+ * @returns Whether it did.
+ */
+const nudgeFocused = (
+  timeline: DrawnTimeline,
+  { key, altKey }: Pick<KeyboardEvent, "key" | "altKey">,
+): boolean => {
+  const focused = timeline.getFocused();
+  const nudge = NUDGES[key];
+  const scale = timeline.getTimeScale();
+  const item = focused?.kind === "item" ? timeline.getShownItem(focused.id) : undefined;
+  if (item === undefined || nudge === undefined || scale === undefined) return false;
+
+  const { rows } = timeline.getLayoutModel();
+  const row = timeline.getTrackRow(item.trackId);
+  const placed = row?.items.find(({ id }) => id === item.id);
+  const gesture = timeline.grabItem(item.id, altKey ? "end" : "body", 0);
+  if (row === undefined || placed === undefined || gesture === undefined) return false;
+
+  // A step that people see, of the ticks that are drawn.
+  const least = scale.toTime(NUDGE_SPACING) - scale.toTime(0);
+  const [first, second] = timeline.getTicks(NUDGE_SPACING * 4);
+  const step = first && second ? Math.max(least, second.time - first.time) : least;
+
+  gesture.update({
+    time: nudge.steps * step,
+    trackId: rows[row.index + nudge.rows]?.track.id,
+    free: true,
+  });
+  gesture.end();
+  timeline.revealItem(item.id);
+
+  return true;
+};
+
 /**
  * Acts on a key pressed.
  *
@@ -101,6 +151,7 @@ const revealFocused = (timeline: DrawnTimeline): void => {
  */
 const act = (timeline: DrawnTimeline, event: KeyboardEvent): boolean => {
   const { key, ctrlKey, metaKey, altKey } = event;
+  if (event.shiftKey && nudgeFocused(timeline, event)) return true;
   if (altKey) return resizeFocusedTrack(timeline, key);
 
   if (key === " " || key === "Enter") {

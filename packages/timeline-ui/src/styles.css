@@ -63,6 +63,44 @@
   cursor: grabbing;
 }
 
+.tl-item[data-grab] {
+  cursor: grab;
+}
+
+.tl-root[data-timeline-dragging] .tl-item {
+  cursor: grabbing;
+}
+
+.tl-grip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 7px;
+  cursor: ew-resize;
+}
+
+.tl-grip[data-edge="start"] {
+  left: 0;
+}
+
+.tl-grip[data-edge="end"] {
+  right: 0;
+}
+
+.tl-item[data-flags~="preview"] {
+  opacity: 0.85;
+}
+
+/* What would be refused is told by its pattern, not by its color alone. */
+.tl-item[data-flags~="refused"] > :first-child {
+  border: 2px dashed var(--tl-cursor);
+  background-image: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--tl-cursor) 30%, transparent) 0 4px,
+    transparent 4px 9px
+  );
+}
+
 .tl-top {
   position: sticky;
   z-index: 30;
@@ -157,6 +195,10 @@
 
 .tl-overlay[data-role="cursor"] {
   border-left: 2px solid var(--tl-cursor);
+}
+
+.tl-overlay[data-role="snap"] {
+  border-left: 1px solid var(--tl-accent);
 }
 
 .tl-overlay[data-role="now"] {

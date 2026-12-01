@@ -72,12 +72,32 @@ export interface HorizonSource<Timeline extends TimelineCore = TimelineCore> {
   getOpenEnd(item: TimelineItem, timeline: Timeline): number | undefined;
 }
 
+/**
+ * Presents items otherwise than they are, such as where an edit in progress would take them.
+ *
+ * @typeParam Timeline - What it reads of the timeline: its state, options and members.
+ */
+export interface ItemReplacement<Timeline extends TimelineCore = TimelineCore> {
+  /**
+   * @param timeline - The timeline.
+   * @returns The item presented for each id: another one for an item that exists, `null` to present none,
+   * or one that does not exist.
+   * @remarks It must be pure: it is asked again when something it read changes.
+   */
+  getReplacements(timeline: Timeline): ReadonlyMap<string, TimelineItem | null>;
+}
+
 /** Options of {@link contentFeature}. */
 export interface ContentOptions extends RecordSlots {
   /** Tracks presented beside the application's, by an id of their own. */
   readonly trackSources?: Readonly<Record<string, TrackSource>> | undefined;
   /** Items presented beside the application's, by an id of their own. */
   readonly itemSources?: Readonly<Record<string, ItemSource>> | undefined;
+  /**
+   * Items presented otherwise than they are, by an id of their own: the last counts. Those they replace
+   * stay selected, and as they are in the timeline.
+   */
+  readonly itemReplacements?: Readonly<Record<string, ItemReplacement>> | undefined;
   /**
    * How far open items are known to extend, such as the last time observed, by an id of their own: the
    * first that knows counts, then `openEnd`.
@@ -175,13 +195,8 @@ const keepList = <Entry>(
 ): readonly Entry[] =>
   previous !== undefined && isSameList(previous, next) ? previous : Object.freeze(next);
 
-/**
- * Reads what a timeline presents: the application's records, and those sources compute.
- *
- * @param timeline - Any timeline, with {@link contentFeature} or not.
- * @returns The content, the same until it changes.
- */
-export const getContentModel: Model<ContentTimeline, ContentModel> = defineModel(
+/** Reads the application's records, and those sources compute. */
+const getSourcedContent = defineModel(
   (timeline: ContentTimeline, previous: ContentModel | undefined): ContentModel => {
     const trackSources = Object.entries(timeline.getOption("trackSources") ?? {});
     const itemSources = Object.entries(timeline.getOption("itemSources") ?? {});
@@ -229,6 +244,63 @@ export const getContentModel: Model<ContentTimeline, ContentModel> = defineModel
     });
   },
   { isEqual: isSameShallow },
+);
+
+/** Reads the items presented otherwise than they are. */
+const getReplacements = defineModel(
+  (
+    timeline: ContentTimeline,
+    previous: ReadonlyMap<string, TimelineItem | null> | undefined,
+  ): ReadonlyMap<string, TimelineItem | null> => {
+    const replacements = new Map<string, TimelineItem | null>();
+    for (const source of Object.values(timeline.getOption("itemReplacements") ?? {})) {
+      for (const [id, item] of source.getReplacements(timeline)) replacements.set(id, item);
+    }
+
+    return keepEntries(previous, replacements);
+  },
+);
+
+/**
+ * Reads what a timeline presents: the application's records, those sources compute, and what replaces
+ * some of them.
+ *
+ * @param timeline - Any timeline, with {@link contentFeature} or not.
+ * @returns The content, the same until it changes.
+ */
+export const getContentModel: Model<ContentTimeline, ContentModel> = defineModel(
+  (timeline: ContentTimeline): ContentModel => {
+    const content = getSourcedContent(timeline);
+    const replacements = getReplacements(timeline);
+    if (replacements.size === 0) return content;
+
+    const itemsById = new Map(content.itemsById);
+    const changedTracks = new Set<string>();
+    for (const [id, item] of replacements) {
+      const replaced = itemsById.get(id);
+      if (replaced !== undefined) changedTracks.add(replaced.trackId);
+
+      if (item === null || !content.tracksById.has(item.trackId)) itemsById.delete(id);
+      else {
+        itemsById.set(id, item);
+        changedTracks.add(item.trackId);
+      }
+    }
+
+    // Only the tracks concerned are listed again.
+    const items = [...itemsById.values()];
+    const itemsByTrack = new Map(content.itemsByTrack);
+    const replacing = [...replacements.values()].filter((item) => item !== null);
+    for (const trackId of changedTracks) {
+      const kept = (content.itemsByTrack.get(trackId) ?? []).filter(
+        ({ id }) => !replacements.has(id),
+      );
+      const arrived = replacing.filter((item) => item.trackId === trackId);
+      itemsByTrack.set(trackId, Object.freeze([...kept, ...arrived]));
+    }
+
+    return Object.freeze({ ...content, items, itemsById, itemsByTrack });
+  },
 );
 
 /**

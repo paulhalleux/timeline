@@ -3,7 +3,9 @@ import { type ReactNode, useMemo, useState } from "react";
 import {
   type AggregateData,
   aggregationFeatures,
+  editableTimelineFeatures,
   elapsedMilliseconds,
+  genericEditingFeature,
   type OverlapPolicy,
   sizingFeature,
   standardTimelineFeatures,
@@ -32,6 +34,11 @@ const features = timelineFeatures({
   ...standardTimelineFeatures(),
   ...aggregationFeatures(),
   sizing: sizingFeature,
+});
+const editableFeatures = timelineFeatures({
+  ...features,
+  ...editableTimelineFeatures(),
+  genericEditing: genericEditingFeature,
 });
 const adapter = elapsedMilliseconds();
 
@@ -121,12 +128,15 @@ const Execution = (): ReactNode => {
   );
 };
 
-/** A large timeline, whose state is its own. */
+/** A large timeline, whose state and records are its own: they are edited in place. */
 const Large = ({ itemCount }: { readonly itemCount: number }): ReactNode => {
   const data = useMemo(() => createLargeData(500, itemCount), [itemCount]);
+  const [edits, setEdits] = useState(0);
   const timeline = useTimeline({
-    features,
+    features: editableFeatures,
     ...data,
+    contentOwner: "timeline",
+    onContentChange: () => setEdits((count) => count + 1),
     timeAdapter: adapter,
     getTrackParent: (track) => track.data.parentId,
     defaultTrackLayout: {
@@ -155,7 +165,9 @@ const Large = ({ itemCount }: { readonly itemCount: number }): ReactNode => {
         >
           Go to track 438
         </button>
-        <output>{selected} selected</output>
+        <output>
+          {selected} selected · {edits} edits
+        </output>
       </header>
       <TimelineView
         timeline={timeline}

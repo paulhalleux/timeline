@@ -6,7 +6,9 @@ import { type Content, createContent, EMPTY_CONTENT, NO_ITEMS } from "./content.
 import { contributeOptions, type UntypedOptions } from "./contributions.ts";
 import { createDefinitionRegistry } from "./definition-registry.ts";
 import { createDerived } from "./derived.ts";
-import { TimelineDefinitionError, TimelineUsageError } from "./errors.ts";
+import { type Diagnostic, MUTATION_CODES } from "./diagnostics.ts";
+import { createDraft, type DraftHandle, type TimelineDraft } from "./draft.ts";
+import { TimelineDefinitionError, TimelineMutationError, TimelineUsageError } from "./errors.ts";
 import { collectStateRules, getChangeHandlerName, type UntypedState } from "./feature-state.ts";
 import type { FeatureApi, TimelineFeatureMap } from "./feature-types.ts";
 import { type AnyTimelineFeature, collectDefaultOptions, resolveFeatures } from "./features.ts";
@@ -20,6 +22,7 @@ import type {
   TimelineCoreOptions,
   TimelineOptions,
 } from "./timeline-types.ts";
+import type { ContentUpdate, MutationResult, UpdateOptions, UpdateRefusal } from "./updates.ts";
 import { functionalUpdate, isSameList, isSameShallow } from "./utils.ts";
 
 /** Options of a timeline whose features are not known. */
@@ -50,8 +53,30 @@ interface Snapshot {
   readonly state: UntypedState;
 }
 
+/** A change in progress. */
+interface RunningChange {
+  /** What to go back to when it fails. */
+  readonly before: Snapshot;
+  /** Values of state to tell the application, by key. */
+  readonly reports: Map<string, unknown>;
+  /** Updates to tell the application. */
+  readonly updates: Pick<ContentUpdate, "changes" | "label" | "origin">[];
+  readonly refusals: UpdateRefusal[];
+  /** What was proposed so far of records the application holds. */
+  proposal: Content | undefined;
+}
+
+/** Name of the option called with updates of the records. */
+const CONTENT_HANDLER = "onContentChange";
+
 /** What a timeline is created with, read once. */
-const CREATION_OPTIONS = ["features", "trackTypes", "itemTypes", "initialState"] as const;
+const CREATION_OPTIONS = [
+  "features",
+  "trackTypes",
+  "itemTypes",
+  "initialState",
+  "contentOwner",
+] as const;
 
 /** The values of a timeline that have places of their own. */
 const STORED_OPTIONS: ReadonlySet<string> = new Set([
@@ -147,6 +172,36 @@ const createSlices = (source: () => UntypedState): ((key: string) => unknown) =>
 };
 
 /**
+ * @param value - What a recipe returned.
+ * @returns Whether it is a promise, or another thenable.
+ */
+const isThenable = (value: unknown): boolean =>
+  typeof value === "object" &&
+  value !== null &&
+  "then" in value &&
+  typeof value.then === "function";
+
+/**
+ * Makes the updates of a batch one.
+ *
+ * @param tracks - The tracks they leave.
+ * @param items - The items they leave.
+ * @param updates - The updates, in order.
+ * @returns What they make, described as the last one.
+ */
+const mergeUpdates = (
+  tracks: readonly TimelineTrack[],
+  items: readonly TimelineItem[],
+  updates: RunningChange["updates"],
+): ContentUpdate =>
+  Object.freeze({
+    ...updates.at(-1),
+    tracks,
+    items,
+    changes: Object.freeze(updates.flatMap(({ changes }) => changes)),
+  });
+
+/**
  * Creates a timeline; see {@link createTimeline}.
  *
  * @param initialOptions - Options of the timeline, and of its features.
@@ -218,15 +273,24 @@ const createUntypedTimeline = (initialOptions: UntypedTimelineOptions): UntypedT
 
   // Listeners are the timeline's own: those of an atom miss changes once they make one themselves.
   const listeners = new Set<() => void>();
+  const refusalListeners = new Set<(refusal: UpdateRefusal) => void>();
+  const ownsContent = initial.given.contentOwner === "timeline";
   let disposed = false;
   // The change in progress: what to go back to, and what to tell the application once it is made.
-  let running: { readonly before: Snapshot; readonly reports: Map<string, unknown> } | undefined;
+  let running: RunningChange | undefined;
+  let updating = false;
 
   const batch = <Result>(change: () => Result): Result => {
     if (disposed) throw new TimelineUsageError("The timeline is disposed.");
     if (running !== undefined) return change();
 
-    const current = { before: snapshotAtom.get(), reports: new Map<string, unknown>() };
+    const current: RunningChange = {
+      before: snapshotAtom.get(),
+      reports: new Map(),
+      updates: [],
+      refusals: [],
+      proposal: undefined,
+    };
     running = current;
 
     const outcomes: { readonly value: Result }[] = [];
@@ -245,9 +309,17 @@ const createUntypedTimeline = (initialOptions: UntypedTimelineOptions): UntypedT
       for (const listener of listeners) callIsolated(listener);
     }
 
-    for (const [key, value] of current.reports) {
-      const handler = snapshotAtom.get().options[getChangeHandlerName(key)];
+    const report = (name: string, value: unknown): void => {
+      const handler = snapshotAtom.get().options[name];
       if (isChangeHandler(handler)) handler(value);
+    };
+    for (const [key, value] of current.reports) report(getChangeHandlerName(key), value);
+    if (current.updates.length > 0) {
+      const { tracks, items } = current.proposal ?? snapshotAtom.get().content;
+      report(CONTENT_HANDLER, mergeUpdates(tracks, items, current.updates));
+    }
+    for (const refusal of current.refusals) {
+      for (const listener of refusalListeners) callIsolated(() => listener(refusal));
     }
 
     const [outcome] = outcomes;
@@ -273,10 +345,108 @@ const createUntypedTimeline = (initialOptions: UntypedTimelineOptions): UntypedT
     }
   };
 
+  /** Puts other content in place, and what the state holds of it in step. */
+  const writeContent = (content: Content): void => {
+    const snapshot = snapshotAtom.get();
+    if (content === snapshot.content) return;
+
+    snapshotAtom.set({ ...snapshot, content });
+    const change = Object.freeze({ previous: snapshot.content, current: content });
+    writeState(rules.reconcile(snapshotAtom.get().state, change));
+  };
+
+  /** Runs a recipe, and the features' checks, on a draft of the records. */
+  const prepare = <Result>(
+    recipe: (draft: TimelineDraft) => Result,
+    { check = true, origin }: UpdateOptions,
+  ):
+    | { readonly ok: true; readonly value: Result; readonly handle: DraftHandle }
+    | { readonly ok: false; readonly diagnostics: readonly Diagnostic[] } => {
+    if (updating) throw new TimelineUsageError("An update cannot start inside another update.");
+
+    // Updates of a batch build on each other, even those only proposed.
+    const handle = createDraft(running?.proposal ?? snapshotAtom.get().content, {
+      ...registry,
+      getTimeAdapter: () => readAdapter(),
+    });
+
+    updating = true;
+    try {
+      const value = recipe(handle.draft);
+      if (isThenable(value)) throw new TimelineUsageError("An update must be synchronous.");
+
+      const context = { reader: handle.draft, changes: handle.changes, origin };
+      const diagnostics =
+        check && handle.changes.length > 0
+          ? features.flatMap((feature) => feature.checkUpdate?.(context, timeline) ?? [])
+          : [];
+
+      return diagnostics.length > 0 ? { ok: false, diagnostics } : { ok: true, value, handle };
+    } catch (error) {
+      if (error instanceof TimelineMutationError) {
+        return { ok: false, diagnostics: error.diagnostics };
+      }
+
+      throw error;
+    } finally {
+      updating = false;
+      handle.close();
+    }
+  };
+
+  const update = <Result>(
+    recipe: (draft: TimelineDraft) => Result,
+    updateOptions: UpdateOptions = {},
+  ): MutationResult<Result> =>
+    batch(() => {
+      const { label, origin } = updateOptions;
+      const described = {
+        ...(label === undefined ? {} : { label }),
+        ...(origin === undefined ? {} : { origin }),
+      };
+      const refuseUpdate = (
+        diagnostics: readonly Diagnostic[],
+      ): { readonly ok: false; readonly diagnostics: readonly Diagnostic[] } => {
+        running?.refusals.push({ diagnostics, ...described });
+
+        return { ok: false, diagnostics };
+      };
+
+      const prepared = prepare(recipe, updateOptions);
+      if (!prepared.ok) return refuseUpdate(prepared.diagnostics);
+
+      const { value, handle } = prepared;
+      const { changes } = handle;
+      if (changes.length === 0) return { ok: true, value, changes };
+
+      const { options, content } = snapshotAtom.get();
+      if (!ownsContent && options[CONTENT_HANDLER] === undefined) {
+        return refuseUpdate([
+          {
+            code: MUTATION_CODES.CONTENT_NOT_OWNED,
+            message:
+              "The application holds the records, and takes no changes of them: give onContentChange.",
+            severity: "error",
+          },
+        ]);
+      }
+
+      const base = running?.proposal ?? content;
+      const { tracks, items } = handle.finish();
+      const next = createContent(base, tracks, items, registry);
+      if (ownsContent) writeContent(next);
+      else if (running !== undefined) running.proposal = next;
+      running?.updates.push({ changes, ...described });
+
+      return { ok: true, value, changes };
+    });
+
   const applyOptions = (given: UntypedTimelineOptions): void => {
     const previous = snapshotAtom.get();
+    // A timeline that owns its records only starts with those it is given.
     const isSameData =
-      given.tracks === previous.given.tracks && given.items === previous.given.items;
+      ownsContent ||
+      (given.tracks === previous.given.tracks && given.items === previous.given.items);
     const content = isSameData
       ? previous.content
       : createContent(previous.content, given.tracks, given.items, registry);
@@ -300,14 +470,11 @@ const createUntypedTimeline = (initialOptions: UntypedTimelineOptions): UntypedT
     snapshotAtom.set({
       given,
       options: resolveOptions(given, previous.options),
-      content,
+      content: previous.content,
       state: isSameShallow(previous.state, state) ? previous.state : Object.freeze(state),
     });
 
-    if (content === previous.content) return;
-
-    const change = Object.freeze({ previous: previous.content, current: content });
-    writeState(rules.reconcile(snapshotAtom.get().state, change));
+    writeContent(content);
   };
 
   const disposals = createCleanups();
@@ -368,6 +535,22 @@ const createUntypedTimeline = (initialOptions: UntypedTimelineOptions): UntypedT
         // Options are often given anew on every render: they stay the same while none changed.
         if (!isSameShallow(given, before)) applyOptions(given);
       });
+    },
+    update,
+    dryRun: (recipe, updateOptions = {}) => {
+      const prepared = prepare(recipe, updateOptions);
+
+      return prepared.ok
+        ? { ok: true, value: prepared.value, changes: prepared.handle.changes }
+        : prepared;
+    },
+    subscribeRefusals: (listener) => {
+      const entry = (refusal: UpdateRefusal): void => listener(refusal);
+      refusalListeners.add(entry);
+
+      return () => {
+        refusalListeners.delete(entry);
+      };
     },
     batch,
     subscribe: (listener) => {

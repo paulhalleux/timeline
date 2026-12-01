@@ -27,7 +27,7 @@ export interface DefinitionRegistry {
 const OWNED_MEMBERS: ReadonlySet<string> = new Set(["schema", "getExtent"]);
 
 /**
- * Merges the types features declare with the members the application adds to them.
+ * Merges the types features declare with the members other features, and the application, add to them.
  *
  * @typeParam Definition - The definitions.
  * @param kind - What they define, for messages.
@@ -42,6 +42,7 @@ const mergeDefinitions = <Definition extends object>(
   declarations: readonly {
     readonly name: string;
     readonly types: Readonly<Record<string, Definition>> | undefined;
+    readonly members: Readonly<Record<string, object | undefined>> | undefined;
   }[],
   members: Readonly<Record<string, object | undefined>>,
 ): Readonly<Record<string, Definition>> => {
@@ -62,9 +63,7 @@ const mergeDefinitions = <Definition extends object>(
     }
   }
 
-  for (const [type, added] of Object.entries(members)) {
-    if (added === undefined) continue;
-
+  const extend = (type: string, added: object, refuses: (member: string) => boolean): void => {
     const definition = definitions.get(type);
     if (definition === undefined) {
       throw new TimelineDefinitionError(`No feature declares the ${kind} type "${type}".`);
@@ -77,7 +76,25 @@ const mergeDefinitions = <Definition extends object>(
       );
     }
 
+    const taken = Object.keys(added).find((member) => member in definition && refuses(member));
+    if (taken !== undefined) {
+      throw new TimelineDefinitionError(
+        `"${taken}" of the ${kind} type "${type}" is given by two features.`,
+      );
+    }
+
     definitions.set(type, Object.freeze({ ...definition, ...added }));
+  };
+
+  for (const { members: added = {} } of declarations) {
+    for (const [type, given] of Object.entries(added)) {
+      if (given !== undefined) extend(type, given, () => true);
+    }
+  }
+
+  // The application decides over any feature.
+  for (const [type, given] of Object.entries(members)) {
+    if (given !== undefined) extend(type, given, () => false);
   }
 
   return Object.freeze(Object.fromEntries(definitions));
@@ -134,12 +151,20 @@ export const createDefinitionRegistry = (
 ): DefinitionRegistry => {
   const trackTypes = mergeDefinitions<TrackTypeDefinition>(
     "track",
-    features.map(({ name, trackTypes: types }) => ({ name, types })),
+    features.map(({ name, trackTypes: types, trackTypeMembers }) => ({
+      name,
+      types,
+      members: trackTypeMembers,
+    })),
     options.trackTypes ?? {},
   );
   const itemTypes = mergeDefinitions<ItemTypeDefinition>(
     "item",
-    features.map(({ name, itemTypes: types }) => ({ name, types })),
+    features.map(({ name, itemTypes: types, itemTypeMembers }) => ({
+      name,
+      types,
+      members: itemTypeMembers,
+    })),
     options.itemTypes ?? {},
   );
 

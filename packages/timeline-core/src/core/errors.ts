@@ -21,6 +21,26 @@ export class TimelineDataError extends Error {
 }
 
 /**
+ * Thrown to refuse an update: a record that does not exist, an item that cannot be moved there.
+ *
+ * @remarks Recipes throw it inside `timeline.update`, which catches it, keeps nothing of the update, and
+ * returns the diagnostics.
+ */
+export class TimelineMutationError extends Error {
+  /** Every problem found. */
+  readonly diagnostics: readonly Diagnostic[];
+
+  /**
+   * @param diagnostics - Problems found; the first one's message becomes the error message.
+   */
+  constructor(diagnostics: readonly Diagnostic[]) {
+    super(diagnostics[0]?.message ?? "The change was refused.");
+    this.name = "TimelineMutationError";
+    this.diagnostics = diagnostics;
+  }
+}
+
+/**
  * Thrown when the timeline is used in a way it does not support, such as a state no feature keeps,
  * a range that is empty, or an item that does not exist.
  *
