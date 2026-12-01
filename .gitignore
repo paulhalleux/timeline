@@ -1,4 +1,7 @@
 node_modules
-packages/*/dist
-apps/*/dist
+dist
+coverage
+*.tsbuildinfo
 .idea
+.DS_Store
+examples/custom-features/externalized
