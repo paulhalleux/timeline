@@ -42,6 +42,8 @@ export type OverlapPolicy =
        * those they are connected to by overlaps do (`"component"`).
        */
       readonly allocation?: "track" | "component";
+      /** Whether items also take the lanes below theirs that are free for all of their time; not by default. */
+      readonly expandIntoFreeLanes?: boolean;
       readonly laneGap?: number;
       /** Least height of a lane. */
       readonly minLaneHeight?: number;
@@ -113,6 +115,8 @@ export interface LanePlacement {
   readonly top: number;
   readonly height: number;
   readonly lane?: number;
+  /** How many lanes it takes, when it is more than one. */
+  readonly laneSpan?: number;
 }
 
 /** What a strategy makes of the items of a track. */

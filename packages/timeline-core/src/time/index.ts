@@ -8,7 +8,6 @@ export {
 export { formatElapsed, formatMilliseconds } from "./format.ts";
 export { createFrameAdapter } from "./frame-adapter.ts";
 export {
-  assertRange,
   clampRange,
   describeInvalidRange,
   fitRange,
@@ -21,7 +20,13 @@ export {
 } from "./range.ts";
 export { createTimeScale, type TimeScale } from "./scale.ts";
 export {
-  assertTimecodeFormat,
+  addWallTime,
+  type CalendarDay,
+  fromWallTime,
+  getCalendarDays,
+  toWallTime,
+} from "./time-zone.ts";
+export {
   formatTimecode,
   type FrameRate,
   framesToSeconds,

@@ -1,5 +1,5 @@
 import type { Diagnostic } from "../../core/index.ts";
-import { assignLanes, compareIntervals, type LaneInterval } from "./lanes.ts";
+import { assignLanes, compareIntervals, expandLanes, type LaneInterval } from "./lanes.ts";
 import {
   LAYOUT_CODES,
   type LanePlacement,
@@ -75,20 +75,27 @@ export const shareStrategy: LayoutStrategy<PolicyOf<"share">> = {
     const height = least > 0 ? Math.max(asked, needed) : asked;
     let dropped = false;
 
+    const getLaneCount = (id: string): number =>
+      policy.allocation === "component"
+        ? (assignment.componentLanes[assignment.components.get(id) ?? 0] ?? 1)
+        : assignment.laneCount;
+    const spans =
+      policy.expandIntoFreeLanes === true
+        ? expandLanes(items, assignment, getLaneCount)
+        : undefined;
+
     const placements = new Map<string, LanePlacement>();
     for (const [id, lane] of assignment.lanes) {
-      const component = assignment.components.get(id) ?? 0;
-      const count =
-        policy.allocation === "component"
-          ? (assignment.componentLanes[component] ?? 1)
-          : assignment.laneCount;
-      const divided = divideLanes(height, count, gap);
+      const divided = divideLanes(height, getLaneCount(id), gap);
+      const span = spans?.get(id) ?? 1;
+      const pitch = divided.laneHeight + divided.gap;
       dropped ||= divided.dropped;
 
       placements.set(id, {
-        top: lane * (divided.laneHeight + divided.gap),
-        height: divided.laneHeight,
+        top: lane * pitch,
+        height: span * pitch - divided.gap,
         lane,
+        ...(span === 1 ? {} : { laneSpan: span }),
       });
     }
 

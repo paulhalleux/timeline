@@ -43,6 +43,36 @@ const getStarts = (timeline: ReturnType<typeof createOwned>) =>
     .map(({ id, trackId }) => [id, trackId, timeline.getResolvedExtent(id)?.start]);
 
 describe("historyFeature", () => {
+  it("makes one step of updates with the same merge key that follow each other", () => {
+    const timeline = createOwned();
+    const nudge = (id: string) => {
+      const gesture = timeline.beginMove([id]);
+      gesture.update({ delta: 1 });
+      gesture.end({ mergeKey: `nudge:${id}` });
+    };
+    const getSteps = () => timeline.getHistory().past.length;
+    nudge("x");
+    nudge("x");
+    nudge("x");
+    expect(getSteps()).toBe(1);
+    nudge("y");
+    nudge("x");
+    expect(getSteps()).toBe(3);
+    timeline.moveItem("x", { start: 8 });
+    timeline.moveItem("x", { start: 9 });
+    expect(getSteps()).toBe(5);
+
+    for (let count = 0; count < 4; count += 1) timeline.undo();
+    expect(getStarts(timeline)[0]).toEqual(["x", "a", 3]);
+    // What was undone is forgotten, so a step starts again.
+    nudge("x");
+    expect(getSteps()).toBe(2);
+    timeline.undo();
+    timeline.undo();
+    expect(getStarts(timeline)[0]).toEqual(["x", "a", 0]);
+    expect(getSteps()).toBe(0);
+  });
+
   it("undoes and does again, putting records back as they were, in order", () => {
     const timeline = createOwned();
     const before = timeline.getItems();

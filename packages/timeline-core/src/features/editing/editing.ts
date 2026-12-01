@@ -324,7 +324,7 @@ const beginGesture = (timeline: EditingTimeline, plan: GesturePlan): EditGesture
         });
       });
     },
-    end: () =>
+    end: ({ mergeKey } = {}) =>
       timeline.batch((): MutationResult<void> => {
         const isOutdated = !isCurrent();
         finish();
@@ -342,7 +342,11 @@ const beginGesture = (timeline: EditingTimeline, plan: GesturePlan): EditGesture
 
             plan.apply(draft, last.delta, last.trackId);
           },
-          { label: plan.label, origin: EDIT_ORIGIN },
+          {
+            label: plan.label,
+            origin: EDIT_ORIGIN,
+            ...(mergeKey === undefined ? {} : { mergeKey }),
+          },
         );
       }),
     cancel: () => timeline.batch(finish),
@@ -441,7 +445,17 @@ export const editingFeature: TimelineFeature<{
     const edit = <Result>(
       label: string,
       recipe: (draft: TimelineDraft) => Result,
-    ): MutationResult<Result> => timeline.update(recipe, { label, origin: EDIT_ORIGIN });
+    ): MutationResult<Result> =>
+      timeline.update(
+        (draft) => {
+          if (timeline.getOption("readOnly") === true) {
+            refuse(describe(EDITING_CODES.READ_ONLY, "The timeline is only to be read."));
+          }
+
+          return recipe(draft);
+        },
+        { label, origin: EDIT_ORIGIN },
+      );
 
     const moveItems: EditingApi["moveItems"] = (targets) =>
       edit("Move", (draft) => {
@@ -515,6 +529,7 @@ export const editingFeature: TimelineFeature<{
             resizeInDraft(timeline, draft, itemId, edge, (times[0] ?? 0) + delta),
         });
       },
+      edit,
       getEditPreview: () => timeline.getFeatureState("editPreview") ?? undefined,
     };
   },

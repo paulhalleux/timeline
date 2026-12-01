@@ -24,6 +24,16 @@ export type {
   HiddenItem,
 } from "./features/aggregation/types.ts";
 export {
+  CLIPBOARD_CODES,
+  type ClipboardApi,
+  clipboardFeature,
+  type ClipboardItemDefinition,
+  type ClipboardOptions,
+  type ClipboardState,
+  type CopyTarget,
+  type PasteTarget,
+} from "./features/clipboard/clipboard.ts";
+export {
   type ClockApi,
   clockFeature,
   type ClockOptions,
@@ -34,6 +44,13 @@ export {
   type TickHandler,
   type TimelineClock,
 } from "./features/clock/clock.ts";
+export {
+  type CommandsApi,
+  commandsFeature,
+  type CommandsOptions,
+  type TimelineCommand,
+} from "./features/commands/commands.ts";
+export { type KeyBinding, type KeyInput, matchesKey } from "./features/commands/keys.ts";
 export {
   CONTENT_CODES,
   type ContentApi,
@@ -94,6 +111,13 @@ export {
   type FollowState,
 } from "./features/follow/follow.ts";
 export {
+  type GroupData,
+  type GroupingApi,
+  groupingFeature,
+  type GroupingOptions,
+  type TrackGroup,
+} from "./features/grouping/grouping.ts";
+export {
   HISTORY_ORIGIN,
   type HistoryApi,
   type HistoryEntry,
@@ -112,10 +136,12 @@ export {
   type HierarchyModel,
   type HierarchyOptions,
   type HierarchyTimeline,
+  type TrackParentSource,
 } from "./features/hierarchy/hierarchy.ts";
 export {
   assignLanes,
   compareIntervals,
+  expandLanes,
   type LaneAssignment,
   type LaneInterval,
 } from "./features/layout/lanes.ts";
@@ -269,24 +295,34 @@ export {
   type VisibilityOptions,
   type VisibilityTimeline,
 } from "./features/visibility/visibility.ts";
+export { clipboardCommandsFeature } from "./integrations/clipboard-commands.ts";
 export { clockHorizonFeature } from "./integrations/clock-horizon.ts";
 export { clockOverlayFeature } from "./integrations/clock-overlay.ts";
 export { cursorOverlayFeature } from "./integrations/cursor-overlay.ts";
 export { cursorSnapsFeature } from "./integrations/cursor-snaps.ts";
+export { editingCommandsFeature } from "./integrations/editing-commands.ts";
 export { editingViewFeature } from "./integrations/editing-view.ts";
+export { expansionCommandsFeature } from "./integrations/expansion-commands.ts";
+export { genericClipboardFeature } from "./integrations/generic-clipboard.ts";
 export { GENERIC_EDITING_CODES, genericEditingFeature } from "./integrations/generic-editing.ts";
-export { itemSnapsFeature } from "./integrations/item-snaps.ts";
+export { historyCommandsFeature } from "./integrations/history-commands.ts";
 export { layoutSelectionFeature } from "./integrations/layout-selection.ts";
 export { markerOverlaysFeature } from "./integrations/marker-overlays.ts";
 export { markerSnapsFeature } from "./integrations/marker-snaps.ts";
+export { playbackCommandsFeature } from "./integrations/playback-commands.ts";
 export { selectionOverlayFeature } from "./integrations/selection-overlay.ts";
 export { snapOverlaysFeature } from "./integrations/snap-overlays.ts";
-export { tickSnapsFeature } from "./integrations/tick-snaps.ts";
+export { standardSnapsFeature } from "./integrations/standard-snaps.ts";
+export { viewportCommandsFeature } from "./integrations/viewport-commands.ts";
 export {
   type AggregationFeatures,
   aggregationFeatures,
+  type CommandFeatures,
+  commandFeatures,
   type EditableTimelineFeatures,
   editableTimelineFeatures,
+  type EditorFeatures,
+  editorFeatures,
   type GenericRecordFeatures,
   genericRecordFeatures,
   type LiveTimelineFeatures,

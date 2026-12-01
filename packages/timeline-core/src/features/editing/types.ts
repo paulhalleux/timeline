@@ -205,9 +205,10 @@ export interface EditGesture {
   /**
    * Makes the edit previewed, checked again on the records as they are now.
    *
+   * @param options - A key, making edits that share it one step of history, as a held arrow.
    * @returns The update's result.
    */
-  end(): MutationResult<void>;
+  end(options?: { readonly mergeKey?: string | undefined }): MutationResult<void>;
   /** Ends without changing anything. */
   cancel(): void;
 }
@@ -270,6 +271,15 @@ export interface EditingApi {
    * @returns The gesture; see {@link EditingApi.beginMove}.
    */
   beginResize(itemId: string, edge: "start" | "end"): EditGesture;
+  /**
+   * Makes an update for people, as every member of this feature does: refused when they only read.
+   *
+   * @typeParam Result - What the recipe returns.
+   * @param label - What it does.
+   * @param recipe - Changes a draft of the records.
+   * @returns The update's result.
+   */
+  edit<Result>(label: string, recipe: (draft: TimelineDraft) => Result): MutationResult<Result>;
   /**
    * @returns The edit in progress, if there is one.
    */

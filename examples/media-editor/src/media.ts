@@ -1,5 +1,8 @@
 import {
+  type ClipboardItemDefinition,
+  clipboardFeature,
   defineTimelineFeature,
+  type CopyTarget,
   type Diagnostic,
   type EditConstraint,
   editingFeature,
@@ -171,9 +174,23 @@ const captionOperations: ItemOperations<Caption> = {
 const getSpan = ({ data: { position, duration } }: TimelineItem<string, Span>) =>
   ({ kind: "interval", start: position, end: position + duration }) as const;
 
-const clip = itemType<ClipData, EditingItemDefinition>({
+/**
+ * Adds a copy of a clip or a caption: of a clip, the same part of the same asset.
+ *
+ * @param draft - The records.
+ * @param item - The clip or caption.
+ * @param target - Where its copy goes.
+ */
+const copySpan = <Data extends Span>(
+  draft: TimelineDraft,
+  item: TimelineItem<string, Data>,
+  { id, trackId, start }: CopyTarget,
+): void => draft.addItem({ ...item, id, trackId, data: { ...item.data, position: start } });
+
+const clip = itemType<ClipData, EditingItemDefinition & ClipboardItemDefinition>({
   getExtent: getSpan,
   operations: clipOperations,
+  copyItem: copySpan,
 });
 
 /** Nothing starts before the first frame. */
@@ -197,7 +214,7 @@ type MediaTrackDefinition = LayoutTrackDefinition & SizingTrackDefinition & Edit
 /** Tracks of media, clips and captions: what they are, and how they are edited. */
 export const mediaFeature = defineTimelineFeature({
   name: "media",
-  dependencies: [layoutFeature, editingFeature],
+  dependencies: [layoutFeature, editingFeature, clipboardFeature],
   trackTypes: {
     video: trackType<MediaTrackData, MediaTrackDefinition>({
       accepts: ["videoClip"],
@@ -222,10 +239,14 @@ export const mediaFeature = defineTimelineFeature({
   itemTypes: {
     videoClip: clip,
     audioClip: clip,
-    caption: itemType<CaptionData, EditingItemDefinition & LayoutItemDefinition>({
+    caption: itemType<
+      CaptionData,
+      EditingItemDefinition & LayoutItemDefinition & ClipboardItemDefinition
+    >({
       getExtent: getSpan,
       getLayout: ({ data }) => ({ lane: data.speaker }),
       operations: captionOperations,
+      copyItem: copySpan,
     }),
   },
   contributions: { constraints: { afterStart, oneClipAtOnce } },

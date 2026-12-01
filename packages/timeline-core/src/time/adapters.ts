@@ -4,6 +4,7 @@ import { getCalendarTicks, getClockTicks } from "./calendar-ticks.ts";
 import { formatElapsed, formatMilliseconds } from "./format.ts";
 import { getDuration } from "./range.ts";
 import { getDecimalStep, getLinearTicks, type TickStep } from "./ticks.ts";
+import { fromWallTime, toWallTime } from "./time-zone.ts";
 
 const SECOND = 1_000;
 const MINUTE = 60 * SECOND;
@@ -95,6 +96,8 @@ export interface EpochMillisecondsOptions {
   readonly timeZone?: string;
   /** A language, as a BCP 47 tag; that of the environment by default. */
   readonly locale?: string;
+  /** What edits and the cursor are rounded to, as clocks show it, in milliseconds, such as a quarter. */
+  readonly quantum?: number;
 }
 
 /**
@@ -107,7 +110,18 @@ export interface EpochMillisecondsOptions {
 export const epochMilliseconds = ({
   timeZone,
   locale,
+  quantum,
 }: EpochMillisecondsOptions = {}): TimeAdapter => {
+  const quantize = (time: number, step: number): number => {
+    const wall = toWallTime(time, timeZone);
+    const rounded = Math.round(wall / step) * step;
+    const sameOffset = time + rounded - wall;
+
+    // Clocks show some times twice: the nearest one is meant.
+    return toWallTime(sameOffset, timeZone) === rounded
+      ? sameOffset
+      : fromWallTime(rounded, timeZone);
+  };
   const createFormat = (parts: Intl.DateTimeFormatOptions): ((time: number) => string) => {
     const formatter = new Intl.DateTimeFormat(locale, { ...parts, timeZone, hourCycle: "h23" });
 
@@ -129,6 +143,7 @@ export const epochMilliseconds = ({
     unit: "ms",
     defaultDuration: DAY,
     minDuration: 1,
+    ...(quantum === undefined ? {} : { quantize: (time: number) => quantize(time, quantum) }),
     format: createFormat({
       day: "numeric",
       month: "short",

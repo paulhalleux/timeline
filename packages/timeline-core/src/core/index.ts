@@ -28,7 +28,7 @@ export {
   TimelineMutationError,
   TimelineUsageError,
 } from "./errors.ts";
-export { coverExtents, describeInvalidExtent, resolveExtent } from "./extents.ts";
+export { coverExtents, resolveExtent } from "./extents.ts";
 export type {
   DefinitionOptions,
   FeatureApi,
@@ -87,4 +87,4 @@ export type {
   UpdateOptions,
   UpdateRefusal,
 } from "./updates.ts";
-export { functionalUpdate, isSameList, isSameShallow, isSameValue, type Updater } from "./utils.ts";
+export { isSameList, isSameShallow, isSameValue, type Updater } from "./utils.ts";

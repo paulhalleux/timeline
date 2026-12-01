@@ -21,7 +21,8 @@ Three things enforce it:
 - Lint: features import the kernel through `core/index.ts`, which is published whole as
   `@timeline/core/kernel`; the kernel imports no feature; types are never asserted.
 - `examples/custom-features` copies the built-in features out of the package, compiles them against
-  the build, and runs the package's own tests on the copies.
+  the build, and runs the package's own tests on the copies; it also compiles and tests features
+  against the package as it would be published, out of the repository.
 - The renderer reads contracts (`DrawnTimeline`), and imports no feature.
 
 ## How a feature contributes
@@ -54,6 +55,7 @@ that depend on options.
 | visibility  | `trackOrders`, `trackRules`           | Which tracks are shown, in which order        |
 | visibility  | `itemRules`, `itemProjections`        | Which items are, and in place of hidden       |
 | visibility  | `trackOutlines`                       | Levels, and what opens and closes             |
+| hierarchy   | `trackParents`                        | Tracks nested in others                       |
 | viewport    | `rangeConstraints`, `rangeHandlers`   | Which ranges are shown, what reacts to it     |
 | layout      | `layoutStrategies`                    | Places of overlapping items                   |
 | layout      | `trackLayoutRules`, `itemLayoutRules` | Heights, policies, roles, lanes               |
@@ -65,6 +67,7 @@ that depend on options.
 | editing     | `editTransforms`                      | Where gestures take items                     |
 | snapping    | `snapSources`                         | Times that edits snap to                      |
 | history     | `historyRules`                        | Which updates are steps                       |
+| commands    | `commands`                            | What menus list, and keys run                 |
 | clock       | `tickHandlers`                        | What moves with the current time              |
 | playback    | `playbackLimits`                      | What can be played                            |
 | markers     | `markerSources`                       | Times annotated                               |
@@ -139,7 +142,8 @@ unknown or earlier. Their declared extent stays open.
 
 **History is made of updates.** A step is an update, so a gesture is one, and what is live, selected or
 shown is none. It keeps the records before and after, which share all that did not change, and puts them
-back in order, unchecked: what may not be done now was done then. Of records the application holds, a
+back in order, unchecked: what may not be done now was done then. Updates given the same `mergeKey`,
+following each other, are one step, as a key held down is. Of records the application holds, a
 proposal becomes a step once it gives them back, and records it gives otherwise clear the history rather
 than be overwritten by an undo.
 
@@ -171,9 +175,30 @@ points take no lane.
 **Construction starts nothing.** Features register effects with `onActivate`; React activates on mount,
 so dropped renders and strict mode leave nothing behind.
 
-**Deferred**, until something needs them: overflow summaries (`overflow: "summary"`), expanding into free
-lanes, persistence of state, merging steps of history, linked items and reconciliation of updates,
-commands, sorting and grouping; and of media, clips at other speeds, transitions and ripple edits.
+**Commands hold no logic.** They name operations, for menus and keys; each integration adds those of a
+feature, and the commands feature knows none. Renderers keep the keys that move about (arrows, Home,
+Space): they depend on what has the focus, and act first.
+
+**Copies are what types say**, as edits are: `copyItem` decides what of a payload a copy keeps. The
+clipboard is the timeline's own, and holds items as they were when copied.
+
+**Groups are presented, not stored**: computed tracks, and parents contributed to the hierarchy. They
+expand, collapse and are summarized as any track is, by features that know nothing of them. Sorting and
+filtering need no feature: `trackOrders`, `trackRules` and `itemRules` are options.
+
+**Calendars are the time adapter's, and the domain's.** The adapter labels and rounds (`quantum`) as
+clocks of its zone show; `getCalendarDays` and `addWallTime` count days as long as they are. What repeats
+is a record of the domain, expanded into the range shown.
+
+**Integrations are split where someone would want one half.** Snapping to items and to ticks was two
+features nobody took apart: it is one (`standardSnapsFeature`).
+
+**What is published is listed by a test** (`test/api.test.ts`): it changes knowingly. Beside what
+applications use, it holds what the built-in features copied out need, and no more of the kernel.
+
+**Deferred**, until something needs them: overflow summaries (`overflow: "summary"`), persistence of
+state, linked items and reconciliation of updates, pinned tracks, the system's clipboard, adapters for
+other frameworks; and of media, clips at other speeds, transitions and ripple edits.
 
 ## Typing notes
 

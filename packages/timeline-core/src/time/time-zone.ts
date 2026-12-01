@@ -30,7 +30,7 @@ const getFormatter = (timeZone: string | undefined): Intl.DateTimeFormat => {
  * @param timeZone - An IANA time zone, or `undefined` for that of the environment.
  * @returns What its wall clocks show then, as if it were a UTC time.
  */
-export const toWallTime = (time: number, timeZone: string | undefined): number => {
+export const toWallTime = (time: number, timeZone?: string): number => {
   const parts = new Map(
     getFormatter(timeZone)
       .formatToParts(time)
@@ -56,7 +56,7 @@ const DAY = 86_400_000;
  * @returns When they show it: the first time, when they do twice; the time after, when a change of
  * offset makes them skip it.
  */
-export const fromWallTime = (wall: number, timeZone: string | undefined): number => {
+export const fromWallTime = (wall: number, timeZone?: string): number => {
   const getOffset = (time: number): number => toWallTime(time, timeZone) - time;
 
   const before = wall - getOffset(wall - DAY);
@@ -66,3 +66,49 @@ export const fromWallTime = (wall: number, timeZone: string | undefined): number
 
   return toWallTime(after, timeZone) === wall ? after : before;
 };
+
+/** A day of a time zone, as long as its clocks make it. */
+export interface CalendarDay {
+  readonly start: number;
+  readonly end: number;
+  /** Day of the week: 1 for Monday, to 7 for Sunday. */
+  readonly weekday: number;
+}
+
+/**
+ * Lists the days of a time zone.
+ *
+ * @param range - A range, in milliseconds since the Unix epoch.
+ * @param timeZone - An IANA time zone; that of the environment without it.
+ * @returns The days that share some of it, whole.
+ */
+export const getCalendarDays = (
+  { start, end }: { readonly start: number; readonly end: number },
+  timeZone?: string,
+): readonly CalendarDay[] => {
+  const days: CalendarDay[] = [];
+  let wall = Math.floor(toWallTime(start, timeZone) / DAY) * DAY;
+
+  for (let from = fromWallTime(wall, timeZone); from < end;) {
+    const until = fromWallTime(wall + DAY, timeZone);
+    // The epoch is a Thursday.
+    const weekday = ((((wall / DAY + 3) % 7) + 7) % 7) + 1;
+    days.push({ start: from, end: until, weekday });
+    wall += DAY;
+    from = until;
+  }
+
+  return days;
+};
+
+/**
+ * Moves a time by what wall clocks show: a day later is the same time of the next day, whether it is 23,
+ * 24 or 25 hours later.
+ *
+ * @param time - Milliseconds since the Unix epoch.
+ * @param delta - How far clocks move, in milliseconds.
+ * @param timeZone - An IANA time zone; that of the environment without it.
+ * @returns The time.
+ */
+export const addWallTime = (time: number, delta: number, timeZone?: string): number =>
+  fromWallTime(toWallTime(time, timeZone) + delta, timeZone);

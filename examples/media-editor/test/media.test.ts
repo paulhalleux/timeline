@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  commandFeatures,
   createFrameAdapter,
   createTimeline,
   editableTimelineFeatures,
   EDITING_CODES,
-  historyFeature,
+  editorFeatures,
   timelineFeatures,
   viewerFeatures,
 } from "@timeline/core";
@@ -18,7 +19,8 @@ const create = () =>
     features: timelineFeatures({
       ...viewerFeatures(),
       ...editableTimelineFeatures(),
-      history: historyFeature,
+      ...commandFeatures(),
+      ...editorFeatures(),
       media: mediaFeature,
     }),
     tracks,
@@ -155,5 +157,18 @@ describe("tracks", () => {
     expect(new Set(timeline.getTrackRow("v1")?.items.map(({ height }) => height))).toEqual(
       new Set([68]),
     );
+  });
+
+  it("copies clips with what they show of their asset", () => {
+    const timeline = create();
+    timeline.copyItems(["drone"]);
+
+    expect(timeline.paste({ time: 900 })).toMatchObject({ ok: true, value: ["drone~2"] });
+    expect(getClip(timeline, "drone~2")).toEqual([900, ...getClip(timeline, "drone").slice(1)]);
+    // Clips of a track follow each other.
+    expect(timeline.paste({ time: 910 }).ok).toBe(false);
+    expect(timeline.paste({ time: 1500, trackId: "a2" }).ok).toBe(false);
+    timeline.undo();
+    expect(timeline.getItem("drone~2")).toBeUndefined();
   });
 });

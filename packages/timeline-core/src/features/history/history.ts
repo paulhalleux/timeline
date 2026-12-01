@@ -22,6 +22,8 @@ export interface HistoryEntry {
   readonly label: string | undefined;
   readonly before: Records;
   readonly after: Records;
+  /** Key of the updates that made it: the next one with the same is part of it. */
+  readonly mergeKey?: string | undefined;
 }
 
 /** What is done to a step. */
@@ -142,8 +144,18 @@ const apply = (
   entry: HistoryEntry,
 ): HistoryModel => {
   switch (action) {
-    case "record":
-      return { past: [...past, entry], future: [], pending: null };
+    case "record": {
+      const last = past.at(-1);
+      // Not once something was undone: a new step forgets it.
+      const joins =
+        last?.mergeKey !== undefined && last.mergeKey === entry.mergeKey && future.length === 0;
+
+      return {
+        past: joins ? [...past.slice(0, -1), { ...entry, before: last.before }] : [...past, entry],
+        future: [],
+        pending: null,
+      };
+    }
     case "undo":
       return { past: past.slice(0, -1), future: [...future, entry], pending: null };
     case "redo":
@@ -204,11 +216,11 @@ export const historyFeature: TimelineFeature<{
 
     onDispose(
       timeline.subscribeUpdates((update) => {
-        const { tracks, items, label, previous } = update;
+        const { tracks, items, label, mergeKey, previous } = update;
         const after = { tracks, items };
         const done = replayed ?? {
           action: "record" as const,
-          entry: { label, before: previous, after },
+          entry: { label, before: previous, after, mergeKey },
         };
         const limit = timeline.getOption("historyLimit") ?? DEFAULT_LIMIT;
         // What is only proposed is not a step yet.

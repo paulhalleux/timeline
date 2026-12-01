@@ -5,6 +5,7 @@
   "description": "Features written outside @timeline/core with its public entry points alone, and the built-in ones compiled the same way",
   "type": "module",
   "scripts": {
+    "check:package": "node scripts/check-package.ts",
     "externalize": "node scripts/externalize.ts",
     "test": "pnpm externalize && vitest run",
     "typecheck": "pnpm externalize && tsc -p tsconfig.json"

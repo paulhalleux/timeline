@@ -1,17 +1,21 @@
 import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
 
 import {
+  commandFeatures,
   createFrameAdapter,
+  type CursorApi,
   editableTimelineFeatures,
+  editorFeatures,
   formatTimecode,
-  historyFeature,
   parseTimecode,
   sizingFeature,
+  type TimelineCommand,
+  type TimelineCore,
   timelineFeatures,
   viewerFeatures,
 } from "@timeline/core";
-import { useTimeline, useTimelineSelector } from "@timeline/react";
-import { TimelineView } from "@timeline/ui";
+import { useTimeline, useTimelineSelector, useTimelineShortcuts } from "@timeline/react";
+import { CommandButton, TimelineView } from "@timeline/ui";
 
 import { mediaFeature } from "./media.ts";
 import { Monitor } from "./monitor.tsx";
@@ -22,12 +26,38 @@ import { AudioClip, CaptionBar, VideoClip } from "./renderers.tsx";
 const features = timelineFeatures({
   ...viewerFeatures(),
   ...editableTimelineFeatures(),
+  ...commandFeatures(),
+  ...editorFeatures(),
   sizing: sizingFeature,
-  history: historyFeature,
   media: mediaFeature,
 });
 const adapter = createFrameAdapter(FORMAT);
 const player = new Player(FORMAT.frameRate);
+
+/** What people do with the player, beside what the timeline does. */
+const commands: readonly TimelineCommand<TimelineCore & CursorApi>[] = [
+  {
+    id: "player.toggle",
+    label: "Play or pause",
+    keys: ["K", "Space"],
+    execute: () => {
+      if (player.getState().playing) player.pause();
+      else player.play();
+    },
+  },
+  {
+    id: "player.back",
+    label: "One frame back",
+    keys: [","],
+    execute: (timeline) => timeline.setCursor((timeline.getCursor() ?? 0) - 1),
+  },
+  {
+    id: "player.forward",
+    label: "One frame forward",
+    keys: ["."],
+    execute: (timeline) => timeline.setCursor((timeline.getCursor() ?? 0) + 1),
+  },
+];
 
 export const App = (): ReactNode => {
   const { frame, playing } = useSyncExternalStore(player.subscribe, player.getState);
@@ -44,12 +74,12 @@ export const App = (): ReactNode => {
     onCursorChange: (time) => {
       if (time !== null) player.seek(time);
     },
+    commands,
     rangeLimits: { min: -60 },
   });
 
   const held = useTimelineSelector(timeline, (current) => current.getItems());
   const extent = useTimelineSelector(timeline, (current) => current.getContentExtent());
-  const selection = useTimelineSelector(timeline, (current) => current.getSelection().items);
   const history = useTimelineSelector(timeline, (current) => current.getHistory());
   const snapping = useTimelineSelector(timeline, (current) => current.isSnapping());
   const preview = useTimelineSelector(timeline, (current) => current.getEditPreview());
@@ -68,48 +98,7 @@ export const App = (): ReactNode => {
     if (playing) timeline.revealRange({ start: frame, end: frame + 1 });
   }, [timeline, playing, frame]);
 
-  const split = (): void => {
-    const under = held
-      .filter(
-        ({ id, data }) =>
-          timeline.canEditItem(id, "split") &&
-          frame > data.position &&
-          frame < data.position + data.duration,
-      )
-      .map(({ id }) => id);
-    const targets = selection.length === 0 ? under : under.filter((id) => selection.includes(id));
-
-    timeline.batch(() => {
-      for (const id of targets) timeline.splitItem(id, frame);
-    });
-  };
-  const togglePlaying = (): void => {
-    if (playing) player.pause();
-    else player.play();
-  };
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.target instanceof HTMLInputElement) return;
-
-      const isCommand = event.metaKey || event.ctrlKey;
-      const key = event.key.toLowerCase();
-      if (isCommand && key === "z") {
-        if (event.shiftKey) timeline.redo();
-        else timeline.undo();
-      } else if (isCommand) return;
-      else if (key === "k") togglePlaying();
-      else if (key === "s") split();
-      else if (key === "backspace" || key === "delete") timeline.removeItems(selection);
-      else if (key === "," || key === ".") timeline.setCursor(frame + (key === "," ? -1 : 1));
-      else return;
-
-      event.preventDefault();
-    };
-    window.addEventListener("keydown", onKeyDown);
-
-    return () => window.removeEventListener("keydown", onKeyDown);
-  });
+  useTimelineShortcuts(timeline);
 
   return (
     <main>
@@ -118,9 +107,9 @@ export const App = (): ReactNode => {
       </section>
       <section>
         <header>
-          <button type="button" onClick={togglePlaying}>
+          <CommandButton timeline={timeline} id="player.toggle">
             {playing ? "Pause" : "Play"}
-          </button>
+          </CommandButton>
           <form
             key={formatTimecode(frame, FORMAT)}
             onSubmit={(event) => {
@@ -138,30 +127,16 @@ export const App = (): ReactNode => {
               size={11}
             />
           </form>
-          <button type="button" onClick={split}>
-            Split
-          </button>
-          <button
-            type="button"
-            disabled={selection.length === 0}
-            onClick={() => timeline.removeItems(selection)}
-          >
-            Delete
-          </button>
-          <button
-            type="button"
-            disabled={history.past.length === 0}
-            onClick={() => timeline.undo()}
-          >
+          <CommandButton timeline={timeline} id="edit.split" />
+          <CommandButton timeline={timeline} id="edit.delete" />
+          <CommandButton timeline={timeline} id="clipboard.copy" />
+          <CommandButton timeline={timeline} id="clipboard.paste" />
+          <CommandButton timeline={timeline} id="history.undo">
             Undo {history.past.at(-1)?.label}
-          </button>
-          <button
-            type="button"
-            disabled={history.future.length === 0}
-            onClick={() => timeline.redo()}
-          >
+          </CommandButton>
+          <CommandButton timeline={timeline} id="history.redo">
             Redo {history.future.at(-1)?.label}
-          </button>
+          </CommandButton>
           <button
             type="button"
             aria-pressed={snapping}
@@ -189,8 +164,9 @@ export const App = (): ReactNode => {
       </section>
       <footer>
         <p>
-          K plays, S splits at the playhead, , and . step a frame, Delete removes, Cmd/Ctrl + Z
-          undoes. Drag clips to move them, their ends to trim them; Alt to not snap.
+          K plays, S splits at the playhead, , and . step a frame, Delete removes, Cmd/Ctrl + C and
+          V copy and paste at the playhead, Cmd/Ctrl + Z undoes. Drag clips to move them, their ends
+          to trim them; Alt to not snap.
         </p>
       </footer>
     </main>

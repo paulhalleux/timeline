@@ -14,6 +14,8 @@ export interface UpdateOptions {
    * records themselves are always checked.
    */
   readonly check?: boolean;
+  /** Makes it one step with the update before it, for history, when that one had the same key. */
+  readonly mergeKey?: string;
 }
 
 /**
@@ -36,6 +38,8 @@ export interface ContentUpdate<
   readonly label?: string;
   /** Origin the update was given. */
   readonly origin?: string;
+  /** Merge key the update was given. */
+  readonly mergeKey?: string;
 }
 
 /** An update made, or proposed to the application. */

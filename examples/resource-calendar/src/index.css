@@ -1,0 +1,77 @@
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, sans-serif;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  display: flex;
+  height: 100vh;
+  box-sizing: border-box;
+  flex-direction: column;
+  padding: 12px;
+  gap: 12px;
+}
+
+section {
+  display: flex;
+  min-height: 0;
+  flex: 3;
+  flex-direction: column;
+}
+
+section + section {
+  flex: 2;
+}
+
+section > header,
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding-bottom: 8px;
+  gap: 8px;
+}
+
+section > .tl-root {
+  min-height: 0;
+  flex: 1;
+}
+
+h2 {
+  margin: 0 8px 0 0;
+  font-size: 15px;
+}
+
+output,
+footer p {
+  margin: 0;
+  font-size: 13px;
+  opacity: 0.75;
+}
+
+button[aria-pressed="true"] {
+  font-weight: 600;
+}
+
+.occurrence {
+  border-style: dashed;
+  opacity: 0.75;
+}
+
+.closed {
+  height: 100%;
+  background: color-mix(in srgb, var(--tl-muted) 16%, transparent);
+}
+
+.room {
+  display: grid;
+  line-height: 1.25;
+}
+
+.room small {
+  color: var(--tl-muted);
+}

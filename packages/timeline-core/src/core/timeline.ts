@@ -72,7 +72,7 @@ interface RunningChange {
   /** Values of state to tell the application, by key. */
   readonly reports: Map<string, unknown>;
   /** Updates to tell the application. */
-  readonly updates: Pick<ContentUpdate, "changes" | "label" | "origin">[];
+  readonly updates: Pick<ContentUpdate, "changes" | "label" | "origin" | "mergeKey">[];
   readonly refusals: UpdateRefusal[];
   /** What was proposed so far of records the application holds. */
   proposal: Content | undefined;
@@ -419,7 +419,7 @@ const createUntypedTimeline = (initialOptions: UntypedTimelineOptions): UntypedT
     updateOptions: UpdateOptions = {},
   ): MutationResult<Result> =>
     batch(() => {
-      const { label, origin } = updateOptions;
+      const { label, origin, mergeKey } = updateOptions;
       const described = {
         ...(label === undefined ? {} : { label }),
         ...(origin === undefined ? {} : { origin }),
@@ -456,7 +456,11 @@ const createUntypedTimeline = (initialOptions: UntypedTimelineOptions): UntypedT
       const next = createContent(base, tracks, items, registry);
       if (ownsContent) writeContent(next, "update");
       else if (running !== undefined) running.proposal = next;
-      running?.updates.push({ changes, ...described });
+      running?.updates.push({
+        changes,
+        ...described,
+        ...(mergeKey === undefined ? {} : { mergeKey }),
+      });
 
       return { ok: true, value, changes };
     });

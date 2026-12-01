@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  addWallTime,
   clampRange,
   createTimeScale,
   elapsedMilliseconds,
@@ -8,6 +9,7 @@ import {
   fitRange,
   formatElapsed,
   formatMilliseconds,
+  getCalendarDays,
   intersectRanges,
   numericTime,
   TimelineUsageError,
@@ -230,5 +232,45 @@ describe("formatMilliseconds", () => {
     [-MINUTE, "-1 min"],
   ])("writes %d as %s", (duration, text) => {
     expect(formatMilliseconds(duration)).toBe(text);
+  });
+});
+
+describe("calendar days", () => {
+  const timeZone = "Europe/Paris";
+  const at = (text: string) => Date.parse(text);
+
+  it("are as long as clocks make them", () => {
+    // Clocks go forward on 2026-03-29, and back on 2026-10-25.
+    const days = (from: string, to: string) =>
+      getCalendarDays({ start: at(from), end: at(to) }, timeZone).map(
+        ({ start, end, weekday }) => [(end - start) / HOUR, weekday] as const,
+      );
+
+    expect(days("2026-03-28T12:00:00Z", "2026-03-30T12:00:00Z")).toEqual([
+      [24, 6],
+      [23, 7],
+      [24, 1],
+    ]);
+    expect(days("2026-10-24T22:00:00Z", "2026-10-25T23:00:00Z")).toEqual([[25, 7]]);
+    expect(days("1969-12-31T10:00:00Z", "1969-12-31T11:00:00Z")).toEqual([[24, 3]]);
+  });
+
+  it("are the same time of the day apart", () => {
+    const start = at("2026-03-28T08:00:00Z");
+
+    expect(addWallTime(start, DAY, timeZone)).toBe(at("2026-03-29T07:00:00Z"));
+    expect(addWallTime(start, -DAY, timeZone)).toBe(start - DAY);
+  });
+
+  it("are what a quantum rounds in", () => {
+    const days = epochMilliseconds({ timeZone, quantum: DAY });
+    expect(days.quantize?.(at("2026-03-29T15:00:00Z"))).toBe(at("2026-03-29T22:00:00Z"));
+
+    const quarters = epochMilliseconds({ timeZone, quantum: 15 * MINUTE });
+    expect(quarters.quantize?.(at("2026-06-01T10:08:00Z"))).toBe(at("2026-06-01T10:15:00Z"));
+    // Clocks show 02:30 twice: each stays where it is.
+    expect(quarters.quantize?.(at("2026-10-25T00:31:00Z"))).toBe(at("2026-10-25T00:30:00Z"));
+    expect(quarters.quantize?.(at("2026-10-25T01:31:00Z"))).toBe(at("2026-10-25T01:30:00Z"));
+    expect(epochMilliseconds().quantize?.(1)).toBeUndefined();
   });
 });

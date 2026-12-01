@@ -52,6 +52,19 @@
         "--strictPort"
       ],
       "port": 5194
+    },
+    {
+      "name": "resource-calendar",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--filter",
+        "@timeline/example-resource-calendar",
+        "dev",
+        "--port",
+        "5195",
+        "--strictPort"
+      ],
+      "port": 5195
     }
   ]
 }

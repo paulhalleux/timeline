@@ -149,3 +149,50 @@ export const assignLanes = (intervals: readonly LaneInterval[]): LaneAssignment 
 
   return { lanes, components, componentLanes, laneCount: opened };
 };
+
+/**
+ * Finds how many lanes each interval can take, those below its own staying free for all of its time.
+ *
+ * @param intervals - The intervals.
+ * @param assignment - Their lanes.
+ * @param getLaneCount - How many lanes there are for an interval.
+ * @returns How many lanes each takes, its own included, by id.
+ */
+export const expandLanes = (
+  intervals: readonly LaneInterval[],
+  { lanes }: LaneAssignment,
+  getLaneCount: (id: string) => number,
+): ReadonlyMap<string, number> => {
+  const byLane = new Map<number, LaneInterval[]>();
+  for (const interval of intervals.toSorted(compareIntervals)) {
+    const lane = lanes.get(interval.id) ?? 0;
+    const others = byLane.get(lane);
+    if (others === undefined) byLane.set(lane, [interval]);
+    else others.push(interval);
+  }
+
+  /** Tells whether a lane is free: its intervals are in order, and share no time. */
+  const isFree = (lane: number, { start, end }: LaneInterval): boolean => {
+    const others = byLane.get(lane) ?? [];
+    let low = 0;
+    let high = others.length;
+    while (low < high) {
+      const middle = (low + high) >>> 1;
+      if ((others[middle]?.end ?? Infinity) <= start) low = middle + 1;
+      else high = middle;
+    }
+
+    return (others[low]?.start ?? Infinity) >= end;
+  };
+
+  return new Map(
+    intervals.map((interval) => {
+      const lane = lanes.get(interval.id) ?? 0;
+      const count = getLaneCount(interval.id);
+      let span = 1;
+      while (lane + span < count && isFree(lane + span, interval)) span += 1;
+
+      return [interval.id, span];
+    }),
+  );
+};

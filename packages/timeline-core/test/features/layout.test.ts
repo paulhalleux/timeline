@@ -169,6 +169,28 @@ describe("overlap policies", () => {
     });
   });
 
+  it("share: items take the lanes below theirs that are free for all of their time", () => {
+    const { boxes } = getBoxes(
+      create(
+        { mode: "share", expandIntoFreeLanes: true },
+        {
+          A: { start: 0, end: 60 },
+          B: { start: 20, end: 85 },
+          C: { start: 45, end: 70 },
+          D: { start: 90, end: 120 },
+          E: { start: 70, end: 80 },
+        },
+      ),
+    );
+
+    expect(boxes).toEqual({ A: [0, 20], B: [20, 20], C: [40, 20], D: [0, 60], E: [0, 20] });
+    expect(
+      create({ mode: "share", expandIntoFreeLanes: true, laneGap: 3 })
+        .getTrackRow("t")
+        ?.items.find(({ id }) => id === "D"),
+    ).toMatchObject({ top: 0, height: 60, laneSpan: 3 });
+  });
+
   it("share: lanes and gaps add up to the height", () => {
     const { boxes } = getBoxes(create({ mode: "share", laneGap: 2 }));
     const [top = 0, height = 0] = boxes["C"] ?? [];

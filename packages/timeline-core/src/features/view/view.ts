@@ -45,8 +45,12 @@ export interface ItemGesture {
    * @param point - Where it is.
    */
   update(point: GesturePoint): void;
-  /** It let go: what it did is done. */
-  end(): void;
+  /**
+   * It let go: what it did is done.
+   *
+   * @param options - A key, making what those that share it do one step of history.
+   */
+  end(options?: { readonly mergeKey?: string | undefined }): void;
   /** It gave up: nothing is done. */
   cancel(): void;
 }

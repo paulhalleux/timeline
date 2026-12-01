@@ -136,7 +136,8 @@ const nudgeFocused = (
     trackId: rows[row.index + nudge.rows]?.track.id,
     free: true,
   });
-  gesture.end();
+  // A key held down is one step back.
+  gesture.end({ mergeKey: `nudge:${item.id}:${altKey ? "end" : "body"}` });
   timeline.revealItem(item.id);
 
   return true;

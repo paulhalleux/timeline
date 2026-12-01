@@ -2,7 +2,9 @@ import {
   aggregationFeature,
   standardAggregationsFeature,
 } from "./features/aggregation/aggregation.ts";
+import { clipboardFeature } from "./features/clipboard/clipboard.ts";
 import { clockFeature } from "./features/clock/clock.ts";
+import { commandsFeature } from "./features/commands/commands.ts";
 import { contentFeature } from "./features/content/content.ts";
 import { cursorFeature } from "./features/cursor/cursor.ts";
 import { editingFeature } from "./features/editing/editing.ts";
@@ -10,6 +12,7 @@ import { expansionFeature } from "./features/expansion/expansion.ts";
 import { focusFeature } from "./features/focus/focus.ts";
 import { followFeature } from "./features/follow/follow.ts";
 import { hierarchyFeature } from "./features/hierarchy/hierarchy.ts";
+import { historyFeature } from "./features/history/history.ts";
 import { layoutFeature, standardLayoutsFeature } from "./features/layout/layout.ts";
 import { markersFeature } from "./features/markers/markers.ts";
 import { overlaysFeature } from "./features/overlays/overlays.ts";
@@ -19,18 +22,22 @@ import { snappingFeature } from "./features/snapping/snapping.ts";
 import { viewFeature } from "./features/view/view.ts";
 import { viewportFeature } from "./features/viewport/viewport.ts";
 import { visibilityFeature } from "./features/visibility/visibility.ts";
+import { clipboardCommandsFeature } from "./integrations/clipboard-commands.ts";
 import { clockHorizonFeature } from "./integrations/clock-horizon.ts";
 import { clockOverlayFeature } from "./integrations/clock-overlay.ts";
 import { cursorOverlayFeature } from "./integrations/cursor-overlay.ts";
 import { cursorSnapsFeature } from "./integrations/cursor-snaps.ts";
+import { editingCommandsFeature } from "./integrations/editing-commands.ts";
 import { editingViewFeature } from "./integrations/editing-view.ts";
-import { itemSnapsFeature } from "./integrations/item-snaps.ts";
+import { expansionCommandsFeature } from "./integrations/expansion-commands.ts";
+import { historyCommandsFeature } from "./integrations/history-commands.ts";
 import { layoutSelectionFeature } from "./integrations/layout-selection.ts";
 import { markerOverlaysFeature } from "./integrations/marker-overlays.ts";
 import { markerSnapsFeature } from "./integrations/marker-snaps.ts";
 import { selectionOverlayFeature } from "./integrations/selection-overlay.ts";
 import { snapOverlaysFeature } from "./integrations/snap-overlays.ts";
-import { tickSnapsFeature } from "./integrations/tick-snaps.ts";
+import { standardSnapsFeature } from "./integrations/standard-snaps.ts";
+import { viewportCommandsFeature } from "./integrations/viewport-commands.ts";
 
 /** The generic types of records. */
 export type GenericRecordFeatures = {
@@ -166,8 +173,7 @@ export type EditableTimelineFeatures = {
   readonly editing: typeof editingFeature;
   readonly editingView: typeof editingViewFeature;
   readonly snapping: typeof snappingFeature;
-  readonly itemSnaps: typeof itemSnapsFeature;
-  readonly tickSnaps: typeof tickSnapsFeature;
+  readonly standardSnaps: typeof standardSnapsFeature;
   readonly cursorSnaps: typeof cursorSnapsFeature;
   readonly markerSnaps: typeof markerSnapsFeature;
   readonly snapOverlays: typeof snapOverlaysFeature;
@@ -184,9 +190,51 @@ export const editableTimelineFeatures = (): EditableTimelineFeatures => ({
   editing: editingFeature,
   editingView: editingViewFeature,
   snapping: snappingFeature,
-  itemSnaps: itemSnapsFeature,
-  tickSnaps: tickSnapsFeature,
+  standardSnaps: standardSnapsFeature,
   cursorSnaps: cursorSnapsFeature,
   markerSnaps: markerSnapsFeature,
   snapOverlays: snapOverlaysFeature,
+});
+
+/** The commands of a viewer. */
+export type CommandFeatures = {
+  readonly commands: typeof commandsFeature;
+  readonly viewportCommands: typeof viewportCommandsFeature;
+  readonly expansionCommands: typeof expansionCommandsFeature;
+};
+
+/**
+ * Lists the features giving a viewer commands, to add to its own: those that zoom, fit, select nothing,
+ * expand and collapse.
+ *
+ * @returns The features, by name.
+ */
+export const commandFeatures = (): CommandFeatures => ({
+  commands: commandsFeature,
+  viewportCommands: viewportCommandsFeature,
+  expansionCommands: expansionCommandsFeature,
+});
+
+/** The features of an editor. */
+export type EditorFeatures = {
+  readonly history: typeof historyFeature;
+  readonly clipboard: typeof clipboardFeature;
+  readonly editingCommands: typeof editingCommandsFeature;
+  readonly historyCommands: typeof historyCommandsFeature;
+  readonly clipboardCommands: typeof clipboardCommandsFeature;
+};
+
+/**
+ * Lists the features of an editor, to add to those of an edited timeline and to {@link commandFeatures}:
+ * history, the clipboard, and the commands of both and of editing.
+ *
+ * @returns The features, by name.
+ * @remarks Items are copied as their types say: `genericClipboardFeature` says it of the generic ones.
+ */
+export const editorFeatures = (): EditorFeatures => ({
+  history: historyFeature,
+  clipboard: clipboardFeature,
+  editingCommands: editingCommandsFeature,
+  historyCommands: historyCommandsFeature,
+  clipboardCommands: clipboardCommandsFeature,
 });

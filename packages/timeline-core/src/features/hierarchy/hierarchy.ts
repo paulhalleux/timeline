@@ -1,4 +1,5 @@
 import {
+  type AnyRecords,
   defineModel,
   defineTimelineFeature,
   type Diagnostic,
@@ -6,6 +7,7 @@ import {
   isSameValue,
   type Model,
   type RecordSlots,
+  type Resolve,
   type TimelineCore,
   type TimelineFeature,
   type TimelineItem,
@@ -22,6 +24,20 @@ export const HIERARCHY_CODES = {
   PARENT_CYCLE: "PARENT_CYCLE",
 } as const;
 
+/**
+ * Nests tracks in others, such as in groups.
+ *
+ * @typeParam Timeline - What it reads of the timeline: its state, options and members.
+ */
+export interface TrackParentSource<Timeline extends TimelineCore = TimelineCore> {
+  /**
+   * @param track - A track.
+   * @param timeline - The timeline.
+   * @returns The id of the track it is nested in; `undefined` when the source does not nest it.
+   */
+  getParent(track: TimelineTrack, timeline: Timeline): string | undefined;
+}
+
 /** Options of {@link hierarchyFeature}. */
 export interface HierarchyOptions extends RecordSlots {
   /**
@@ -29,6 +45,8 @@ export interface HierarchyOptions extends RecordSlots {
    * @returns The id of the track it is nested in, if any. Without it, none is nested.
    */
   getTrackParent?(track: this["~track"]): string | undefined;
+  /** What nests the tracks the application does not, by an id of its own: the first that does counts. */
+  readonly trackParents?: Readonly<Record<string, TrackParentSource>> | undefined;
 }
 
 /** How tracks are nested, whether or not they are shown. */
@@ -76,15 +94,23 @@ export type HierarchyTimeline = TimelineCore<
   TimelineTrack,
   TimelineItem,
   object,
-  ContentOptions & { getTrackParent?(track: TimelineTrack): string | undefined }
+  ContentOptions & Resolve<HierarchyOptions, AnyRecords>
 >;
 
 /** Reads the parent given for each track: the same list while callbacks give the same ones. */
 const getGivenParents = defineModel(
   (timeline: HierarchyTimeline): readonly (readonly [id: string, parent: string | undefined])[] => {
     const getParent = timeline.getOption("getTrackParent");
+    const sources = Object.values(timeline.getOption("trackParents") ?? {});
 
-    return getPresentedTracks(timeline).map((track) => [track.id, getParent?.(track)]);
+    return getPresentedTracks(timeline).map((track) => {
+      const given = getParent?.(track);
+      if (given !== undefined) return [track.id, given];
+
+      const parents = sources.map((source) => source.getParent(track, timeline));
+
+      return [track.id, parents.find((parent) => parent !== undefined)];
+    });
   },
   { isEqual: isSameValue },
 );

@@ -57,8 +57,8 @@ const editGestures: ItemGestureSource<EditedTimeline> = {
 
     return {
       update: ({ time, trackId, free }) => gesture.update({ delta: time - from, trackId, free }),
-      end: () => {
-        gesture.end();
+      end: (options) => {
+        gesture.end(options);
       },
       cancel: () => gesture.cancel(),
     };
